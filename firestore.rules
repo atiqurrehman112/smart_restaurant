@@ -40,9 +40,33 @@ service cloud.firestore {
         && (request.auth.token.get('email_verified', false) == true
           || request.auth.token.firebase.sign_in_provider == 'anonymous');
     }
+    function assignedStaff(restaurantId) {
+      return request.auth != null && request.auth.token.get('email_verified', false) == true
+        && request.auth.token.get('role', '') in ['admin', 'waiter', 'kitchen']
+        && request.auth.token.get('restaurantId', '') == restaurantId;
+    }
+    function menuReader(restaurantId) {
+      return request.auth != null && (assignedStaff(restaurantId)
+        || (diningCustomer(request.auth.uid) && get(/databases/$(database)/documents/restaurants/$(restaurantId)).data.active == true));
+    }
+    function orderReader(order) {
+      return diningCustomer(order.customerUid) || assignedStaff(order.restaurantId);
+    }
     match /restaurants/{id} {
       allow get: if request.auth != null && (resource.data.active == true || assignedAdmin(id));
       allow list, write: if false;
+      match /menuCategories/{categoryId} {
+        allow read: if menuReader(id) && (resource.data.archived == false || assignedAdmin(id));
+        allow write: if false;
+      }
+      match /menuItems/{itemId} {
+        allow read: if menuReader(id) && (resource.data.archived == false || assignedAdmin(id));
+        allow write: if false;
+      }
+      match /orderingSettings/{settingsId} {
+        allow get: if settingsId == 'current' && menuReader(id);
+        allow list, write: if false;
+      }
     }
     match /tables/{id} {
       allow read: if assignedAdmin(resource.data.restaurantId);
@@ -59,6 +83,14 @@ service cloud.firestore {
     match /auditLogs/{id} {
       allow read: if assignedAdmin(resource.data.restaurantId);
       allow write: if false;
+    }
+    match /orders/{orderId} {
+      allow read: if orderReader(resource.data);
+      allow write: if false;
+      match /statusHistory/{eventId} {
+        allow read: if orderReader(get(/databases/$(database)/documents/orders/$(orderId)).data);
+        allow write: if false;
+      }
     }
     match /{document=**} {
       allow read, write: if false;

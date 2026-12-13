@@ -4,6 +4,17 @@ import '../../core/config/firebase_environment.dart';
 import '../../core/theme/app_theme.dart';
 import '../home/role_home_screen.dart';
 import '../tables/admin_tables_screen.dart';
+import '../orders/checkout_controller.dart';
+import '../orders/order_repository.dart';
+import '../orders/commerce_scope.dart';
+import '../orders/checkout_page.dart';
+import '../orders/order_pages.dart';
+import '../orders/attempt_store.dart';
+import '../orders/attempt_store.dart'
+    if (dart.library.js_interop) '../orders/attempt_store_web.dart'
+    as attempts;
+import '../catalog/data/menu_admin_repository.dart';
+import '../catalog/screens/admin_menu_page.dart';
 import '../tables/data/table_repository.dart';
 import '../tables/pending_qr_store.dart'
     if (dart.library.js_interop) '../tables/pending_qr_store_web.dart'
@@ -37,11 +48,17 @@ class SessionHost extends StatefulWidget {
     this.initialRoute = '/',
     this.createMenu,
     this.createTables,
+    this.createOrders,
+    this.createAdminMenu,
+    this.createAttempts,
   });
   final AuthRepository Function() createRepository;
   final String initialRoute;
   final MenuRepository Function()? createMenu;
   final TableRepository Function()? createTables;
+  final OrderRepository Function()? createOrders;
+  final MenuAdminRepository Function()? createAdminMenu;
+  final AttemptStore Function()? createAttempts;
   @override
   State<SessionHost> createState() => _SessionHostState();
 }
@@ -50,6 +67,7 @@ class _SessionHostState extends State<SessionHost> {
   late final AuthController _auth;
   late final CustomerController _customer;
   late final TableSessionController _tables;
+  late final CheckoutController _checkout;
   @override
   void initState() {
     super.initState();
@@ -69,10 +87,23 @@ class _SessionHostState extends State<SessionHost> {
       repository: widget.createTables?.call(),
       initialReference: TableQrCodec.fromRoute(widget.initialRoute),
     );
+    _checkout = CheckoutController(
+      auth: _auth,
+      customer: _customer,
+      tables: _tables,
+      repository: widget.createOrders?.call(),
+      menuAdmin: widget.createAdminMenu?.call(),
+      store:
+          widget.createAttempts?.call() ??
+          (widget.createOrders == null
+              ? MemoryAttemptStore()
+              : attempts.createAttemptStore()),
+    );
   }
 
   @override
   void dispose() {
+    _checkout.dispose();
     _tables.dispose();
     _customer.dispose();
     _auth.dispose();
@@ -90,6 +121,11 @@ class _SessionHostState extends State<SessionHost> {
       '/forgot-password' => (const ForgotPasswordScreen(), null),
       '/customer' => (const LoginScreen(), AppRole.customer),
       '/food' => (const LoginScreen(), AppRole.customer),
+      '/checkout' => (const LoginScreen(), AppRole.customer),
+      '/orders' => (const LoginScreen(), AppRole.customer),
+      '/incoming-orders' => (const LoginScreen(), AppRole.admin),
+      '/order' => (const LoginScreen(), null),
+      '/manage-menu' => (const LoginScreen(), AppRole.admin),
       '/admin' => (const LoginScreen(), AppRole.admin),
       '/waiter' => (const LoginScreen(), AppRole.waiter),
       '/kitchen' => (const LoginScreen(), AppRole.kitchen),
@@ -101,6 +137,17 @@ class _SessionHostState extends State<SessionHost> {
         signedOut: signedOut,
         requiredRole: requiredRole,
         allowGuestSignup: settings.name == '/signup',
+        protectedContent: switch (settings.name) {
+          '/checkout' => const CheckoutPage(),
+          '/orders' => const OrdersListPage(),
+          '/incoming-orders' => const OrdersListPage(staff: true),
+          '/order' =>
+            settings.arguments is String
+                ? OrderDetailsPage(id: settings.arguments! as String)
+                : const AccessDeniedScreen(),
+          '/manage-menu' => const AdminMenuPage(),
+          _ => null,
+        },
         customerContent: settings.name == '/food'
             ? settings.arguments is FoodDetailsArguments
                   ? FoodDetailsScreen(
@@ -116,39 +163,45 @@ class _SessionHostState extends State<SessionHost> {
   Widget build(BuildContext context) {
     return AuthScope(
       controller: _auth,
-      child: TableScope(
-        controller: _tables,
-        child: CustomerScope(
-          controller: _customer,
-          child: Column(
-            children: [
-              if (FirebaseEnvironment.configured.isEmulator)
-                const Material(
-                  color: AppTheme.surface,
-                  child: SafeArea(
-                    bottom: false,
-                    child: Padding(
-                      padding: EdgeInsets.all(8),
-                      child: Center(
-                        child: Text(
-                          'LOCAL EMULATORS · demo-smart-restaurant',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: AppTheme.gold, fontSize: 11),
+      child: CommerceScope(
+        controller: _checkout,
+        child: TableScope(
+          controller: _tables,
+          child: CustomerScope(
+            controller: _customer,
+            child: Column(
+              children: [
+                if (FirebaseEnvironment.configured.isEmulator)
+                  const Material(
+                    color: AppTheme.surface,
+                    child: SafeArea(
+                      bottom: false,
+                      child: Padding(
+                        padding: EdgeInsets.all(8),
+                        child: Center(
+                          child: Text(
+                            'LOCAL EMULATORS · demo-smart-restaurant',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: AppTheme.gold,
+                              fontSize: 11,
+                            ),
+                          ),
                         ),
                       ),
                     ),
                   ),
+                Expanded(
+                  child: Navigator(
+                    initialRoute: widget.initialRoute,
+                    onGenerateInitialRoutes: (navigator, name) => [
+                      _route(RouteSettings(name: name)),
+                    ],
+                    onGenerateRoute: _route,
+                  ),
                 ),
-              Expanded(
-                child: Navigator(
-                  initialRoute: widget.initialRoute,
-                  onGenerateInitialRoutes: (navigator, name) => [
-                    _route(RouteSettings(name: name)),
-                  ],
-                  onGenerateRoute: _route,
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -163,11 +216,13 @@ class SessionGate extends StatelessWidget {
     this.requiredRole,
     this.allowGuestSignup = false,
     this.customerContent,
+    this.protectedContent,
   });
   final Widget signedOut;
   final AppRole? requiredRole;
   final bool allowGuestSignup;
   final Widget? customerContent;
+  final Widget? protectedContent;
 
   @override
   Widget build(BuildContext context) {
@@ -208,6 +263,12 @@ class SessionGate extends StatelessWidget {
       return const AccessDeniedScreen();
     }
     if (auth.profileFailed) return const ProfileRecoveryScreen();
+    if (protectedContent != null) {
+      return KeyedSubtree(
+        key: ValueKey('${account.uid}-${account.role}-${account.restaurantId}'),
+        child: protectedContent!,
+      );
+    }
     if (account.role == AppRole.customer) {
       return KeyedSubtree(
         key: ValueKey(account.uid),
@@ -219,7 +280,10 @@ class SessionGate extends StatelessWidget {
         key: ValueKey('${account.uid}-${account.restaurantId}'),
       );
     }
-    return RoleHomeScreen(role: account.role!);
+    return RoleHomeScreen(
+      key: ValueKey('${account.uid}-${account.role}-${account.restaurantId}'),
+      role: account.role!,
+    );
   }
 }
 

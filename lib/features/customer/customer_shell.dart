@@ -107,6 +107,21 @@ class CustomerShell extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        if (state.catalogue?.restaurant.orderingEnabled ==
+                            false)
+                          const Padding(
+                            padding: EdgeInsets.only(bottom: 16),
+                            child: Text(
+                              'Ordering paused at this restaurant. Browsing and your cart remain available.',
+                            ),
+                          ),
+                        if (state.offline)
+                          const Padding(
+                            padding: EdgeInsets.only(bottom: 16),
+                            child: Text(
+                              'Menu is offline. Cached browsing only; checkout requires a fresh server quote.',
+                            ),
+                          ),
                         if ([
                           CustomerTab.home,
                           CustomerTab.menu,
@@ -164,6 +179,7 @@ class CustomerShell extends StatelessWidget {
     if (state.tab == CustomerTab.scan) {
       return const ScanTablePage();
     }
+    if (state.tab == CustomerTab.cart) return const CartPage();
     if (state.loading) {
       return const Padding(
         padding: EdgeInsets.all(64),

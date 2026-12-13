@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 // npm run emulators first. No production account or credentials are used.
 await fetch('http://127.0.0.1:9099/emulator/v1/projects/demo-smart-restaurant/config');
 const root = path.resolve('build/web');
-const output = path.resolve('build/phase4-qa');
+const output = path.resolve('build/phase5-qa');
 await mkdir(output, { recursive: true });
 const profile = await mkdtemp(path.join(output, 'chrome-'));
 const mime = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm', '.ttf': 'font/ttf', '.png': 'image/png' };
@@ -37,7 +37,7 @@ const errors = [];
 let productionRequests = 0;
 const deadline = setTimeout(() => {
   console.error('Browser smoke test timed out.'); browser.kill(); server.close(); process.exit(1);
-}, 240000);
+}, 420000);
 
 try {
   let port;
@@ -94,6 +94,15 @@ try {
         console.error('Local Auth HTTP failure:', message.params.response.status, body.error?.message?.split(' : ')[0]);
       } catch { /* No response body is required for a browser failure. */ }
     }
+    if (message.method === 'Network.responseReceived' && message.params.response.status >= 400 &&
+        message.params.response.url.includes(':5002/')) {
+      try {
+        await pause(100);
+        const response = await command('Network.getResponseBody', { requestId: message.params.requestId });
+        const body = JSON.parse(response.body);
+        console.error('Local Functions HTTP failure:', message.params.response.status, body.error?.status);
+      } catch { /* Never print request payloads or private references. */ }
+    }
   });
   const waitText = async text => {
     for (let attempt = 0; attempt < 100; attempt++) {
@@ -126,21 +135,33 @@ try {
   };
   const click = async text => {
     let position;
-    for (let attempt = 0; attempt < 50; attempt++) {
+    for (let attempt = 0; attempt < 250; attempt++) {
       position = await evaluate(`(() => {
       const element = [...document.querySelectorAll('[role="button"],[role="radio"],[role="checkbox"]')].find(element => {
         if (element.getAttribute('aria-disabled') === 'true') return false;
         const labels = [element.innerText.trim(), element.getAttribute('aria-label') ?? ''];
-        return labels.some(label => label === ${JSON.stringify(text)} || label.replaceAll(/[0-9]/g, '').trim() === ${JSON.stringify(text)});
+        return labels.some(label => label === ${JSON.stringify(text)} || label.startsWith(${JSON.stringify(text)} + String.fromCharCode(10)) || label.startsWith(${JSON.stringify(text)} + ' ') || label.replaceAll(/[0-9]/g, '').trim() === ${JSON.stringify(text)});
       });
       if (!element) return null;
-      const rect = element.getBoundingClientRect(); return {x: rect.x + rect.width/2, y: rect.y + rect.height/2};
+      const rect = element.getBoundingClientRect(); return {x: rect.x + rect.width/2, y: rect.y + rect.height/2, height: innerHeight};
     })()`);
-      if (position) break;
+      if (position && position.y >= 0 && position.y < position.height) break;
+      if (position) {
+        await command('Input.dispatchMouseEvent', {
+          type: 'mouseWheel', x: position.x, y: position.height / 2,
+          deltaX: 0, deltaY: position.y < 0 ? -600 : 600,
+        });
+        position = null;
+        await pause(150);
+      }
       await pause(100);
     }
-    if (!position) throw Error(`Button not found: ${text}`);
-    await mouseClick(position); await pause(350);
+    if (!position) {
+      await screenshot('failure.png');
+      console.error(await evaluate('document.body.innerText'));
+      throw Error(`Button not found: ${text}`);
+    }
+    await mouseClick({x: position.x, y: position.y}); await pause(350);
   };
   const fill = async (index, value) => {
     const position = await evaluate(`(() => {
@@ -217,19 +238,29 @@ try {
   await click('Start camera'); await waitText('Active table session');
   await waitText('Table 12'); await screenshot('table-connected-desktop.png');
   await click('Cart'); await waitText('Your cart');
-  await click('Continue to checkout'); await waitText('Table verified · Phase 5 preview');
-  await click('Back to cart'); await click('Scan QR');
+  await click('Continue to checkout'); await waitText('Secure checkout'); await waitText('Place Order');
+  await screenshot('checkout-desktop.png'); await click('Back'); await click('Scan QR');
   await click('End Session'); await waitText('Session: disconnected');
   await click('Cart'); await waitText('Note: Browser cart note');
   const tableLink = await readFile(path.join(output, 'table-invitation.url.txt'), 'utf8');
   await click('Scan QR'); await fill(0, tableLink); await click('Validate table link'); await waitText('Active table session');
   await screenshot('table-connected-fallback.png');
+  await click('Cart'); await click('Continue to checkout'); await waitText('Secure checkout');
+  await waitText('Place Order'); await click('Place Order'); await waitText('Order placed');
+  await waitText('Payment: unpaid');
+  const orderText = await evaluate(`document.body.innerText + [...document.querySelectorAll('[aria-label]')].map(e => e.getAttribute('aria-label')).join(' ')`);
+  const orderNumber = orderText.match(/SR-[0-9]+/)?.[0];
+  if (!orderNumber) throw Error('Confirmed backend order number missing.');
+  await screenshot('order-confirmation.png');
+  await click('View Order Details'); await waitText('Order details'); await waitText(orderNumber);
+  await screenshot('order-details.png'); await click('Back'); await click('Continue browsing');
+  await waitText('The menu');
   await command('Page.reload'); await waitText('Customer Home');
   await click('Scan QR'); await waitText('Active table session');
   await click('Cart'); await waitText('Your cart is empty');
-  console.log('Synthetic video decoded by real web scanner, safe invalid-link rejection, pasted-link connection, restore, end session, cart preservation and Phase 5 checkout preview: passed');
+  console.log('Synthetic video decoded by real web scanner, safe invalid-link rejection, pasted-link connection, restore, end session, cart preservation and real server quote/order confirmation: passed');
   await click('Profile'); await waitText('Guest account · Not linked');
-  console.log('Live menu search, option validation, cart totals/editing, navigation and checkout placeholder: passed');
+  console.log('Live menu search, option validation, cart totals/editing, navigation and session-gated checkout: passed');
   await click('Create a permanent account'); await waitText('Make it your own.');
   const email = `web-${randomUUID()}@example.test`;
   const password = randomUUID();
@@ -253,6 +284,8 @@ try {
   await click('Check verification'); await waitText('Customer Home');
   await click('Cart'); await waitText('Your cart is empty');
   console.log('Cart cleared on guest upgrade logout: passed');
+  await click('Profile'); await click('Order history'); await waitText(orderNumber); await screenshot('order-history.png'); await click('Back');
+  console.log('Linked guest retains authoritative order history: passed');
   await command('Page.navigate', { url: `${origin}/#/admin` });
   await waitText('Access unavailable.');
   await screenshot('unauthorized-dashboard.png');
@@ -285,12 +318,25 @@ try {
       await fill(0, 'Browser QA edited'); await fill(1, '6'); await click('Save table'); await waitText('Browser QA edited');
       await screenshot('table-management-desktop.png');
     }
+    if (role === 'admin') await click('Incoming orders');
+    await waitText('Incoming orders'); await waitText(orderNumber);
+    if (role === 'admin') await click('Back');
+    if (role === 'admin') {
+      await click('Menu Management'); await waitText('Search menu items');
+      await fill(0, 'Signature'); await click('Edit Signature Smash Burger'); await waitText('Edit menu item');
+      await fill(2, '851.25'); await click('Save menu item'); await waitText('PKR 851.25');
+      await click('Edit Signature Smash Burger'); await fill(2, '850'); await click('Save menu item'); await waitText('PKR 850');
+      await screenshot('menu-management.png'); await click('Back');
+    }
     await screenshot(`${role}-dashboard.png`);
     await click('Log out'); await waitText('Scan. Order. Enjoy.');
     console.log(`Verified ${role} role and restaurant claims, protected route and logout: passed`);
   }
   const pendingLink = await readFile(path.join(output, 'table-invitation.url.txt'), 'utf8');
   const pendingFragment = new URL(pendingLink).hash;
+  // A phone's external QR opening starts a fresh document. Dispose the preceding
+  // staff-route test document before opening this exact invitation URL.
+  await command('Page.navigate', { url: 'about:blank' });
   await command('Page.navigate', { url: `${origin}/${pendingFragment}` });
   await waitText('Welcome back.'); await click('Continue as Guest');
   await waitText('Connect pending invitation'); await click('Connect pending invitation'); await waitText('Active table session');
@@ -300,7 +346,7 @@ try {
   if (errors.length) throw Error(`Browser runtime exceptions: ${errors.join(', ')}`);
   if (productionRequests) throw Error(`Unexpected production Firebase requests blocked: ${productionRequests}`);
   console.log('Real guest linking, verification gate, verified login, direct staff-route denial and logout: passed');
-  console.log('Screenshots: build/phase4-qa/');
+  console.log('Screenshots: build/phase5-qa/');
   console.log('Production Firebase API requests: 0');
   await command('Browser.close');
 } finally {

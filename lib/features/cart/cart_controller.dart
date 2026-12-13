@@ -4,6 +4,18 @@ import '../catalog/models/menu_models.dart';
 import 'cart_item.dart';
 
 class CartController extends ChangeNotifier {
+  void consume(List<CartItem> submitted) {
+    _items.removeWhere(
+      (line) => submitted.any(
+        (old) =>
+            old.id == line.id &&
+            old.quantity == line.quantity &&
+            old.sameConfiguration(line),
+      ),
+    );
+    notifyListeners();
+  }
+
   void clear() {
     _items.clear();
     notifyListeners();
@@ -58,7 +70,8 @@ class CartController extends ChangeNotifier {
     final item = _catalogue!.item(itemId);
     if (item == null ||
         item.restaurantId != _catalogue!.restaurant.id ||
-        !item.available) {
+        !item.available ||
+        item.archived) {
       throw const CartValidationException('This dish is not available.');
     }
     if (quantity < 1 || quantity > maxQuantity) {

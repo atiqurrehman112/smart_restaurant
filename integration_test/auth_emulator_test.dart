@@ -14,6 +14,13 @@ import 'package:smart_restaurant/features/auth/data/firebase_auth_repository.dar
 import 'package:smart_restaurant/features/tables/data/firebase_table_repository.dart';
 import 'package:smart_restaurant/features/tables/qr_codec.dart';
 import 'package:smart_restaurant/features/tables/models/table_models.dart';
+import 'package:smart_restaurant/features/catalog/data/firestore_menu_repository.dart';
+import 'package:smart_restaurant/features/catalog/data/firebase_menu_admin_repository.dart';
+import 'package:smart_restaurant/features/catalog/data/menu_codec.dart';
+import 'package:smart_restaurant/features/orders/firebase_order_repository.dart';
+import 'package:smart_restaurant/features/orders/commerce_scope.dart';
+
+import 'commerce_helpers.dart';
 
 // Android-only. Email actions come from the local emulator, never a real inbox.
 void main() {
@@ -261,6 +268,131 @@ void main() {
       await _waitFor(tester, find.text('Get Started').first);
       expect(services.auth.currentUser, isNull);
       await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+  testWidgets(
+    'Android live Firebase menu, secure quote, confirmed order and private history',
+    (tester) async {
+      final services = await initializeFirebase();
+      requireLocal(services);
+      await tester.pumpWidget(const SizedBox.shrink());
+      final token = await createLocalAdmin(services);
+      final adminMenu = FirebaseMenuAdminRepository(
+        services.firestore,
+        services.functions,
+      );
+      final original = (await adminMenu.load('smart-restaurant-sample')).items
+          .firstWhere((i) => i.id == 'burger-smash');
+      final qr = await FirebaseTableRepository(services.functions)
+          .rotateQr('table-10');
+      await services.auth.signOut();
+      await services.auth.signInAnonymously();
+      final uid = services.auth.currentUser!.uid;
+      expect(services.firestore.settings.host, '10.0.2.2:8085');
+      expect(
+        services.functions.app.options.projectId,
+        FirebaseEnvironment.demoProjectId,
+      );
+      final menuRepository = FirestoreMenuRepository(services.firestore);
+      await tester.pumpWidget(
+        SmartRestaurantApp(
+          initialize: () async {},
+          createAuth: () =>
+              FirebaseAuthRepository(services.auth, services.firestore),
+          createMenu: () => menuRepository,
+          createTables: () => FirebaseTableRepository(services.functions),
+          createOrders: () =>
+              FirebaseOrderRepository(services.firestore, services.functions),
+        ),
+      );
+      await _waitFor(tester, find.text('Customer Home'));
+      final state = CustomerScope.of(
+        tester.element(find.text('Customer Home')),
+      );
+      expect(state.catalogue!.items.length, 24);
+      expect(state.catalogue!.categories.length, 8);
+      try {
+        await staffCall(services, token, 'saveMenuItem', {
+          ...itemToMap(original),
+          'priceMinor': 85125,
+        });
+        for (
+          var i = 0;
+          i < 100 && state.catalogue!.item(original.id)!.priceMinor != 85125;
+          i++
+        ) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(state.catalogue!.item(original.id)!.priceMinor, 85125);
+      } finally {
+        await staffCall(services, token, 'saveMenuItem', itemToMap(original));
+      }
+      for (
+        var i = 0;
+        i < 100 && state.catalogue!.item(original.id)!.priceMinor != 85000;
+        i++
+      ) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await _tapOn(tester, find.byKey(const ValueKey('nav-scan')));
+      const codec = TableQrCodec(
+        TableQrCodec.configuredBase,
+        development: true,
+      );
+      await tester.enterText(find.byType(TextField), codec.link(qr.reference));
+      await _tapOn(tester, find.text('Validate table link'));
+      await _waitFor(tester, find.text('Active table session'));
+      await _tapOn(tester, find.byKey(const ValueKey('nav-menu')));
+      await _tapOn(tester, find.byTooltip('View Signature Smash Burger'));
+      await _tapOn(tester, find.text('Single · Included'));
+      await _tapOn(tester, find.text('Add to cart · PKR 850'));
+      await _tapOn(tester, find.byKey(const ValueKey('nav-cart')));
+      await _tapOn(tester, find.text('Continue to checkout'));
+      await _waitFor(tester, find.text('Secure checkout'));
+      await _waitFor(
+        tester,
+        find.byWidgetPredicate(
+          (w) =>
+              w is FilledButton &&
+              w.onPressed != null &&
+              w.child is Text &&
+              (w.child! as Text).data == 'Place Order',
+        ),
+      );
+      expect(state.cart.quantity, 1);
+      await _tapOn(tester, find.text('Place Order'));
+      await _waitFor(tester, find.textContaining('Order placed ·'));
+      final confirmed = CommerceScope.of(
+        tester.element(find.text('Order confirmed')),
+      ).confirmed!;
+      expect(confirmed.status, 'pending');
+      expect(confirmed.paymentStatus, 'unpaid');
+      expect(confirmed.totalMinor, 85000);
+      expect(state.cart.quantity, 0);
+      final record = await services.firestore
+          .doc('orders/${confirmed.id}')
+          .get(const GetOptions(source: Source.server));
+      expect(record.data()!['customerUid'], uid);
+      await _tapOn(tester, find.text('View Order Details'));
+      await _waitFor(tester, find.text('Order details'));
+      await _waitFor(tester, find.text(confirmed.number));
+      Navigator.of(tester.element(find.text('Order details'))).pop();
+      await tester.pumpAndSettle();
+      await _tapOn(tester, find.text('Continue browsing'));
+      await _tapOn(tester, find.byKey(const ValueKey('nav-profile')));
+      await _tapOn(tester, find.text('Order history'));
+      await _waitFor(
+        tester,
+        find.text('${confirmed.number} · ${confirmed.tableLabel}'),
+      );
+      await expectLater(
+        services.firestore
+            .doc('orders/another-users-order')
+            .get(const GetOptions(source: Source.server)),
+        throwsA(isA<FirebaseException>()),
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+      await services.auth.signOut();
     },
   );
 }

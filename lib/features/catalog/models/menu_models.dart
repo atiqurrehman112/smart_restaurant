@@ -6,12 +6,14 @@ class Restaurant {
     required this.name,
     this.currencyCode = 'PKR',
     this.estimatedChargesMinor = 0,
+    this.orderingEnabled = true,
   });
   final String id;
   final String name;
   final String currencyCode;
   // All prices use two-decimal minor units (PKR: paisa).
   final int estimatedChargesMinor;
+  final bool orderingEnabled;
 }
 
 class MenuCategory {
@@ -19,10 +21,14 @@ class MenuCategory {
     required this.id,
     required this.restaurantId,
     required this.name,
+    this.archived = false,
+    this.sortOrder = 0,
   });
   final String id;
   final String restaurantId;
   final String name;
+  final bool archived;
+  final int sortOrder;
 }
 
 class MenuOption {
@@ -55,6 +61,7 @@ class MenuItem {
     this.popular = false,
     this.chefSpecial = false,
     this.options = const [],
+    this.archived = false,
   });
   final String id;
   final String restaurantId;
@@ -69,6 +76,7 @@ class MenuItem {
   final bool popular;
   final bool chefSpecial;
   final List<MenuOption> options;
+  final bool archived;
   Iterable<MenuOption> get sizes =>
       options.where((option) => option.kind == MenuOptionKind.size);
   Iterable<MenuOption> get addOns =>
@@ -80,11 +88,13 @@ class MenuCatalogue {
     required this.restaurant,
     required List<MenuCategory> categories,
     required List<MenuItem> items,
+    this.fromCache = false,
   }) : categories = List.unmodifiable(categories),
        items = List.unmodifiable(items);
   final Restaurant restaurant;
   final List<MenuCategory> categories;
   final List<MenuItem> items;
+  final bool fromCache;
 
   MenuItem? item(String id) {
     for (final item in items) {

@@ -67,6 +67,18 @@ class _CartLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cart = CustomerScope.of(context).cart;
+    var supported = true;
+    try {
+      cart.selection(
+        itemId: line.item.id,
+        quantity: line.quantity,
+        sizeId: line.size?.id,
+        addOnIds: line.addOns.map((o) => o.id).toSet(),
+        notes: line.notes,
+      );
+    } on CartValidationException {
+      supported = false;
+    }
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -117,6 +129,13 @@ class _CartLine extends StatelessWidget {
             const SizedBox(height: 8),
             Text('Note: ${line.notes}'),
           ],
+          if (!supported)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Text(
+                'This dish or its selected options are unavailable. Edit or remove this entry before checkout.',
+              ),
+            ),
           const SizedBox(height: 12),
           Wrap(
             alignment: WrapAlignment.spaceBetween,
@@ -126,8 +145,11 @@ class _CartLine extends StatelessWidget {
             children: [
               QuantityStepper(
                 quantity: line.quantity,
-                onDecrease: () => cart.setQuantity(line.id, line.quantity - 1),
-                onIncrease: line.quantity < CartController.maxQuantity
+                onDecrease: supported || line.quantity == 1
+                    ? () => cart.setQuantity(line.id, line.quantity - 1)
+                    : null,
+                onIncrease:
+                    supported && line.quantity < CartController.maxQuantity
                     ? () => cart.setQuantity(line.id, line.quantity + 1)
                     : null,
               ),
@@ -191,18 +213,18 @@ class _CartSummary extends StatelessWidget {
             final ready =
                 tables.verified &&
                 tables.session!.restaurantId ==
-                    CustomerScope.of(context).catalogue!.restaurant.id;
+                    CustomerScope.of(context).catalogue?.restaurant.id;
+            if (ready) {
+              await Navigator.of(context).pushNamed('/checkout');
+              return;
+            }
             await showDialog<void>(
               context: context,
               builder: (context) => AlertDialog(
-                title: Text(
-                  ready
-                      ? 'Table verified · Phase 5 preview'
-                      : 'Table session required',
-                ),
+                title: const Text('Table session required'),
                 content: SingleChildScrollView(
                   child: Text(
-                    '${ready ? 'Your table session is valid for this restaurant.' : 'A valid table session for this restaurant is required before checkout. Connect using Scan QR.'} Real order submission is not implemented yet (Phase 5). Your cart has been kept. No order has been sent.',
+                    'A valid table session for this restaurant is required before checkout. Connect using Scan QR. Your cart has been kept. No order has been sent.',
                   ),
                 ),
                 actions: [

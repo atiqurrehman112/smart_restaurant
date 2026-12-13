@@ -1,14 +1,17 @@
 # Smart Restaurant
 
 Flutter / Material 3 restaurant application for Android and responsive web.
-**Current phase: Phase 4 — QR scanning, table management and secure sessions.**
+**Current phase: Phase 5 — Firebase menu, secure checkout and real orders.**
 
 The Phase 1 welcome, branding, responsive theme, animations and Firebase startup
 loading/error/retry are preserved. Get Started now opens real authentication.
-Customers and guests now have a responsive home, searchable local menu, dish
+Customers and guests now have a responsive home, searchable live menu, dish
 customization, cart and profile. Customers can now connect verified table sessions;
 trusted restaurant admins can manage tables and printable QR invitations.
-Other staff features, real orders, payments and loyalty remain unfinished.
+The menu now streams from Firestore, admins manage menu configuration through
+trusted Functions, and customers can submit real emulator orders using canonical
+server prices. Staff have a read-only incoming-order view. Full processing,
+online payments, loyalty and reviews remain outside this phase.
 
 ## GitHub workflow
 
@@ -21,7 +24,234 @@ data, dependencies or build outputs. Keep required Firebase client configuration
 and source/assets/lockfiles. Preserve history; never force push. Firebase deployment,
 billing changes and production staff provisioning still require separate approval.
 
-## Phase 4 setup and preview
+## Phase 5 setup and preview
+
+Use PowerShell in `C:\Projects\smart_restaurant`. Start the Firebase suite in one
+terminal (leave an already-running suite intact):
+
+```powershell
+flutter pub get
+npm ci
+npm ci --prefix functions
+$env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr'
+$env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
+npm run emulators
+```
+
+Services remain Auth **9099**, Firestore **8085**, Functions **5002**, Storage 9199
+and UI 4000. The isolated test suite uses different ports/project as documented
+below. Missing/invalid environment configuration fails closed; no production
+registration, data, provider settings, deployed rules or billing is modified.
+
+Seed the original eight categories and 24 dishes, ordering settings, restaurant
+and 12 tables from a second terminal:
+
+```powershell
+$env:FIRESTORE_EMULATOR_HOST = '127.0.0.1:8085'
+$env:FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099'
+npm run seed:menu
+```
+
+The command exports the existing Dart sample fixture into ignored
+`build/sample-menu.json`, validates its records and creates missing Firestore
+documents only. Stable IDs prevent duplicates. Rerunning preserves administrator
+edits, availability, archived records, prices, orders and table sessions. All
+seed helpers require the demo project and exact loopback emulator endpoints;
+they cannot seed production. The local repository remains a test/seed fixture;
+the actual app always injects the Firestore repository and never falls back to it.
+
+Restart the Flutter runners in separate terminals:
+
+```powershell
+flutter run -d chrome --web-port=5001 --dart-define=FIREBASE_ENV=emulator --dart-define=QR_WEB_BASE_URL=http://localhost:5001
+```
+
+```powershell
+flutter run -d emulator-5554 --dart-define=FIREBASE_ENV=emulator --dart-define=QR_WEB_BASE_URL=http://localhost:5001
+```
+
+Web services use localhost; Android emulator services use `10.0.2.2`. This QR base
+is explicitly development/same-computer only. Physical-device networking requires
+a separately configured reachable HTTPS app and safe emulator endpoints, as
+explained in the retained QR documentation below.
+
+Provision a verified emulator-only admin using the existing `npm run provision:staff`
+command below with restaurant `smart-restaurant-sample`. Table Management remains
+available. Open **Menu Management** to add/edit/archive dishes, manage categories,
+choose bundled image previews, set prices/preparation estimates/options/flags,
+search/filter and configure per-order charges or pause ordering. All mutations
+go through authenticated, restaurant-scoped admin callables. Staff editor screens
+also hide immediately if UID, role or restaurant assignment changes.
+
+For a same-computer table invitation:
+
+```powershell
+npm run qr:generate -- --table table-01 --base http://localhost:5001 --local-only --out build/qr/local-table-01.png
+```
+
+Use its private `.url.txt` in **Scan QR**, or use the admin printable export. Browse
+the live menu, customize food, open the cart and continue to **Secure checkout**.
+Local estimates remain visible offline; unavailable/changed selections are flagged.
+The server must supply a fresh quote before Place Order is enabled. Payment is at
+the restaurant; no online payment is collected.
+
+## Phase 5 data model and access
+
+| Path | Data / access |
+| --- | --- |
+| `restaurants/{rid}/menuCategories/{id}` | id, restaurantId, name, sortOrder, archived, server timestamps. Permitted diners read active records; assigned admins also read archives. |
+| `restaurants/{rid}/menuItems/{id}` | Stable item/category/restaurant IDs, name/description, integer priceMinor, bundled imageAsset, preparationMinutes, availability/featured/popular/chefSpecial/archive flags, embedded typed size/add-on options and server timestamps. |
+| `restaurants/{rid}/orderingSettings/current` | enabled, PKR currency, integer chargesMinor (initially zero), restaurantId and server timestamps. |
+| `restaurants/{rid}/menuMetadata/current` | Server-only revision/update metadata for administration. |
+| `orders/{id}` | Random unique ID, restaurant-scoped orderNumber, restaurant/table name and label snapshots, customerUid, sessionId, immutable purchased item/options/notes/price snapshots, instructions, subtotalMinor, chargesMinor, totalMinor, currency, status, paymentMethod/status and server timestamps. |
+| `orders/{id}/statusHistory/created` | Initial pending event, customer actor type and server timestamp, created atomically with the order. |
+| `_checkoutQuotes/{id}` | Server-only UID, normalized intended cart/session/restaurant, canonical priced snapshot/fingerprint, five-minute server expiry and consumed orderId. |
+| `_orderRequests/{hash}` | Server-only retry mapping bound to authenticated UID and client key, quoteId, confirmed orderId and creation metadata. |
+| `_orderCounters/{rid}` | Server-only monotonic sequence used atomically for restaurant-scoped numbers such as SR-000001. Global order IDs remain independent and unique. |
+
+Options have stable id, name, `size`/`addOn` kind, integer priceDeltaMinor and
+availability. PKR entry is parsed as decimal text into integer paisa, never using
+floating-point arithmetic. All catalogue/pricing/settings writes are denied to
+database clients, including admins. Administrators mutate only their trusted
+claim-assigned restaurant through `saveMenuItem`, `saveMenuCategory` and
+`saveOrderingSettings`. Only the eight licensed bundled asset paths are accepted;
+uploads are deferred.
+
+Customer menu queries exclude archives and require a permitted verified or
+anonymous account and an active restaurant. Staff access is scoped by verified
+claims and restaurant assignment. Customers read only their own orders/history;
+assigned verified admin/waiter/kitchen accounts read their restaurant's orders.
+Incoming UI does not display customer names, emails or UIDs. Profiles retain their
+original owner-only rules. All client order/status/payment/history writes and all
+internal metadata reads/writes are denied. Storage and unfinished features remain
+denied. Required query indexes are included locally; nothing is deployed.
+
+The planned lifecycle values are `pending`, `accepted`, `preparing`, `ready`,
+`served`, `completed`, `rejected` and `cancelled`. Phase 5 creates **pending** /
+**unpaid** / **at_restaurant** only. It exposes no status-transition or payment
+confirmation endpoint and never fabricates progress or preparation deadlines.
+
+## Server quotes, confirmation and safe retries
+
+`createCheckoutQuote` accepts only restaurant/session IDs, item IDs, quantities,
+supported size/add-on IDs and bounded instructions. It checks the actual UID and
+customer permissions, active restaurant/table, session ownership/expiry/status and
+restaurant/table authorization versions, then reads current category/item/option
+availability and ordering settings. It calculates canonical integer totals and
+stores a private five-minute quote. There is no offline/sample-data checkout path.
+
+The checkout UI displays the verified restaurant/table and canonical line/options/
+instruction/totals summary. If it differs from the frozen cart estimate, the
+customer must explicitly confirm the changed prices/options/charges. Cart contents
+are retained on quote errors, unavailable selections, expired sessions or failed
+submission; reconnection is offered without emptying the cart.
+
+Before `submitOrder`, the app generates and durably saves a random request key with
+UID and quoteId. Android uses app-private SharedPreferences through a small native
+channel; web uses UID-scoped localStorage. No cart contents, notes, email or auth
+credentials are stored there. Storage failure prevents sending an unsafe request.
+This recovery metadata deliberately survives restart/logout for that same UID;
+another user cannot recover or authorize it. An unlinked guest still loses access
+to its anonymous identity on logout, so link first if you need later order access.
+
+Submission accepts only the key and quoteId. A Firestore transaction reads the
+retry record and quote. For a new order it independently rechecks the session and
+current canonical menu/settings. Any changed quote must be refreshed and reviewed.
+It creates the order, counter increment, pending history event, retry record and
+quote consumption atomically. A retry returns the existing order, including after
+later menu/session changes. Key reuse with another quote is rejected. A consumed
+quote cannot create a second order even if its caller changes the key.
+
+`getOrderOutcome` resolves an ambiguous result by the original UID/key/quoteId.
+An absent outcome is not represented as success. The UI offers **Check order
+outcome** and **Retry same request**, preserving the original key instead of
+creating another intent. Confirmed results remove only unchanged submitted cart
+entries, preserving edits/new entries made during a request. Order details and
+history then read the authoritative Firestore records; future menu edits cannot
+change purchased snapshots. Local carts remain memory-only and clear on reload.
+
+Limits: 1–30 entries, 1–20 portions per entry, 100 total portions, 20 supported
+options per dish, 240 characters per line note, 500 per order instruction, bounded
+integer prices/charges/totals. Per-UID minute limits: 20 quotes, 15 submits and 60
+outcome lookups. Histories/incoming queues show the latest 50 records. Menu reads
+are bounded to 200 items/100 categories. Expiry/revocation never relies on cleanup;
+private quote/retry retention cleanup is deferred.
+
+## Phase 5 validation and artifacts
+
+```powershell
+dart format lib test integration_test tools/export_sample_menu.dart
+flutter analyze
+flutter test
+npm run test:security
+flutter test integration_test/auth_emulator_test.dart -d emulator-5554 --dart-define=FIREBASE_ENV=emulator --dart-define=QR_WEB_BASE_URL=http://localhost:5001
+flutter build web --no-tree-shake-icons --dart-define=FIREBASE_ENV=emulator --dart-define=QR_WEB_BASE_URL=http://localhost:5001
+flutter build apk --debug --dart-define=FIREBASE_ENV=emulator --dart-define=QR_WEB_BASE_URL=http://localhost:5001
+```
+
+The icon workaround is retained for this host's documented Windows restriction.
+Chrome smoke after building the web app and starting/seeding the local suite:
+
+```powershell
+$env:FIRESTORE_EMULATOR_HOST = '127.0.0.1:8085'
+$env:FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099'
+node tools/prepare_table_smoke.mjs
+node tools/web_smoke_test.mjs
+```
+
+It uses real local SDKs, blocks production Firebase endpoints and checks zero
+attempts. The new flow places a genuine emulator order, verifies history after
+guest linking, assigned staff reads and menu price administration. QR video remains
+synthetic, not a physical-paper scan. Android integration also checks actual live
+Firestore menu updates and real checkout, along with the preserved Auth/cart/QR
+tests. Device SDKs assert explicit demo project and emulator hosts; Android packet
+capture is not claimed. Optional camera-cycle commands are retained below.
+
+Changed areas: `functions/commerce_security.js`, `menu_service.js`, `order_service.js`
+and callable exports; catalogue live/admin repositories, codecs and editors;
+`features/orders/` models/repositories/recovery/controller/screens; cart/customer/
+auth routing and staff access guards; native recovery channel; menu seeding/export
+tools; rules/indexes; Flutter/Functions/browser/device tests; project documentation.
+Production registration and licensed food assets are preserved; no new dependency
+package is required.
+
+Actual Phase 5 checks (13 December 2026): **99 Flutter tests**, **47 isolated
+Firebase security/Functions tests**, and **four Android integration tests** passed.
+Flutter analysis reports no issues. These counts include the previous phase's
+tests. Checkout tests also cover ambiguous responses, durable storage failures,
+duplicate presses, UID changes, price confirmation and narrow/wide layouts.
+
+| Final check | Actual result |
+| --- | --- |
+| Dart format | Passed; 88 files, final run changed none |
+| Flutter analyze | Passed; no issues |
+| Flutter unit/widget tests | 99 passed |
+| Isolated Firebase security/Functions tests | 47 passed |
+| Android integrations, emulator-5554 | Four passed, including real menu updates, order creation/details/history and preserved Auth/cart/QR flows |
+| Chrome smoke | Passed: actual orders, linked guest history, admin table/menu edits, all staff reads and fresh-document direct QR login |
+| Production isolation | Browser guard recorded zero attempted production Firebase API calls; Node tests also assert zero nonlocal fetch attempts. Android asserts demo project/emulator configuration; packet-level interception is not claimed. |
+| Web build | Passed with the documented icon workaround; Wasm compatibility dry run succeeded |
+| Normal Android debug APK | Passed with explicit emulator environment |
+| Repeated menu seed | Passed; eight categories/24 dishes, existing edits preserved |
+| Git diff checks | Passed; credentials/generated outputs excluded from the backup |
+
+Local logs/screenshots are under ignored `build/phase5-*` paths. The browser tool
+scrolls real controls into view and opens its final external QR case in a fresh
+document, avoiding leftover staff test routes. These are actual SDK/emulator
+integration checks; camera video is synthetic. Build artifacts remain local:
+`build/web/` and `build/app/outputs/flutter-apk/app-debug.apk`.
+
+Known limits: no staff status transitions or online payments; incoming/history
+queries show the latest 50 orders without a load-more interface. Menu reads are
+bounded to 200 dishes/100 categories. Bundled category photography is illustrative;
+production image uploads are deferred. Quote/retry records have no automatic
+retention cleanup yet. Physical-paper scanning, device-specific camera controls
+and Android PNG export still need physical-device checks. Production deployment,
+provider configuration, index rollout and production load testing are not part
+of these emulator checks. The Functions emulator uses installed Node 24 while
+the configured deployment runtime remains Node 22; the CLI reports this difference.
+
+## Earlier Phase 4 setup and implementation record
 
 Run these commands from `C:\Projects\smart_restaurant` in PowerShell. Keep the
 emulator terminal running. Production configuration and deployed rules are untouched.

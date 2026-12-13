@@ -4,6 +4,9 @@ import 'app.dart';
 import 'core/services/firebase_initializer.dart';
 import 'features/auth/data/firebase_auth_repository.dart';
 import 'features/tables/data/firebase_table_repository.dart';
+import 'features/catalog/data/firestore_menu_repository.dart';
+import 'features/orders/firebase_order_repository.dart';
+import 'features/catalog/data/firebase_menu_admin_repository.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -16,6 +19,11 @@ void main() {
       createAuth: () =>
           FirebaseAuthRepository(services.auth, services.firestore),
       createTables: () => FirebaseTableRepository(services.functions),
+      createMenu: () => FirestoreMenuRepository(services.firestore),
+      createOrders: () =>
+          FirebaseOrderRepository(services.firestore, services.functions),
+      createAdminMenu: () =>
+          FirebaseMenuAdminRepository(services.firestore, services.functions),
     ),
   );
 }

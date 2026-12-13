@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../auth/auth_controller.dart';
@@ -25,6 +27,8 @@ class CustomerController extends ChangeNotifier {
   String? categoryId;
   bool _disposed = false;
   String? _owner;
+  StreamSubscription<MenuCatalogue>? _menuSubscription;
+  bool get offline => catalogue?.fromCache ?? false;
 
   List<MenuItem> get filtered =>
       catalogue?.filter(query: query, categoryId: categoryId) ?? [];
@@ -38,6 +42,13 @@ class CustomerController extends ChangeNotifier {
         ? account.uid
         : null;
     if (uid != _owner) {
+      if (repository is LiveMenuRepository) {
+        _menuSubscription?.cancel();
+        _menuSubscription = null;
+        catalogue = null;
+        loading = false;
+        failed = false;
+      }
       tab = CustomerTab.home;
       query = '';
       categoryId = null;
@@ -52,6 +63,26 @@ class CustomerController extends ChangeNotifier {
     loading = true;
     failed = false;
     notifyListeners();
+    if (repository is LiveMenuRepository) {
+      await _menuSubscription?.cancel();
+      _menuSubscription = (repository as LiveMenuRepository).watch().listen(
+        (result) {
+          if (_disposed || _owner == null) return;
+          catalogue = result;
+          loading = false;
+          failed = false;
+          cart.bind(uid: _owner, catalogue: result);
+          notifyListeners();
+        },
+        onError: (Object error) {
+          if (_disposed) return;
+          loading = false;
+          failed = true;
+          notifyListeners();
+        },
+      );
+      return;
+    }
     try {
       final result = await repository.load();
       if (_disposed) return;
@@ -90,6 +121,7 @@ class CustomerController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _menuSubscription?.cancel();
     auth.removeListener(_sessionChanged);
     cart.removeListener(_cartChanged);
     cart.dispose();

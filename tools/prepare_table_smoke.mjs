@@ -10,7 +10,7 @@ const generated = await service.rotateTableQr({ uid: 'local-camera-test-helper',
   role: 'admin', restaurantId: demoRestaurantId, email_verified: true,
 }}, { tableId: 'table-12' });
 const link = `http://localhost:5001/#/table/v1/${generated.reference}`;
-const output = 'build/phase4-qa'; await mkdir(output, { recursive: true });
+const output = 'build/phase5-qa'; await mkdir(output, { recursive: true });
 await writeFile(`${output}/table-invitation.url.txt`, link, { mode: 0o600 });
 // A deterministic camera scene containing a newly generated, random server QR.
 // Chrome's fake device feeds these pixels into the real mobile_scanner decoder.
@@ -25,5 +25,5 @@ for (let row = 0; row < qr.size; row++) for (let col = 0; col < qr.size; col++) 
 }
 const frame = Buffer.concat([Buffer.from('FRAME\n'), y, Buffer.alloc(width * height / 2, 128)]);
 await writeFile(`${output}/table-camera.y4m`, Buffer.concat([Buffer.from(`YUV4MPEG2 W${width} H${height} F30:1 Ip A1:1 C420jpeg\n`), ...Array(30).fill(frame)]));
-console.log('Prepared local Table 12 invitation and synthetic camera video in build/phase4-qa. Previous Table 12 QR/session authorizations were revoked.');
+console.log('Prepared local Table 12 invitation and synthetic camera video in build/phase5-qa. Previous Table 12 QR/session authorizations were revoked.');
 await db.terminate();

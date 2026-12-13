@@ -5,11 +5,11 @@
 - Workspace: `C:\Projects\smart_restaurant`; Flutter 3.50 / Dart 3.14, Material 3.
 - Targets: Android and responsive web. Preserve the Phase 1 welcome, startup
   loading/error/retry, charcoal/gold theme and bundled heading font/license.
-- Current approved work is Phase 4: QR scanning, admin table management and
-  trusted table sessions. Stop after Phase 4.
+- Current approved work is Phase 5: Firestore menu, secure checkout and atomic
+  order submission. Stop after Phase 5.
 - Preserve Phase 2 authentication, verification/recovery, linking, roles and rules.
-- Only the admin Table Management module is implemented; other staff features
-  remain placeholders. Never implement real orders, payments or loyalty yet.
+- Preserve Table Management and add admin Menu Management plus read-only incoming
+  orders. Do not implement staff status transitions, online payments or loyalty.
 - Keep code simple, modular, lightweight and beginner-friendly. Explain important
   changes clearly. Prefer SDK widgets/local state over additional frameworks.
 - Material widgets use `package:material_ui/material_ui.dart` on Flutter 3.50.
@@ -17,12 +17,12 @@
   controller, gate and forms. `lib/shared/widgets/`: reusable UI.
 - Support narrow screens, large text, keyboards, scrolling and reduced motion.
 - Catalogue models/repository live in `lib/features/catalog/`; the sample has one
-  restaurant, eight categories and 24 dishes. Keep this data local in Phase 4.
+  restaurant, eight categories and 24 dishes. Seed this catalogue idempotently into local Firestore in Phase 5.
 - `lib/features/customer/` owns the responsive shell and customer session state;
   `lib/features/cart/` owns validated, in-memory cart state. Use ChangeNotifier;
   no extra state-management packages are needed.
 - Use integer minor units (PKR paisa, 100 per rupee) for every monetary calculation.
-  Estimated charges are configurable and default to zero. Future order backends
+  Estimated charges are configurable and default to zero. Order backends
   must validate/reprice canonical menu IDs/options; never trust client totals.
 - Cart entries match only when dish, size, add-ons and trimmed notes match. Validate
   1–20 portions per entry, available supported options, and at most 240 note chars.
@@ -33,9 +33,9 @@
   `assets/images/food/SOURCES.md`; photos are illustrative category images.
 - Keep auth-gated food details behind the customer role check. Staff must not
   enter the customer experience or load its repository.
-- Checkout revalidates the session through Functions and matches the catalogue
-  restaurant before displaying the Phase 5 preview. Never send an order.
-  Profile history, rewards and reviews remain labelled placeholders.
+- Checkout and order creation revalidate session versions, availability and canonical
+  integer prices in trusted Functions. Order history is real; rewards and reviews
+  remain placeholders. Payment is at the restaurant, initially unpaid.
 
 ## QR and table sessions
 
@@ -87,6 +87,49 @@
   `functions/.env.local` (copy the example if absent). CLI discovery does not inherit
   parent service variables. This flag never redirects the isolated test project;
   startup validates exact matching demo-project/loopback-port pairs before Admin.
+
+## Phase 5 commerce
+
+- Main app injects FirestoreMenuRepository; LocalMenuRepository is only a test/seed
+  fixture. Never fall back to sample/cached menu values to authorize checkout.
+- Menu data lives under restaurants/{rid}: menuCategories, menuItems (embedded
+  stable typed options), orderingSettings/current and private menuMetadata/current.
+  Stream live updates, mark cache/offline states and keep cart estimates available.
+  Archived/unavailable options cannot be silently substituted.
+- Only verified claim-assigned admins mutate menu/settings through callables.
+  Keep bundled image allowlists, integer paisa and server field/input validation.
+  Protect editor overlays as well as routes when UID/role/assignment changes.
+- createCheckoutQuote produces a private five-minute canonical quote. Explicit
+  confirmation is required when server prices/options/charges differ from the
+  frozen displayed cart estimate. Preserve carts on invalid sessions or failures.
+- submitOrder accepts only quoteId and a client-generated idempotency key. Its
+  transaction must revalidate live session ownership/status/expiry/versions,
+  restaurant/table activity and canonical menu/options/settings before new writes.
+  Atomically create order, restaurant-scoped number, initial pending history,
+  retry record and quote consumption. Never trust client monetary/status fields.
+- Same-UID/key/quote retries return the original order even after later expiry;
+  reject key reuse for another quote. Consumed quotes never create another order.
+  Internal _checkoutQuotes, _orderRequests and _orderCounters stay server-only.
+- Persist only UID/key/quoteId before sending. Use UID-scoped web localStorage or
+  native private preferences; never persist cart notes or auth credentials. Keep
+  recovery metadata across restart/logout to resolve that same UID's attempt.
+  Storage failures must not overwrite an unresolved request or allow unsafe sends.
+- Ambiguous errors retain the original attempt; offer outcome lookup/same-key retry.
+  Clear only unchanged submitted cart entries after confirmed backend success.
+  Ignore stale results after UID changes; storage cleanup failure cannot undo an
+  authoritative success. Memory-only carts still clear on reload.
+- orders/{id} contains historical item/options/price/table snapshots, customerUid,
+  sessionId, integer totals, PKR and server timestamps. Initial status pending,
+  paymentStatus unpaid, paymentMethod at_restaurant. Create statusHistory/created
+  atomically. No online payment or staff status-transition endpoint in Phase 5.
+- Customers read their own orders; verified staff read their claim-assigned
+  restaurant only. Keep incoming views read-only and omit personal profile data.
+  All client order/payment/status/history mutations stay denied.
+- Keep histories/incoming queues bounded to 50, menu reads to 200 items/100
+  categories, orders to 30 entries/100 portions (1–20 per entry), line notes 240
+  and order instructions 500 characters. Server quote/submit/outcome limits apply.
+- npm run seed:menu derives the original 24/8 fixture and creates missing emulator
+  records only, preserving staff edits. Never seed production or deploy implicitly.
 
 ## Firebase environments and security
 
@@ -163,6 +206,18 @@
   text-field contents instead of appending. Checkout now waits for live validation.
   Memory-only carts clear on reload, while verified table sessions restore from the
   backend. Do not change cart persistence merely to satisfy a smoke expectation.
+- Phase 5 verified baseline (13 December 2026): 99 Flutter tests in total, 47 isolated Firebase tests and four
+  Android integrations. The new integration uses the real Firestore menu and
+  Functions checkout, including live admin price changes and private history.
+  Keep incoming admin orders on their own guarded route so tables remain usable.
+  Quote/retry metadata has no automatic retention cleanup yet; production launch
+  and index/rules deployment require a separate approved review.
+- Phase 5 final Chrome smoke, web build (documented icon workaround), normal
+  debug APK, analysis, formatting and repeated menu seed passed. Browser guards
+  recorded zero production Firebase API attempts; Android uses explicit demo/
+  emulator assertions, without claiming packet-level network interception.
+  Browser QA must scroll controls into view and use a fresh document for the
+  final external QR opening after testing multiple staff routes.
 
 ## Git phase completion workflow
 

@@ -181,6 +181,17 @@ class _AdminTablesScreenState extends State<AdminTablesScreen> {
                     ],
                   ),
                   const SizedBox(height: 24),
+                  OutlinedButton(
+                    onPressed: () =>
+                        Navigator.of(context).pushNamed('/manage-menu'),
+                    child: const Text('Menu Management'),
+                  ),
+                  const SizedBox(height: 20),
+                  OutlinedButton(
+                    onPressed: () =>
+                        Navigator.of(context).pushNamed('/incoming-orders'),
+                    child: const Text('Incoming orders'),
+                  ),
                   Text(
                     'Table Management',
                     style: Theme.of(context).textTheme.headlineSmall,

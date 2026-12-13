@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../auth/auth_scope.dart';
 import '../auth/models/auth_account.dart';
 import '../auth/widgets/auth_frame.dart';
+import '../orders/order_pages.dart';
 
 // Created only behind SessionGate. Future data operations must also be secured
 // by backend rules; showing a dashboard is not a security boundary by itself.
@@ -54,9 +55,9 @@ class RoleHomeScreen extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 20),
+          const OrdersListPage(staff: true, embedded: true),
           const Text(
-            'Menus, carts, QR scanning, orders and loyalty are not available yet. '
-            'Staff operations will be added in a later phase.',
+            'Order acceptance, kitchen processing and service controls arrive in Phase 6. Loyalty is not implemented.',
           ),
           const SizedBox(height: 24),
           SubmitButton(

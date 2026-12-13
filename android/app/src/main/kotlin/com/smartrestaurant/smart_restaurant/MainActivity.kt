@@ -10,6 +10,24 @@ import android.os.Build
 class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "smart_restaurant/order_attempt")
+            .setMethodCallHandler { call, result ->
+                val uid = call.argument<String>("uid")
+                if (uid == null || !uid.matches(Regex("[A-Za-z0-9_-]{1,128}"))) {
+                    result.error("invalid_uid", "Invalid request owner.", null); return@setMethodCallHandler
+                }
+                val preferences = getSharedPreferences("order_attempts", MODE_PRIVATE)
+                when (call.method) {
+                    "read" -> result.success(preferences.getString(uid, null))
+                    "write" -> {
+                        val value = call.argument<String>("value")
+                        if (value == null || value.length > 1024 || !preferences.edit().putString(uid, value).commit()) result.error("storage", "Request could not be saved.", null)
+                        else result.success(null)
+                    }
+                    "clear" -> { if (preferences.edit().remove(uid).commit()) result.success(null) else result.error("storage", "Request could not be cleared.", null) }
+                    else -> result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "smart_restaurant/qr_export")
             .setMethodCallHandler { call, result ->
                 if (call.method != "savePng") { result.notImplemented(); return@setMethodCallHandler }

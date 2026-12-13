@@ -69,11 +69,13 @@ class CustomerProfilePage extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 24),
-            for (final feature in [
-              'Order history',
-              'Loyalty rewards',
-              'Reviews',
-            ])
+            ListTile(
+              title: const Text('Order history'),
+              subtitle: const Text('Your current and past orders'),
+              trailing: const Icon(Icons.receipt_long_outlined),
+              onTap: () => Navigator.of(context).pushNamed('/orders'),
+            ),
+            for (final feature in ['Loyalty rewards', 'Reviews'])
               ListTile(
                 contentPadding: const EdgeInsets.symmetric(
                   vertical: 8,

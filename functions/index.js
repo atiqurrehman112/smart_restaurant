@@ -2,6 +2,8 @@ import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { createTableService } from './table_service.js';
+import { createMenuService } from './menu_service.js';
+import { createOrderService } from './order_service.js';
 
 // Emulator execution fails closed if either dependency points outside loopback.
 if (process.env.FUNCTIONS_EMULATOR === 'true') {
@@ -19,7 +21,8 @@ if (process.env.FUNCTIONS_EMULATOR === 'true') {
   }
 }
 initializeApp();
-const service = createTableService(getFirestore(), { durationMinutes: Number(process.env.TABLE_SESSION_MINUTES ?? 120) });
+const service = { ...createTableService(getFirestore(), { durationMinutes: Number(process.env.TABLE_SESSION_MINUTES ?? 120) }),
+  ...createMenuService(getFirestore()), ...createOrderService(getFirestore()) };
 const callable = name => onCall({ region: 'us-central1', maxInstances: 5, timeoutSeconds: 30 }, async request => {
   try { return await service[name](request.auth, request.data); }
   catch (error) {
@@ -36,3 +39,9 @@ export const validateTableSession = callable('validateTableSession');
 export const endTableSession = callable('endTableSession');
 export const revokeTableSession = callable('revokeTableSession');
 export const listRestaurantTables = callable('listRestaurantTables');
+export const saveMenuItem = callable('saveMenuItem');
+export const saveMenuCategory = callable('saveMenuCategory');
+export const saveOrderingSettings = callable('saveOrderingSettings');
+export const createCheckoutQuote = callable('createCheckoutQuote');
+export const submitOrder = callable('submitOrder');
+export const getOrderOutcome = callable('getOrderOutcome');

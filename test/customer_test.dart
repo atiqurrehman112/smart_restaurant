@@ -215,7 +215,7 @@ void main() {
       expect(find.text('Connect to your table'), findsOneWidget);
       await _nav(tester, 'profile');
       expect(find.text('Guest account · Not linked'), findsOneWidget);
-      await _text(tester, 'Order history');
+      await _text(tester, 'Loyalty rewards');
       expect(find.textContaining('Development placeholder.'), findsOneWidget);
       await _text(tester, 'Close');
       await _text(tester, 'Create a permanent account');
