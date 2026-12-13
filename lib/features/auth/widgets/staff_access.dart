@@ -1,3 +1,5 @@
+import '../../management/staff_membership_gate.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../auth_scope.dart';
@@ -17,7 +19,7 @@ class StaffAccess extends StatelessWidget {
     if (account?.role == AppRole.admin &&
         account!.hasAccess &&
         account.restaurantId == restaurantId) {
-      return child;
+      return StaffMembershipGate(child: child);
     }
     return Material(
       child: Center(

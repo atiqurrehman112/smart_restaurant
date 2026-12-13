@@ -1,3 +1,4 @@
+import { operational, prepareMetrics } from './operations_data.js';
 import { createHash } from 'node:crypto';
 import { Timestamp } from 'firebase-admin/firestore';
 import { actor, input, validId, fail, stamp, text, integer, rate, activeSession } from './commerce_security.js';
@@ -39,7 +40,7 @@ export function createOrderService(db, { clock = Date.now } = {}) {
       const optionSnapshot = option => option ? { id: option.id, name: option.name, priceDeltaMinor: integer(option.priceDeltaMinor, 10000000) } : null;
       const selectedSize = optionSnapshot(size); const selectedAddOns = addOns.map(optionSnapshot);
       const unitPriceMinor = integer(item.priceMinor, 100000000) + (selectedSize?.priceDeltaMinor ?? 0) + selectedAddOns.reduce((sum, o) => sum + o.priceDeltaMinor, 0);
-      return { ...line, name: item.name, basePriceMinor: item.priceMinor, size: selectedSize, addOns: selectedAddOns, unitPriceMinor, totalMinor: unitPriceMinor * line.quantity };
+      return { ...line, name: item.name, preparationMinutes: item.preparationMinutes, basePriceMinor: item.priceMinor, size: selectedSize, addOns: selectedAddOns, unitPriceMinor, totalMinor: unitPriceMinor * line.quantity };
     });
     const subtotalMinor = items.reduce((sum, line) => sum + line.totalMinor, 0);
     const totalMinor = integer(subtotalMinor + settings.chargesMinor, 1000000000);
@@ -92,7 +93,11 @@ export function createOrderService(db, { clock = Date.now } = {}) {
         const sequence = integer((counter?.sequence ?? 0) + 1, Number.MAX_SAFE_INTEGER);
         const order = { id: ref.id, orderNumber: `SR-${String(sequence).padStart(6, '0')}`, ...priced, customerUid: user.uid,
           status: 'pending', paymentMethod: 'at_restaurant', paymentStatus: 'unpaid', createdAt: stamp(), updatedAt: stamp() };
+        const metrics = await prepareMetrics(tx, db, priced.restaurantId, [{ type: 'created', order, now: clock() }]);
+        order.businessDay = metrics.day; order.timeZone = metrics.zone;
         tx.create(ref, order);
+        tx.create(db.doc(`operationalOrders/${ref.id}`), operational(order));
+        metrics.write();
         tx.create(ref.collection('statusHistory').doc('created'), { status: 'pending', actorType: 'customer', createdAt: stamp() });
         tx.set(counterRef, { sequence, updatedAt: stamp() });
         tx.create(retryRef, { uid: user.uid, quoteId: data.quoteId, orderId: ref.id, payloadHash: hash(quote.request), createdAt: stamp() });

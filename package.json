@@ -8,6 +8,7 @@
     "provision:staff": "node tools/provision_emulator_staff.mjs",
     "seed:tables": "node tools/seed_tables.mjs",
     "qr:generate": "node tools/generate_table_qr.mjs",
+    "seed:operations": "node tools/seed_operations.mjs",
     "seed:menu": "dart run tools/export_sample_menu.dart && node tools/seed_menu.mjs"
   },
   "devDependencies": {

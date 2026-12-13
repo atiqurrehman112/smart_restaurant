@@ -57,7 +57,7 @@ test('cross-user reads, writes, deletes and collection listing are denied', asyn
 
 test('even verified admin custom claims do not grant access to another profile', async () => {
   await setDoc(own(), profile());
-  const staff = user('staff', { role: 'admin', restaurantId: 'local' }).firestore();
+  const staff = user('staff', { role: 'admin', restaurantId: 'local', staffVersion: 1 }).firestore();
   await assertFails(getDoc(doc(staff, 'users/alice')));
   await assertFails(setDoc(doc(staff, 'users/alice'), profile()));
 });
@@ -139,6 +139,7 @@ async function tableFixtures() {
   await environment.withSecurityRulesDisabled(async context => {
     const db = context.firestore();
     for (const [path, value] of Object.entries({
+      'staffMembers/admin': { active: true, role: 'admin', restaurantId: 'local', version: 1 },
       'restaurants/local': { active: true, name: 'Local' },
       'restaurants/closed': { active: false, name: 'Closed' },
       'tables/one': { restaurantId: 'local', active: true },
@@ -161,7 +162,7 @@ test('customers read active restaurants and only their own session metadata', as
   await assertSucceeds(getDoc(doc(user('alice', { email_verified: false, firebase: { sign_in_provider: 'anonymous' } }).firestore(), 'tableSessions/alice')));
 });
 test('verified admins read only assigned table, session and audit metadata; QR references stay private', async () => {
-  await tableFixtures(); const db = user('admin', { role: 'admin', restaurantId: 'local' }).firestore();
+  await tableFixtures(); const db = user('admin', { role: 'admin', restaurantId: 'local', staffVersion: 1 }).firestore();
   for (const path of ['tables/one', 'tableSessions/alice', 'auditLogs/event']) await assertSucceeds(getDoc(doc(db, path)));
   for (const path of ['tables/other', 'tableSessions/bob', 'tableQrReferences/private']) await assertFails(getDoc(doc(db, path)));
   for (const claims of [{ role: 'admin', restaurantId: 'local', email_verified: false }, { role: 'waiter', restaurantId: 'local' }, { role: 'kitchen', restaurantId: 'local' }]) {

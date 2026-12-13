@@ -1,17 +1,18 @@
 # Smart Restaurant
 
 Flutter / Material 3 restaurant application for Android and responsive web.
-**Current phase: Phase 5 — Firebase menu, secure checkout and real orders.**
+**Current phase: Phase 6 — restaurant management and trusted staff processing.**
 
 The Phase 1 welcome, branding, responsive theme, animations and Firebase startup
 loading/error/retry are preserved. Get Started now opens real authentication.
 Customers and guests now have a responsive home, searchable live menu, dish
 customization, cart and profile. Customers can now connect verified table sessions;
 trusted restaurant admins can manage tables and printable QR invitations.
-The menu now streams from Firestore, admins manage menu configuration through
-trusted Functions, and customers can submit real emulator orders using canonical
-server prices. Staff have a read-only incoming-order view. Full processing,
-online payments, loyalty and reviews remain outside this phase.
+The menu streams from Firestore and checkout creates atomic, idempotent orders.
+Staff now have active memberships, operational queues, a kitchen Kanban display
+and manual counter payment processing. Admins have a responsive overview, staff
+management and trusted daily analytics. Notifications, assistance, reviews,
+loyalty, online payments and inventory remain outside Phase 6.
 
 ## GitHub workflow
 
@@ -24,7 +25,240 @@ data, dependencies or build outputs. Keep required Firebase client configuration
 and source/assets/lockfiles. Preserve history; never force push. Firebase deployment,
 billing changes and production staff provisioning still require separate approval.
 
-## Phase 5 setup and preview
+## Phase 6 setup and preview
+
+Use PowerShell in `C:\Projects\smart_restaurant`. Keep one Firebase suite running:
+
+```powershell
+flutter pub get
+npm ci
+npm ci --prefix functions
+$env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr'
+$env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
+npm run emulators
+```
+
+In a second terminal, seed missing records, then migrate existing development
+staff and orders to Phase 6:
+
+```powershell
+$env:FIRESTORE_EMULATOR_HOST = '127.0.0.1:8085'
+$env:FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099'
+npm run seed:menu
+npm run seed:operations
+```
+
+These commands require the exact loopback endpoints and demo project; they cannot
+seed production. Menu seeding preserves edits. Operations backfill preserves
+roles, access states and order snapshots, creates missing memberships/projections,
+and atomically rebuilds derived daily aggregates. It is bounded to 100 orders,
+payments and days, plus 1000 Auth accounts; larger datasets are refused. Run it
+before processing legacy orders. Existing staff must sign out/in for new claim
+versions. Rerunning never reactivates a disabled membership.
+
+Preview in separate terminals with `emulator-5554` running:
+
+```powershell
+flutter run -d chrome --web-port=5001 --dart-define=FIREBASE_ENV=emulator --dart-define=QR_WEB_BASE_URL=http://localhost:5001
+```
+
+```powershell
+flutter run -d emulator-5554 --dart-define=FIREBASE_ENV=emulator --dart-define=QR_WEB_BASE_URL=http://localhost:5001
+```
+
+Ports remain Auth 9099, Firestore 8085, Functions 5002, Storage 9199 and UI 4000;
+web is 5001. Web uses localhost and Android uses 10.0.2.2. Emulator mode never falls
+back to production. Production Firebase registration remains unchanged.
+
+### Development staff and the complete workflow
+
+Bootstrap a protected development admin with the existing emulator-only CLI.
+Choose your own email and password; application forms never prefill credentials:
+
+```powershell
+$env:FIRESTORE_EMULATOR_HOST = '127.0.0.1:8085'
+$env:FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099'
+$staffEmail = Read-Host 'Development admin email'
+$staffSecret = Read-Host 'Development password (8+ characters)' -AsSecureString
+$env:TEST_STAFF_PASSWORD = [System.Net.NetworkCredential]::new('', $staffSecret).Password
+npm run provision:staff -- --email "$staffEmail" --role admin --restaurant smart-restaurant-sample
+Remove-Item Env:TEST_STAFF_PASSWORD
+```
+
+Repeat with separate chosen emails and `--role waiter` / `--role kitchen` for
+ready-to-login fixtures. The CLI writes claims and active memberships. The UI/API
+cannot create, demote, disable or remove administrator/owner memberships.
+
+Alternatively, **Staff Management > Create development staff** creates waiter/
+kitchen fixtures and sends a local Auth password-reset action. Open that action
+from the Auth emulator output/email action UI, set a password and sign in. No
+password or action token is returned by the callable. Verification is explicitly
+pre-marked only for these emulator fixtures; this is not production onboarding.
+If delivery fails, use the existing Forgot Password screen to resend. Existing
+customer identities are rejected rather than converted or reassigned.
+
+Test the complete flow using separate customer and staff sessions:
+
+1. Customer/guest connects a table invitation and places an order.
+2. Waiter finds it and selects **Accept Order**.
+3. Kitchen selects **Start Preparing**, then **Mark Ready**.
+4. Waiter selects **Mark Served**.
+5. Admin > Orders selects **Confirm payment**, choosing cash, card at counter or
+   another manually received method. No card transaction is processed.
+6. Admin selects **Complete Order**. Existing customer details/history show the
+   authoritative status and payment updates.
+
+**Staff Management > Manage ...** changes waiter/kitchen role and active state
+with confirmation. Membership is invalidated/versioned before Auth changes and
+refresh-token revocation. Staff sign in again afterward. Use this module for
+access changes: Auth-console-only disabling cannot update the membership checked
+by Firestore rules. Partial cross-service failures fail closed; refresh/retry the
+access change to resynchronize.
+
+### Phase 6 architecture and permissions
+
+`lib/features/management/` contains the responsive shell, membership gate,
+Firestore/Functions repository, queues/actions, kitchen columns, staff forms and
+analytics. Existing customer, menu, cart and table modules are reused. Desktop
+navigation collapses to accessible icon buttons; narrow screens use a drawer.
+Protected staff screens and sensitive dialogs require live server membership and
+bind to the original UID/role/restaurant/version. Cached membership never grants
+access. Scoped dialogs use the inner Navigator so AuthScope remains available.
+
+| Role | Permitted operations |
+| --- | --- |
+| Admin | Own-restaurant overview/analytics, menu/table/staff management, operational transitions, eligible rejection/cancellation, manual payment and paid completion |
+| Waiter | Restricted pending/accepted/preparing/ready/served records; accept pending and serve ready orders |
+| Kitchen | Restricted accepted/preparing/ready records; start preparation and mark ready |
+| Customer/guest | Existing own-order/history access; no staff/payment/audit/status mutations |
+
+Claims contain role, restaurantId and staffVersion. `staffMembers/{uid}` stores
+uid, displayName, email, role, restaurantId, active, protected, version, timestamps
+and optional invitation metadata. Every privileged transaction re-reads matching
+active membership. The callable wrapper also checks the current Auth disabled
+flag. Rules check membership/version for protected reads; stale tokens cannot
+bypass a changed membership.
+
+| Collection | Purpose / access |
+| --- | --- |
+| `orders/{id}` | Existing financial/customer record plus businessDay/timeZone, lifecycle timestamps, paidAt and confirmedPaymentMethod. Owner customer and active assigned admin read. |
+| `orders/{id}/statusHistory/{event}` | Previous/new status, event, trusted staff UID/role, reason and server timestamp. Initial event preserved; customer owner/admin read only. |
+| `operationalOrders/{id}` | Number, restaurant/table, status, food names/quantities/options/notes/instructions, canonical preparation estimate and timestamps. No customer UID, session ID, money or payment fields. Staff read only permitted stages/restaurant. |
+| `restaurantPayments/{orderId}` | One manual receipt: canonical amount/currency, cash/card_counter/other method, note, paid status, confirmer, business day and server timestamp. Admin read only. |
+| `restaurantDaily/{rid}--{day}` | Daily submissions/current cohort statuses, confirmed sales/payments, paid dish quantities and actual preparation samples. Admin read only. |
+| `staffMembers/{uid}` | Versioned membership. Scoped admins list; staff can read their own membership metadata even when inactive. No client writes. |
+| `_staffActions/{hash}` | Server-only UID/request fingerprint for processing retries. |
+| `auditLogs/{id}` | Protected status/payment/staff/settings actions, scoped admin read only. |
+
+Order creation atomically writes its operational projection and submission
+counter alongside the existing idempotent order. Processing updates the order,
+projection, history, audit, retry record and daily aggregates together. Kitchen/
+waiter are denied full order, status-history, payment and analytics documents:
+Firestore cannot redact fields, so the projection is the actual privacy boundary.
+Profile/QR/session/Storage protections remain. Protected collections deny client
+writes, including client changes to roles, money, status, history and aggregates.
+
+New callables: transitionOrder, confirmRestaurantPayment, getOperationsContext,
+saveOperationsSettings, inviteRestaurantStaff and setStaffAccess. Existing menu/
+table operations now also enforce active membership. Nothing deploys automatically.
+
+### Lifecycle, payments and analytics definitions
+
+Normal lifecycle: `pending -> accepted -> preparing -> ready -> served -> completed`.
+Admins may reject pending or cancel pending/accepted **unpaid** orders. Reasons
+must contain 3–240 characters. Kitchen advances accepted/preparing; waiters accept/
+serve. Skipped, backward and terminal mutations are rejected. Completion requires
+served + paid. Existing orders can finish after a table session ends; new checkout
+still independently enforces session expiry/revocation.
+
+Actions carry a request ID and expected previous status. Transactions validate
+current state and membership; fingerprints reject key reuse for another action.
+Repeated/concurrent same-target actions cannot duplicate history. Manual payments
+are admin-only, served-only, use the authoritative total, and create one receipt
+keyed by order ID. No gateways, refunds or loyalty credits exist.
+
+Restaurant timezone defaults to Asia/Karachi; configured currency remains PKR.
+Timezone changes after the first order require a separate historical migration.
+Analytics definitions:
+
+- Submissions/current status counts use the trusted submission business day.
+  Overview shows today's cohort; date ranges allow up to 31 calendar days.
+- Sales and popular paid dishes use the server payment-confirmation business day.
+  Pending, rejected/cancelled and unpaid orders are not revenue.
+- Preparation uses real preparingAt/readyAt timestamps, grouped by submission day.
+  An average requires at least two samples.
+- Table occupancy uses server time/current versions when overview is refreshed;
+  inactive tables are excluded.
+- UI elapsed clocks are presentation only. Delay warnings require a purchased
+  menu preparation estimate and an order currently preparing.
+
+Daily aggregates avoid order scans. Admin orders show the newest 100; operational
+queues show the first 100 active/recently served records, oldest first. Staff lists
+are bounded to 100, timelines to 20. No load-more UI or advanced accounting exists.
+
+### Phase 6 testing and limitations
+
+```powershell
+dart format lib test integration_test tools/export_sample_menu.dart
+flutter analyze
+flutter test
+npm run test:security
+flutter test integration_test/auth_emulator_test.dart -d emulator-5554 --dart-define=FIREBASE_ENV=emulator --dart-define=QR_WEB_BASE_URL=http://localhost:5001
+flutter build web --no-tree-shake-icons --dart-define=FIREBASE_ENV=emulator --dart-define=QR_WEB_BASE_URL=http://localhost:5001
+flutter build apk --debug --dart-define=FIREBASE_ENV=emulator --dart-define=QR_WEB_BASE_URL=http://localhost:5001
+```
+
+Optional native virtual-camera cycles use `--dart-define=TEST_ANDROID_CAMERA=true`
+after granting the app camera permission in the emulator. Physical paper scans,
+device controls and Android PNG export still require physical-device checks.
+
+After building web and seeding the local suite:
+
+```powershell
+$env:FIRESTORE_EMULATOR_HOST = '127.0.0.1:8085'
+$env:FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099'
+node tools/prepare_table_smoke.mjs
+node tools/web_smoke_test.mjs
+```
+
+Chrome smoke uses an isolated profile, rotates Table 12's development QR, creates
+local fixtures, places/processes a real emulator order, temporarily edits/restores
+a sample price and adds staff/table records. Use the seeded development dataset.
+Video is synthetic. Production Firebase endpoints are blocked and zero attempted
+production API calls are required. Android checks assert demo project/emulator
+endpoints; packet-level interception is not claimed. Isolated security tests keep
+their separate project/ports and never clear interactive emulator data.
+
+Changed areas: management UI/repository/gates, scoped routing/dialogs, Functions
+staff/security/processing/aggregate modules, atomic projections, rules/indexes,
+strict local migration/provisioning tools, Flutter/backend/browser/device tests,
+README and AGENTS. Logs/screenshots/artifacts remain ignored under build/phase6-*.
+Actual Phase 6 validation (13 December 2026):
+
+| Check | Actual result |
+| --- | --- |
+| Dart format / Flutter analyze | Passed; 96 Dart files, no analysis issues |
+| Flutter unit/widget tests | 112 passed, including existing customer/Auth/cart/QR tests and responsive staff screens/dialog guards |
+| Isolated Firebase security/Functions tests | 60 passed, including lifecycle/races/retries, reasons, payments, projections, staff/version restrictions and real aggregates |
+| Android emulator integrations | All four passed. The live menu/checkout/history integration now also processes the order through actual waiter/kitchen/admin RPCs and verifies customer-visible completed/paid state. |
+| Native camera cycles | Emulator start/stop and fallback checks passed with TEST_ANDROID_CAMERA=true; physical decoding is not claimed. |
+| Chrome smoke | Passed on final web build: QR/customer order, guest linking/history, waiter acceptance, kitchen preparation/ready, waiter serving, admin payment/completion, customer status, staff/table/menu management and analytics |
+| Production isolation | Browser recorded zero attempted production Firebase API calls; Node fetch guards also require zero nonlocal attempts. Android verifies demo project/emulator endpoints; no packet interception claim. |
+| Web build | Passed with documented icon workaround; Wasm compatibility dry run succeeded |
+| Normal Android debug APK | Passed, explicit emulator environment |
+| Repeated operations backfill | Passed; every derived count, paid-sales value and preparation sample stayed identical |
+| Git diff / artifact review | Passed; client configuration preserved and credentials/generated outputs excluded |
+
+Screenshots are local in `build/phase6-qa/`. Final artifacts are `build/web/` and
+`build/app/outputs/flutter-apk/app-debug.apk`; these are never committed.
+
+Production onboarding/migration/index deployment, retention cleanup and load tests
+need separate review. Installed Node 24 runs emulators; the configured Functions
+target remains Node 22. No global SDK or Windows security configuration changes.
+Notifications, assistance, reviews, loyalty, online payments and inventory remain
+unimplemented.
+
+## Earlier Phase 5 setup and preview
 
 Use PowerShell in `C:\Projects\smart_restaurant`. Start the Firebase suite in one
 terminal (leave an already-running suite intact):

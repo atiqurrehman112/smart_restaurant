@@ -1,3 +1,5 @@
+import '../../auth/widgets/staff_access.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data/menu_codec.dart';
@@ -57,7 +59,11 @@ class _MenuItemEditorState extends State<MenuItemEditor> {
   Future<void> _editOption([MenuOption? old]) async {
     final result = await showDialog<MenuOption>(
       context: context,
-      builder: (context) => MenuOptionDialog(option: old),
+      useRootNavigator: false,
+      builder: (context) => StaffAccess(
+        restaurantId: widget.restaurantId,
+        child: MenuOptionDialog(option: old),
+      ),
     );
     if (result != null && mounted) {
       setState(() {

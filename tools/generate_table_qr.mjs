@@ -2,7 +2,7 @@ import { parseArgs } from 'node:util';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import QRCode from 'qrcode';
-import { localDatabase, demoRestaurantId } from './local_table_tools.mjs';
+import { localDatabase, localManager, demoRestaurantId } from './local_table_tools.mjs';
 import { createTableService } from '../functions/table_service.js';
 
 const { values } = parseArgs({ options: { table: { type: 'string' }, base: { type: 'string' }, out: { type: 'string' }, 'local-only': { type: 'boolean' } } });
@@ -18,9 +18,7 @@ const buildRoot = path.resolve('build') + path.sep;
 if (!output.startsWith(buildRoot) || !output.endsWith('.png')) throw Error('Write local QR output under build/ as a PNG.');
 const db = localDatabase();
 const service = createTableService(db);
-const generated = await service.rotateTableQr({ uid: 'emulator-seed-helper', token: {
-  role: 'admin', restaurantId: demoRestaurantId, email_verified: true,
-} }, { tableId: values.table });
+const generated = await service.rotateTableQr(await localManager(db), { tableId: values.table });
 base.pathname = base.pathname.endsWith('/') ? base.pathname : `${base.pathname}/`;
 base.hash = `/table/v1/${generated.reference}`;
 await mkdir(path.dirname(output), { recursive: true });

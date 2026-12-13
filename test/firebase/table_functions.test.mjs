@@ -30,7 +30,8 @@ async function client({ role, restaurantId = rid, verified = true } = {}) {
   if (role) {
     const email = `${randomUUID()}@example.test`; const password = `${randomUUID()}-Test7!`;
     const user = await adminAuth(admin).createUser({ email, password, emailVerified: verified });
-    await adminAuth(admin).setCustomUserClaims(user.uid, { role, restaurantId });
+    await adminAuth(admin).setCustomUserClaims(user.uid, { role, restaurantId, staffVersion: 1 });
+    await db.doc(`staffMembers/${user.uid}`).set({ uid: user.uid, role, restaurantId, active: true, protected: role === 'admin', version: 1, displayName: 'Test staff', email });
     await signInWithEmailAndPassword(auth, email, password);
   } else await signInAnonymously(auth);
   return { auth, uid: auth.currentUser.uid, call: async (name, data = {}) => (await httpsCallable(functions, name)(data)).data };

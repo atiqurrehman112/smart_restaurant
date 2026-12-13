@@ -26,3 +26,10 @@ export async function seedTables(db) {
     });
   }
 }
+
+export async function localManager(db) {
+  // This helper cannot run until localDatabase has checked both demo endpoints.
+  const uid = 'local-table-helper';
+  await db.doc(`staffMembers/${uid}`).set({ uid, role: 'admin', restaurantId: demoRestaurantId, active: true, protected: true, version: 1 });
+  return { uid, token: { role: 'admin', restaurantId: demoRestaurantId, email_verified: true, staffVersion: 1 } };
+}

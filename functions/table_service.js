@@ -1,3 +1,4 @@
+import { staffActor, membership } from './staff_security.js';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/v2/https';
@@ -84,10 +85,11 @@ export function createTableService(db, { clock = Date.now, durationMinutes = 120
 
   return {
     async createRestaurantTable(context, data) {
-      const user = actor(context, true); input(data, ['label', 'capacity', 'active']); tableInput(data);
+      const user = await staffActor(db, context, ['admin']); input(data, ['label', 'capacity', 'active']); tableInput(data);
       await rate(user, 'manage', 40);
       const id = `table-${randomUUID()}`;
       await db.runTransaction(async tx => {
+        if (user.role) await membership(tx, db, user);
         const restaurant = (await tx.get(restaurantRef(user.restaurantId))).data();
         if (!restaurant?.active) fail('failed-precondition', 'The restaurant is inactive or unavailable.');
         tx.create(tableRef(id), { id, restaurantId: user.restaurantId, label: data.label.trim(),
@@ -97,9 +99,10 @@ export function createTableService(db, { clock = Date.now, durationMinutes = 120
       return { tableId: id };
     },
     async updateRestaurantTable(context, data) {
-      const user = actor(context, true); input(data, ['tableId', 'label', 'capacity', 'active']); tableInput(data);
+      const user = await staffActor(db, context, ['admin']); input(data, ['tableId', 'label', 'capacity', 'active']); tableInput(data);
       await rate(user, 'manage', 40);
       await db.runTransaction(async tx => {
+        if (user.role) await membership(tx, db, user);
         const table = await adminTable(tx, user, data.tableId);
         tx.update(tableRef(data.tableId), { label: data.label.trim(), capacity: data.capacity, active: data.active,
           authVersion: table.authVersion + (table.active === data.active ? 0 : 1), updatedAt: stamp() });
@@ -108,10 +111,11 @@ export function createTableService(db, { clock = Date.now, durationMinutes = 120
       return { updated: true };
     },
     async rotateTableQr(context, data) {
-      const user = actor(context, true); input(data, ['tableId']); await rate(user, 'manage', 40);
+      const user = await staffActor(db, context, ['admin']); input(data, ['tableId']); await rate(user, 'manage', 40);
       const reference = randomBytes(32).toString('base64url');
       const hash = hashReference(reference);
       const version = await db.runTransaction(async tx => {
+        if (user.role) await membership(tx, db, user);
         const table = await adminTable(tx, user, data.tableId);
         const restaurant = (await tx.get(restaurantRef(user.restaurantId))).data();
         if (!table.active || !restaurant?.active) fail('failed-precondition', 'Activate the restaurant and table before generating a QR.');
@@ -174,6 +178,7 @@ export function createTableService(db, { clock = Date.now, durationMinutes = 120
       const user = actor(context); input(data, ['sessionId']); await rate(user, 'end', 20);
       if (!validId(data.sessionId)) fail('invalid-argument', 'Choose a valid session.');
       await db.runTransaction(async tx => {
+        if (user.role) await membership(tx, db, user);
         const session = (await tx.get(sessionRef(user.uid))).data();
         if (!session) return;
         if (session.sessionId !== data.sessionId) fail('failed-precondition', 'Your active session changed. Refresh it first.');
@@ -182,9 +187,10 @@ export function createTableService(db, { clock = Date.now, durationMinutes = 120
       return { status: 'disconnected', session: null, serverNow: clock() };
     },
     async revokeTableSession(context, data) {
-      const user = actor(context, true); input(data, ['uid', 'sessionId']); await rate(user, 'manage', 40);
+      const user = await staffActor(db, context, ['admin']); input(data, ['uid', 'sessionId']); await rate(user, 'manage', 40);
       if (!validId(data.uid) || !validId(data.sessionId)) fail('invalid-argument', 'Choose a valid session.');
       await db.runTransaction(async tx => {
+        if (user.role) await membership(tx, db, user);
         const session = (await tx.get(sessionRef(data.uid))).data();
         if (!session || session.restaurantId !== user.restaurantId) fail('permission-denied', 'This session is not assigned to your restaurant.');
         if (session.sessionId !== data.sessionId) fail('failed-precondition', 'The session changed. Refresh the list.');
@@ -194,7 +200,7 @@ export function createTableService(db, { clock = Date.now, durationMinutes = 120
       return { revoked: true };
     },
     async listRestaurantTables(context, data) {
-      const user = actor(context, true); input(data, []); await rate(user, 'list', 90);
+      const user = await staffActor(db, context, ['admin']); input(data, []); await rate(user, 'list', 90);
       const restaurant = (await restaurantRef(user.restaurantId).get()).data();
       if (!restaurant) fail('not-found', 'The assigned restaurant has not been configured.');
       const [tables, sessions] = await Promise.all([

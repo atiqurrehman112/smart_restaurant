@@ -1,3 +1,5 @@
+import 'features/management/staff_repository.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'core/theme/app_theme.dart';
@@ -18,6 +20,7 @@ class SmartRestaurantApp extends StatelessWidget {
     this.initialRoute,
     this.createMenu,
     this.createTables,
+    this.createStaff,
     this.createOrders,
     this.createAdminMenu,
     this.createAttempts,
@@ -29,6 +32,7 @@ class SmartRestaurantApp extends StatelessWidget {
   final String? initialRoute;
   final MenuRepository Function()? createMenu;
   final TableRepository Function()? createTables;
+  final StaffRepository Function()? createStaff;
   final OrderRepository Function()? createOrders;
   final MenuAdminRepository Function()? createAdminMenu;
   final AttemptStore Function()? createAttempts;
@@ -44,6 +48,7 @@ class SmartRestaurantApp extends StatelessWidget {
           initialRoute: name,
           createMenu: createMenu,
           createTables: createTables,
+          createStaff: createStaff,
           createOrders: createOrders,
           createAdminMenu: createAdminMenu,
           createAttempts: createAttempts,

@@ -1,3 +1,5 @@
+import '../management/staff_repository.dart';
+
 import 'dart:convert';
 import 'dart:math';
 
@@ -21,6 +23,7 @@ class CheckoutController extends ChangeNotifier {
     required this.store,
     this.repository,
     this.menuAdmin,
+    this.staff,
   }) {
     auth.addListener(_authChanged);
     _authChanged();
@@ -31,6 +34,7 @@ class CheckoutController extends ChangeNotifier {
   final AttemptStore store;
   final OrderRepository? repository;
   final MenuAdminRepository? menuAdmin;
+  final StaffRepository? staff;
   CheckoutQuote? quote;
   RestaurantOrder? confirmed;
   OrderAttempt? pending;

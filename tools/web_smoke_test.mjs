@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 // npm run emulators first. No production account or credentials are used.
 await fetch('http://127.0.0.1:9099/emulator/v1/projects/demo-smart-restaurant/config');
 const root = path.resolve('build/web');
-const output = path.resolve('build/phase5-qa');
+const output = path.resolve('build/phase6-qa');
 await mkdir(output, { recursive: true });
 const profile = await mkdtemp(path.join(output, 'chrome-'));
 const mime = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm', '.ttf': 'font/ttf', '.png': 'image/png' };
@@ -37,7 +37,7 @@ const errors = [];
 let productionRequests = 0;
 const deadline = setTimeout(() => {
   console.error('Browser smoke test timed out.'); browser.kill(); server.close(); process.exit(1);
-}, 420000);
+}, 600000);
 
 try {
   let port;
@@ -293,45 +293,56 @@ try {
   await waitText('Customer Home');
   await click('Profile');
   await click('Log out'); await waitText('Scan. Order. Enjoy.');
-  for (const role of ['admin', 'waiter', 'kitchen']) {
-    const staffEmail = `${role}-${randomUUID()}@example.test`;
-    const staffPassword = randomUUID();
-    const provision = spawnSync(process.execPath, ['tools/provision_emulator_staff.mjs',
-      '--email', staffEmail, '--role', role, '--restaurant', 'smart-restaurant-sample'], {
-      windowsHide: true, encoding: 'utf8', env: { ...process.env,
-        FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9099', TEST_STAFF_PASSWORD: staffPassword },
+  const staffAccounts = new Map();
+  for (const role of ['admin','waiter','kitchen']) {
+    const staffEmail = `${role}-${randomUUID()}@example.test`, staffPassword = randomUUID();
+    const provision = spawnSync(process.execPath, ['tools/provision_emulator_staff.mjs', '--email', staffEmail, '--role', role, '--restaurant', 'smart-restaurant-sample'], {
+      windowsHide: true, encoding: 'utf8', env: { ...process.env, FIRESTORE_EMULATOR_HOST:'127.0.0.1:8085', FIREBASE_AUTH_EMULATOR_HOST:'127.0.0.1:9099', TEST_STAFF_PASSWORD:staffPassword },
     });
-    if (provision.status !== 0) throw Error('Emulator-only staff provisioning failed.');
-    await command('Page.navigate', { url: `${origin}/#/${role}` });
-    await waitText('Welcome back.');
-    await fill(0, staffEmail); await fill(1, staffPassword);
-    await click('Log in');
-    await waitText(`${role[0].toUpperCase() + role.slice(1)} Dashboard`);
-    if (role === 'admin') {
-      await waitText('Table Management'); await waitText('Table 01');
-      await click('Add table'); await waitText('Table label'); await fill(0, 'Browser QA table');
-      await click('Save table'); await waitText('Browser QA table');
-      await click('Generate QR Browser QA table'); await waitText('Generate QR?'); await click('Confirm');
-      await waitText('Printable table invitation'); await click('Download PNG'); await waitText('PNG exported to Downloads.');
-      await screenshot('printable-table-qr.png'); await click('Close');
-      await click('Edit Browser QA table'); await waitText('Edit table');
-      await fill(0, 'Browser QA edited'); await fill(1, '6'); await click('Save table'); await waitText('Browser QA edited');
-      await screenshot('table-management-desktop.png');
-    }
-    if (role === 'admin') await click('Incoming orders');
-    await waitText('Incoming orders'); await waitText(orderNumber);
-    if (role === 'admin') await click('Back');
-    if (role === 'admin') {
-      await click('Menu Management'); await waitText('Search menu items');
-      await fill(0, 'Signature'); await click('Edit Signature Smash Burger'); await waitText('Edit menu item');
-      await fill(2, '851.25'); await click('Save menu item'); await waitText('PKR 851.25');
-      await click('Edit Signature Smash Burger'); await fill(2, '850'); await click('Save menu item'); await waitText('PKR 850');
-      await screenshot('menu-management.png'); await click('Back');
-    }
-    await screenshot(`${role}-dashboard.png`);
-    await click('Log out'); await waitText('Scan. Order. Enjoy.');
-    console.log(`Verified ${role} role and restaurant claims, protected route and logout: passed`);
+    if (provision.status !== 0) throw Error('Local staff fixture failed.');
+    staffAccounts.set(role,{email:staffEmail,password:staffPassword});
   }
+  let waiterVisit=0;
+  for (const role of ['waiter','kitchen','waiter','admin']) {
+    const account=staffAccounts.get(role);
+    await command('Page.navigate',{url:'about:blank'});
+    await command('Page.navigate',{url:`${origin}/#/${role}`});
+    await waitText('Welcome back.'); await fill(0,account.email); await fill(1,account.password); await click('Log in');
+    await waitText(`${role[0].toUpperCase()+role.slice(1)} Dashboard`);
+    if (role==='admin') await click('Orders');
+    await waitText('Search order or table'); await fill(0,orderNumber); await waitText(orderNumber);
+    if(role==='waiter') {
+      const action=waiterVisit++===0?'Accept Order':'Mark Served';
+      await click(action);await waitText(`${action}?`);await click('Confirm action');
+      await waitText(action==='Accept Order'?'accepted':'served');
+    } else if(role==='kitchen') {
+      const visible=await evaluate('document.body.innerText');
+      if(visible.includes('PKR')||visible.includes('Confirm payment')) throw Error('Kitchen financial information leak.');
+      await click('Start Preparing');await waitText('Start Preparing?');await click('Confirm action');await waitText('Mark Ready');
+      await click('Mark Ready');await waitText('Mark Ready?');await click('Confirm action');await waitText('READY');
+      await screenshot('kitchen-kanban.png');
+    } else {
+      await click('Confirm payment');await waitText('Confirm restaurant payment');await click('Confirm action');await waitText('Complete Order');
+      await click('Complete Order');await waitText('Complete Order?');await click('Confirm action');await waitText('completed');
+      await click('Status history');await waitText('Timestamped order history');await waitText('payment_confirmed');await screenshot('order-history-timeline.png');await click('Close history');
+      await click('Overview');await waitText('Confirmed sales');await waitText('PKR 2,500');await screenshot('admin-overview.png');
+      await click('Analytics');await waitText('Operational analytics');await waitText('Popular paid dishes');await screenshot('analytics.png');
+      await click('Staff Management');await waitText('Create development staff');await click('Create development staff');await waitText('Create emulator staff');
+      await fill(0,'Browser Service Team');await fill(1,`new-staff-${randomUUID()}@example.test`);await click('Create staff account');await waitText('Development account created.');await waitText('Browser Service Team');await screenshot('staff-management.png');
+      await click('Table Management');await waitText('Table 01');await click('Add table');await waitText('Table label');await fill(0,'Browser QA table');await click('Save table');await waitText('Browser QA table');
+      await click('Generate QR Browser QA table');await waitText('Generate QR?');await click('Confirm');await waitText('Printable table invitation');await click('Download PNG');await waitText('PNG exported to Downloads.');await screenshot('printable-table-qr.png');await click('Close');
+      await click('Edit Browser QA table');await waitText('Edit table');await fill(0,'Browser QA edited');await fill(1,'6');await click('Save table');await waitText('Browser QA edited');await screenshot('table-management.png');
+      await click('Back');await click('Menu Management');await waitText('Search menu items');await fill(0,'Signature');
+      await click('Edit Signature Smash Burger');await waitText('Edit menu item');await fill(2,'851.25');await click('Save menu item');await waitText('PKR 851.25');
+      await click('Edit Signature Smash Burger');await fill(2,'850');await click('Save menu item');await waitText('PKR 850');await screenshot('menu-management.png');await click('Back');
+    }
+    await screenshot(`${role}-dashboard.png`);await click('Log out');await waitText('Scan. Order. Enjoy.');
+    console.log(`Verified ${role} operational processing and protected navigation: passed`);
+  }
+  await command('Page.navigate',{url:'about:blank'});await command('Page.navigate',{url:`${origin}/#/customer`});
+  await waitText('Welcome back.');await fill(0,email);await fill(1,password);await click('Log in');await waitText('Customer Home');
+  await click('Profile');await click('Order history');await waitText('completed');await waitText('paid');await screenshot('customer-completed-order.png');await click('Back');await click('Log out');await waitText('Scan. Order. Enjoy.');
+  console.log('Full QR/customer -> waiter -> kitchen -> served -> manual payment -> completed workflow, customer compatibility, admin staff/table/menu/analytics: passed');
   const pendingLink = await readFile(path.join(output, 'table-invitation.url.txt'), 'utf8');
   const pendingFragment = new URL(pendingLink).hash;
   // A phone's external QR opening starts a fresh document. Dispose the preceding
@@ -346,7 +357,7 @@ try {
   if (errors.length) throw Error(`Browser runtime exceptions: ${errors.join(', ')}`);
   if (productionRequests) throw Error(`Unexpected production Firebase requests blocked: ${productionRequests}`);
   console.log('Real guest linking, verification gate, verified login, direct staff-route denial and logout: passed');
-  console.log('Screenshots: build/phase5-qa/');
+  console.log('Screenshots: build/phase6-qa/');
   console.log('Production Firebase API requests: 0');
   await command('Browser.close');
 } finally {

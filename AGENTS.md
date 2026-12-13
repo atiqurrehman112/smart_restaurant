@@ -5,11 +5,11 @@
 - Workspace: `C:\Projects\smart_restaurant`; Flutter 3.50 / Dart 3.14, Material 3.
 - Targets: Android and responsive web. Preserve the Phase 1 welcome, startup
   loading/error/retry, charcoal/gold theme and bundled heading font/license.
-- Current approved work is Phase 5: Firestore menu, secure checkout and atomic
-  order submission. Stop after Phase 5.
+- Current approved work is Phase 6: restaurant management, staff membership,
+  kitchen/waiter processing and manual restaurant payments. Stop after Phase 6.
 - Preserve Phase 2 authentication, verification/recovery, linking, roles and rules.
-- Preserve Table Management and add admin Menu Management plus read-only incoming
-  orders. Do not implement staff status transitions, online payments or loyalty.
+- Preserve Table/Menu Management. Implement authorized operational transitions and
+  manual counter payments; no online payments, push notifications or loyalty.
 - Keep code simple, modular, lightweight and beginner-friendly. Explain important
   changes clearly. Prefer SDK widgets/local state over additional frameworks.
 - Material widgets use `package:material_ui/material_ui.dart` on Flutter 3.50.
@@ -121,15 +121,67 @@
 - orders/{id} contains historical item/options/price/table snapshots, customerUid,
   sessionId, integer totals, PKR and server timestamps. Initial status pending,
   paymentStatus unpaid, paymentMethod at_restaurant. Create statusHistory/created
-  atomically. No online payment or staff status-transition endpoint in Phase 5.
-- Customers read their own orders; verified staff read their claim-assigned
-  restaurant only. Keep incoming views read-only and omit personal profile data.
+  atomically. Only trusted Phase 6 processing may advance these initial states.
+- Customers read their own orders; active assigned admins read full orders.
+  Kitchen/waiter read only restricted operational projections, without financial
+  or customer identity fields. Their actions follow the Phase 6 permissions below.
   All client order/payment/status/history mutations stay denied.
 - Keep histories/incoming queues bounded to 50, menu reads to 200 items/100
   categories, orders to 30 entries/100 portions (1–20 per entry), line notes 240
   and order instructions 500 characters. Server quote/submit/outcome limits apply.
 - npm run seed:menu derives the original 24/8 fixture and creates missing emulator
   records only, preserving staff edits. Never seed production or deploy implicitly.
+
+## Phase 6 operations and membership
+
+- `lib/features/management/` owns responsive navigation, live membership gating,
+  restricted queues, kitchen Kanban, processing dialogs, staff forms and analytics.
+- Staff require verified trusted role/restaurant/staffVersion claims AND matching
+  active `staffMembers/{uid}`. Re-read membership inside every privileged mutation
+  transaction, including table/menu management. Callables also check Auth disabled
+  state. Firestore rules enforce active membership/version on protected reads.
+- Gate sensitive dialogs as well as pages; bind them to the original UID/role/
+  restaurant/version. Use `useRootNavigator: false` so scoped dialogs retain
+  AuthScope/CommerceScope. Cached membership never authorizes staff UI.
+- Kitchen/waiter must not read full orders, status history, payment or analytics
+  records. Server-maintained operationalOrders omit customer UID/session IDs and
+  every price/total/payment field. Kitchen reads accepted/preparing/ready; waiter
+  reads pending/accepted/preparing/ready/served. Admins read full scoped records.
+- Lifecycle: pending -> accepted -> preparing -> ready -> served -> completed.
+  Waiter accepts/serves; kitchen prepares/readies; admin may also reject pending,
+  cancel pending/accepted unpaid with a 3–240 char reason, confirm payment and
+  complete served+paid orders. No skipped/backward/terminal mutations.
+- Transactions atomically update order/projection, deterministic history, audit,
+  retry fingerprint and daily aggregates. Repeated same-target actions cannot
+  duplicate history or paid sales. No client timestamps/status/amounts are trusted.
+- Manual payment is admin-only, served-only, with canonical total/currency and
+  one immutable restaurantPayments/{orderId} receipt. Cash/card_counter/other are
+  manual counter confirmations, not online transactions/refunds/loyalty credits.
+- All admin/owner records are protected from UI/API access/role changes, preserving
+  the last administrator. Only waiter/kitchen accounts can be created/modified.
+  Invitations are strict demo/loopback-emulator-only verified development fixtures
+  with local password-reset actions. Never return passwords/action tokens or adopt
+  existing customer identities. Production onboarding is not enabled.
+- Disable/version membership before Auth changes and token revocation. Old tokens
+  immediately lose protected access; partial cross-service failures remain blocked.
+  Retry to synchronize. Use Staff Management, not Auth-console-only disabling, for
+  immediate rules enforcement. Seeds must never reactivate disabled members.
+- Restaurant timezone defaults Asia/Karachi, currency PKR. Lock timezone after the
+  first order pending a reviewed migration. Daily submissions/current cohort status
+  use submission business day; sales/popular paid dishes use payment business day.
+  Average preparation requires two actual preparing/ready samples. Overview is
+  today's cohort; analytics ranges are at most 31 days and never scan all orders.
+- Occupancy uses server-validated overview refresh. Elapsed clocks are presentation
+  only; delay requires a canonical purchased preparation estimate. Never fabricate
+  deadlines, sales, paid status or preparation timestamps.
+- `npm run seed:operations` preserves roles/access/orders and backfills legacy
+  projections/business days/aggregates. Emulator-only bounds: 100 orders/payments/
+  days, 1000 Auth users. Legacy orders must migrate before processing. Existing
+  staff sign in again for version claims. CLI bootstrap requires both exact local
+  Auth and Firestore endpoints. Runtime lists: orders/queues/staff 100, history 20.
+- Preserve customer -> waiter -> kitchen -> served -> payment -> completed coverage
+  and live customer status compatibility. No Phase 7/8 notifications, assistance,
+  reviews, loyalty, inventory or gateways. All protected client writes stay denied.
 
 ## Firebase environments and security
 
@@ -220,6 +272,15 @@
   final external QR opening after testing multiple staff routes.
 
 ## Git phase completion workflow
+
+- Phase 6 verified baseline (13 December 2026): 112 Flutter tests, 60 isolated
+  Firebase security/Functions tests, four Android integrations (extended through
+  completed/paid customer compatibility), final Chrome smoke, web build with the
+  documented icon workaround and normal debug APK passed. Analysis is clean.
+  Repeated operations backfill preserved all counts/sales/preparation samples.
+  Browser recorded zero production API attempts; Android checks demo/emulator
+  configuration without claiming packet interception. Native virtual-camera
+  cycles passed; physical paper/camera controls/PNG export remain device checks.
 
 - The user explicitly authorizes committing and pushing completed development
   progress to `https://github.com/atiqurrehman112/smart_restaurant`.

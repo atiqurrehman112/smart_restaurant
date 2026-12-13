@@ -1,8 +1,11 @@
+import '../management/staff_repository.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/config/firebase_environment.dart';
 import '../../core/theme/app_theme.dart';
-import '../home/role_home_screen.dart';
+import '../management/management_shell.dart';
+import '../management/staff_membership_gate.dart';
 import '../tables/admin_tables_screen.dart';
 import '../orders/checkout_controller.dart';
 import '../orders/order_repository.dart';
@@ -48,6 +51,7 @@ class SessionHost extends StatefulWidget {
     this.initialRoute = '/',
     this.createMenu,
     this.createTables,
+    this.createStaff,
     this.createOrders,
     this.createAdminMenu,
     this.createAttempts,
@@ -56,6 +60,7 @@ class SessionHost extends StatefulWidget {
   final String initialRoute;
   final MenuRepository Function()? createMenu;
   final TableRepository Function()? createTables;
+  final StaffRepository Function()? createStaff;
   final OrderRepository Function()? createOrders;
   final MenuAdminRepository Function()? createAdminMenu;
   final AttemptStore Function()? createAttempts;
@@ -93,6 +98,7 @@ class _SessionHostState extends State<SessionHost> {
       tables: _tables,
       repository: widget.createOrders?.call(),
       menuAdmin: widget.createAdminMenu?.call(),
+      staff: widget.createStaff?.call(),
       store:
           widget.createAttempts?.call() ??
           (widget.createOrders == null
@@ -126,6 +132,7 @@ class _SessionHostState extends State<SessionHost> {
       '/incoming-orders' => (const LoginScreen(), AppRole.admin),
       '/order' => (const LoginScreen(), null),
       '/manage-menu' => (const LoginScreen(), AppRole.admin),
+      '/manage-tables' => (const LoginScreen(), AppRole.admin),
       '/admin' => (const LoginScreen(), AppRole.admin),
       '/waiter' => (const LoginScreen(), AppRole.waiter),
       '/kitchen' => (const LoginScreen(), AppRole.kitchen),
@@ -146,6 +153,7 @@ class _SessionHostState extends State<SessionHost> {
                 ? OrderDetailsPage(id: settings.arguments! as String)
                 : const AccessDeniedScreen(),
           '/manage-menu' => const AdminMenuPage(),
+          '/manage-tables' => const AdminTablesScreen(),
           _ => null,
         },
         customerContent: settings.name == '/food'
@@ -266,7 +274,9 @@ class SessionGate extends StatelessWidget {
     if (protectedContent != null) {
       return KeyedSubtree(
         key: ValueKey('${account.uid}-${account.role}-${account.restaurantId}'),
-        child: protectedContent!,
+        child: account.role == AppRole.customer
+            ? protectedContent!
+            : StaffMembershipGate(child: protectedContent!),
       );
     }
     if (account.role == AppRole.customer) {
@@ -275,14 +285,9 @@ class SessionGate extends StatelessWidget {
         child: customerContent ?? const CustomerShell(),
       );
     }
-    if (account.role == AppRole.admin) {
-      return AdminTablesScreen(
-        key: ValueKey('${account.uid}-${account.restaurantId}'),
-      );
-    }
-    return RoleHomeScreen(
+    return StaffMembershipGate(
       key: ValueKey('${account.uid}-${account.role}-${account.restaurantId}'),
-      role: account.role!,
+      child: ManagementShell(role: account.role!),
     );
   }
 }

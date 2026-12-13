@@ -1,3 +1,5 @@
+import 'features/management/staff_repository.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'app.dart';
@@ -22,6 +24,8 @@ void main() {
       createMenu: () => FirestoreMenuRepository(services.firestore),
       createOrders: () =>
           FirebaseOrderRepository(services.firestore, services.functions),
+      createStaff: () =>
+          FirebaseStaffRepository(services.firestore, services.functions),
       createAdminMenu: () =>
           FirebaseMenuAdminRepository(services.firestore, services.functions),
     ),

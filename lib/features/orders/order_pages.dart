@@ -135,7 +135,7 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
                   ),
                   const SizedBox(height: 20),
                   const Text(
-                    'Staff order processing arrives in Phase 6. Status and payment are shown exactly as recorded.',
+                    'Status and payment are shown exactly as confirmed by the restaurant.',
                   ),
                 ],
               );

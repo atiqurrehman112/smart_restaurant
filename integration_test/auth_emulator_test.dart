@@ -187,6 +187,7 @@ void main() {
             'customAttributes': jsonEncode({
               'role': 'admin',
               'restaurantId': 'smart-restaurant-sample',
+              'staffVersion': 1,
             }),
           }),
         );
@@ -197,6 +198,12 @@ void main() {
         client.close(force: true);
       }
       await services.auth.currentUser!.reload();
+      await createLocalMembership(
+        services,
+        credentials.user!.uid,
+        'admin',
+        email,
+      );
       await services.auth.currentUser!.getIdToken(true);
       final claims = (await services.auth.currentUser!.getIdTokenResult(true))
           .claims!;
@@ -391,6 +398,37 @@ void main() {
             .get(const GetOptions(source: Source.server)),
         throwsA(isA<FirebaseException>()),
       );
+      final waiterToken = await detachedLocalStaff(services, 'waiter');
+      final kitchenToken = await detachedLocalStaff(services, 'kitchen');
+      Future<void> change(String staffToken, String from, String to) =>
+          staffCall(services, staffToken, 'transitionOrder', {
+            'orderId': confirmed.id,
+            'from': from,
+            'to': to,
+            'reason': '',
+            'requestId': 'android-${DateTime.now().microsecondsSinceEpoch}-$to',
+          });
+      await change(waiterToken, 'pending', 'accepted');
+      await change(kitchenToken, 'accepted', 'preparing');
+      await change(kitchenToken, 'preparing', 'ready');
+      await change(waiterToken, 'ready', 'served');
+      await staffCall(services, token, 'confirmRestaurantPayment', {
+        'orderId': confirmed.id,
+        'method': 'cash',
+        'note': '',
+        'requestId': 'android-${DateTime.now().microsecondsSinceEpoch}-payment',
+      });
+      await change(token, 'served', 'completed');
+      await _waitFor(tester, find.textContaining('completed'));
+      final completed =
+          (await services.firestore
+                  .doc('orders/${confirmed.id}')
+                  .get(const GetOptions(source: Source.server)))
+              .data()!;
+      expect(completed['status'], 'completed');
+      expect(completed['paymentStatus'], 'paid');
+      expect(completed['customerUid'], uid);
+      expect(completed['totalMinor'], 85000);
       await tester.pumpWidget(const SizedBox.shrink());
       await services.auth.signOut();
     },

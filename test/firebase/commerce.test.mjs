@@ -26,7 +26,8 @@ async function client(role, restaurantId, verified = true) {
   if (role) {
     const email = `${randomUUID()}@example.test`, password = `${randomUUID()}-A7!`;
     const user = await adminAuth(server).createUser({ email, password, emailVerified: verified });
-    await adminAuth(server).setCustomUserClaims(user.uid, { role, restaurantId });
+    await adminAuth(server).setCustomUserClaims(user.uid, { role, restaurantId, staffVersion: 1 });
+    await db.doc(`staffMembers/${user.uid}`).set({ uid: user.uid, role, restaurantId, active: true, protected: role === 'admin', version: 1, displayName: 'Test staff', email });
     await signInWithEmailAndPassword(auth, email, password);
   } else await signInAnonymously(auth);
   return { auth, fs, uid: auth.currentUser.uid, call: async (name, data = {}) => (await httpsCallable(functions, name)(data)).data };
@@ -158,8 +159,10 @@ test('customer history, status history and assigned staff reads are scoped; dire
   const stranger = await client(); await denied(getDoc(doc(stranger.fs,path)));
   for (const role of ['admin','waiter','kitchen']) {
     const staff = await client(role, f.rid);
-    assert.equal((await getDoc(doc(staff.fs,path))).data().status, 'pending');
-    assert.equal((await getDocs(query(collection(staff.fs,'orders'),where('restaurantId','==',f.rid),where('status','==','pending'),orderBy('createdAt','desc'),limit(50)))).size,1);
+    if (role === 'admin') {
+      assert.equal((await getDoc(doc(staff.fs,path))).data().status, 'pending');
+      assert.equal((await getDocs(query(collection(staff.fs,'orders'),where('restaurantId','==',f.rid),where('status','==','pending'),orderBy('createdAt','desc'),limit(50)))).size,1);
+    } else await denied(getDoc(doc(staff.fs,path)));
     const outsider = await client(role,'other'); await denied(getDoc(doc(outsider.fs,path)));
     for (const target of [path, `${path}/statusHistory/created`, `restaurants/${f.rid}/menuItems/${f.item.id}`, `restaurants/${f.rid}/orderingSettings/current`]) await denied(updateDoc(doc(staff.fs,target), { totalMinor: 1, status: 'completed' }));
   }

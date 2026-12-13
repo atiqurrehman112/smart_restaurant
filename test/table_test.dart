@@ -236,7 +236,13 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(find.text('Table Management'), findsOneWidget);
+        if (width < 1050) {
+          await tester.tap(find.byTooltip('Open navigation menu'));
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(find.text('Table Management').first);
+        await tester.pumpAndSettle();
+        expect(find.text('Table Management'), findsWidgets);
         expect(tester.takeException(), null);
       },
     );

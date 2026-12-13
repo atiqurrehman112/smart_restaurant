@@ -96,6 +96,7 @@ class _AdminMenuPageState extends State<AdminMenuPage> {
     final restaurantId = AuthScope.of(context).account!.restaurantId!;
     final value = await showDialog<Map<String, dynamic>>(
       context: context,
+      useRootNavigator: false,
       builder: (context) => StaffAccess(
         restaurantId: restaurantId,
         child: _CategoryDialog(category: category),
@@ -110,6 +111,7 @@ class _AdminMenuPageState extends State<AdminMenuPage> {
     final restaurantId = AuthScope.of(context).account!.restaurantId!;
     final value = await showDialog<Map<String, dynamic>>(
       context: context,
+      useRootNavigator: false,
       builder: (context) => StaffAccess(
         restaurantId: restaurantId,
         child: _SettingsDialog(settings: _data!.settings),

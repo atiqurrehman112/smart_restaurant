@@ -1,3 +1,5 @@
+import '../auth/widgets/staff_access.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../auth/auth_scope.dart';
@@ -76,6 +78,7 @@ class _AdminTablesScreenState extends State<AdminTablesScreen> {
   Future<bool> _confirm(String title, String message) async =>
       await showDialog<bool>(
         context: context,
+        useRootNavigator: false,
         builder: (context) => AlertDialog(
           title: Text(title),
           content: Text(message),
@@ -95,6 +98,7 @@ class _AdminTablesScreenState extends State<AdminTablesScreen> {
   Future<void> _edit([RestaurantTable? table]) async {
     final values = await showDialog<TableEditValues>(
       context: context,
+      useRootNavigator: false,
       builder: (context) => TableEditorDialog(table: table),
     );
     if (values == null || !mounted) return;
@@ -133,11 +137,15 @@ class _AdminTablesScreenState extends State<AdminTablesScreen> {
       if (!mounted) return;
       await showDialog<void>(
         context: context,
-        builder: (context) => PrintableQrDialog(
-          name: _overview!.restaurant.name,
-          table: table,
-          link: scope.codec.link(generated.reference),
-          local: scope.codec.localOnly,
+        useRootNavigator: false,
+        builder: (context) => StaffAccess(
+          restaurantId: table.restaurantId,
+          child: PrintableQrDialog(
+            name: _overview!.restaurant.name,
+            table: table,
+            link: scope.codec.link(generated.reference),
+            local: scope.codec.localOnly,
+          ),
         ),
       );
     });
@@ -147,6 +155,7 @@ class _AdminTablesScreenState extends State<AdminTablesScreen> {
   Widget build(BuildContext context) {
     final overview = _overview;
     return Scaffold(
+      appBar: AppBar(title: const Text('Table Management')),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
@@ -162,7 +171,7 @@ class _AdminTablesScreenState extends State<AdminTablesScreen> {
                     spacing: 20,
                     children: [
                       Text(
-                        'Admin Dashboard',
+                        'Dining tables',
                         style: Theme.of(context).textTheme.headlineMedium,
                       ),
                       TextButton(
@@ -201,7 +210,7 @@ class _AdminTablesScreenState extends State<AdminTablesScreen> {
                   ),
                   const SizedBox(height: 16),
                   const Text(
-                    'Other administration features remain development placeholders. QR invitations do not prove physical presence.',
+                    'Manage scoped tables and printable invitations. QR invitations do not prove physical presence.',
                   ),
                   if (_error != null)
                     Padding(

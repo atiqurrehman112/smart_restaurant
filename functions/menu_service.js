@@ -1,3 +1,4 @@
+import { staffActor, membership } from './staff_security.js';
 import { actor, input, text, integer, boolean, validId, fail, stamp, rate } from './commerce_security.js';
 
 export const imageAssets = ['burgers', 'pizza', 'pasta', 'grill', 'pakistani', 'starters', 'drinks', 'desserts'].map(name => `assets/images/food/${name}.jpg`);
@@ -18,9 +19,10 @@ export function validateItem(data) {
 }
 export function createMenuService(db) {
   async function save(auth, data, kind, validate) {
-    const user = actor(auth, true); const value = validate(data); await rate(db, user.uid, 'menu-manage', 40);
+    const user = await staffActor(db, auth, ['admin']); const value = validate(data); await rate(db, user.uid, 'menu-manage', 40);
     const root = db.doc(`restaurants/${user.restaurantId}`); const ref = root.collection(kind).doc(value.id);
     await db.runTransaction(async tx => {
+      await membership(tx, db, user);
       const [restaurant, old, metadata] = await tx.getAll(root, ref, root.collection('menuMetadata').doc('current'));
       if (!restaurant.exists) fail('not-found', 'The assigned restaurant is unavailable.');
       if (kind === 'menuItems') {

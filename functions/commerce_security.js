@@ -2,7 +2,8 @@ import { HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 export const fail = (code, message, reason) => { throw new HttpsError(code, message, reason ? { reason } : undefined); };
 export const stamp = () => FieldValue.serverTimestamp();
-export const validId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value);
+export const validId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value)
+  && !['__proto__', 'constructor', 'prototype'].includes(value) && !/^__.*__$/.test(value);
 export function input(value, fields) {
   if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).some(k => !fields.includes(k))) fail('invalid-argument', 'Unsupported request fields.');
 }

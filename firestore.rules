@@ -30,10 +30,17 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['displayName', 'email', 'updatedAt']);
     }
+    function activeStaff(restaurantId, roles) {
+      let member = get(/databases/$(database)/documents/staffMembers/$(request.auth.uid)).data;
+      return request.auth != null && request.auth.token.get('email_verified', false) == true
+        && request.auth.token.get('role', '') in roles
+        && request.auth.token.get('restaurantId', '') == restaurantId
+        && member.active == true && member.restaurantId == restaurantId
+        && member.role == request.auth.token.get('role', '')
+        && member.version == request.auth.token.get('staffVersion', -1);
+    }
     function assignedAdmin(restaurantId) {
-      return request.auth != null && request.auth.token.get('role', '') == 'admin'
-        && request.auth.token.get('email_verified', false) == true
-        && request.auth.token.get('restaurantId', '') == restaurantId;
+      return activeStaff(restaurantId, ['admin']);
     }
     function diningCustomer(uid) {
       return owner(uid) && request.auth.token.get('role', 'customer') == 'customer'
@@ -41,16 +48,14 @@ service cloud.firestore {
           || request.auth.token.firebase.sign_in_provider == 'anonymous');
     }
     function assignedStaff(restaurantId) {
-      return request.auth != null && request.auth.token.get('email_verified', false) == true
-        && request.auth.token.get('role', '') in ['admin', 'waiter', 'kitchen']
-        && request.auth.token.get('restaurantId', '') == restaurantId;
+      return activeStaff(restaurantId, ['admin', 'waiter', 'kitchen']);
     }
     function menuReader(restaurantId) {
       return request.auth != null && (assignedStaff(restaurantId)
         || (diningCustomer(request.auth.uid) && get(/databases/$(database)/documents/restaurants/$(restaurantId)).data.active == true));
     }
     function orderReader(order) {
-      return diningCustomer(order.customerUid) || assignedStaff(order.restaurantId);
+      return diningCustomer(order.customerUid) || assignedAdmin(order.restaurantId);
     }
     match /restaurants/{id} {
       allow get: if request.auth != null && (resource.data.active == true || assignedAdmin(id));
@@ -91,6 +96,29 @@ service cloud.firestore {
         allow read: if orderReader(get(/databases/$(database)/documents/orders/$(orderId)).data);
         allow write: if false;
       }
+    }
+    match /operationalOrders/{id} {
+      allow read: if assignedStaff(resource.data.restaurantId)
+        && (request.auth.token.role == 'admin'
+          || (request.auth.token.role == 'waiter' && resource.data.status in ['pending', 'accepted', 'preparing', 'ready', 'served'])
+          || (request.auth.token.role == 'kitchen' && resource.data.status in ['accepted', 'preparing', 'ready']));
+      allow write: if false;
+    }
+    match /staffMembers/{uid} {
+      allow get: if assignedAdmin(resource.data.restaurantId)
+        || (owner(uid) && request.auth.token.get('email_verified', false) == true
+          && request.auth.token.get('role', '') in ['admin', 'waiter', 'kitchen']
+          && request.auth.token.get('restaurantId', '') == resource.data.restaurantId);
+      allow list: if assignedAdmin(resource.data.restaurantId);
+      allow write: if false;
+    }
+    match /restaurantPayments/{id} {
+      allow read: if assignedAdmin(resource.data.restaurantId);
+      allow write: if false;
+    }
+    match /restaurantDaily/{id} {
+      allow read: if assignedAdmin(resource.data.restaurantId);
+      allow write: if false;
     }
     match /{document=**} {
       allow read, write: if false;
