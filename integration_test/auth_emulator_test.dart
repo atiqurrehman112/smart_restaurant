@@ -23,6 +23,9 @@ import 'package:smart_restaurant/features/orders/firebase_order_repository.dart'
 import 'package:smart_restaurant/features/orders/commerce_scope.dart';
 import 'package:smart_restaurant/features/management/staff_repository.dart';
 
+import 'package:smart_restaurant/features/notifications/firebase_notification_repository.dart';
+import 'package:smart_restaurant/features/notifications/notification_controller.dart';
+
 import 'commerce_helpers.dart';
 
 // Android-only. Email actions come from the local emulator, never a real inbox.
@@ -303,6 +306,20 @@ void main() {
       await services.auth.signInAnonymously();
       final uid = services.auth.currentUser!.uid;
       expect(services.firestore.settings.host, '10.0.2.2:8085');
+      Future<void> endOwnDiningFixture() async {
+        if (services.auth.currentUser?.uid != uid ||
+            services.auth.currentUser?.isAnonymous != true) {
+          return;
+        }
+        final repository = FirebaseTableRepository(services.functions);
+        final dining = await repository.validateSession();
+        if (dining.status == TableSessionStatus.active &&
+            dining.session?.uid == uid) {
+          await repository.end(dining.session!.sessionId);
+        }
+      }
+
+      addTearDown(endOwnDiningFixture);
       expect(
         services.functions.app.options.projectId,
         FirebaseEnvironment.demoProjectId,
@@ -314,6 +331,8 @@ void main() {
           createAuth: () =>
               FirebaseAuthRepository(services.auth, services.firestore),
           createMenu: () => menuRepository,
+          createNotifications: () =>
+              FirebaseNotificationRepository(services.firestore),
           createTables: () => FirebaseTableRepository(services.functions),
           createOrders: () =>
               FirebaseOrderRepository(services.firestore, services.functions),
@@ -415,18 +434,57 @@ void main() {
             'reason': '',
             'requestId': 'android-${DateTime.now().microsecondsSinceEpoch}-$to',
           });
+      Navigator.of(tester.element(find.text('Order history').first))
+          .pushNamed('/order', arguments: confirmed.id);
+      await _waitFor(tester, find.text('Live order tracking'));
+      final notifications = NotificationScope.of(
+        tester.element(find.text('Live order tracking')),
+      );
+      Future<void> expectNotice(String event) async {
+        for (
+          var i = 0;
+          i < 150 &&
+              !(notifications.batch?.items.any(
+                    (n) => n.event == event && n.orderId == confirmed.id,
+                  ) ??
+                  false);
+          i++
+        ) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(
+          notifications.batch?.items.any(
+            (n) => n.event == event && n.orderId == confirmed.id,
+          ),
+          true,
+        );
+        expect(notifications.batch!.offline, false);
+      }
+
+      await expectNotice('submitted');
       await change(waiterToken, 'pending', 'accepted');
+      await _waitFor(tester, find.text('Accepted · current'));
+      await expectNotice('accepted');
       await change(kitchenToken, 'accepted', 'preparing');
+      await _waitFor(tester, find.text('Preparing · current'));
+      await expectNotice('preparing');
       await change(kitchenToken, 'preparing', 'ready');
+      await _waitFor(tester, find.text('Ready · current'));
+      await expectNotice('ready');
       await change(waiterToken, 'ready', 'served');
+      await _waitFor(tester, find.text('Served · current'));
+      await expectNotice('served');
       await staffCall(services, token, 'confirmRestaurantPayment', {
         'orderId': confirmed.id,
         'method': 'cash',
         'note': '',
         'requestId': 'android-${DateTime.now().microsecondsSinceEpoch}-payment',
       });
+      await expectNotice('payment_confirmed');
       await change(token, 'served', 'completed');
-      await _waitFor(tester, find.textContaining('completed'));
+      await _waitFor(tester, find.text('Completed · current'));
+      await expectNotice('completed');
+      await _waitFor(tester, find.text('Status: completed · Payment: paid'));
       final completed =
           (await services.firestore
                   .doc('orders/${confirmed.id}')
@@ -436,6 +494,31 @@ void main() {
       expect(completed['paymentStatus'], 'paid');
       expect(completed['customerUid'], uid);
       expect(completed['totalMinor'], 85000);
+      await services.firestore.disableNetwork();
+      await _waitFor(
+        tester,
+        find.textContaining('Offline · last received order'),
+      );
+      await services.firestore.enableNetwork();
+      await _waitFor(
+        tester,
+        find.text('Live · authoritative restaurant updates'),
+      );
+      await _tapOn(
+        tester,
+        find.byWidgetPredicate(
+          (w) =>
+              w is IconButton &&
+              (w.tooltip?.startsWith('Notifications') ?? false),
+        ),
+      );
+      await _waitFor(tester, find.text('Your notification center'));
+      await _waitFor(tester, find.textContaining('7 unread in your latest'));
+      await _tapOn(tester, find.text('Mark as read').first);
+      await _waitFor(tester, find.textContaining('6 unread in your latest'));
+      await _tapOn(tester, find.text('Mark all as read'));
+      await _waitFor(tester, find.textContaining('0 unread in your latest'));
+      await endOwnDiningFixture();
       await tester.pumpWidget(const SizedBox.shrink());
       await services.auth.signOut();
     },

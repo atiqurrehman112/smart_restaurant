@@ -3,6 +3,7 @@ import { Timestamp } from 'firebase-admin/firestore';
 import { input, validId, text, fail, stamp, rate } from './commerce_security.js';
 import { staffActor, membership } from './staff_security.js';
 import { operational, prepareMetrics, dayInZone } from './operations_data.js';
+import { writeOrderNotifications } from './order_notifications.js';
 
 const edges = { pending: ['accepted', 'rejected', 'cancelled'], accepted: ['preparing', 'cancelled'], preparing: ['ready'], ready: ['served'], served: ['completed'] };
 const roleTargets = { admin: ['accepted', 'rejected', 'cancelled', 'preparing', 'ready', 'served', 'completed'], waiter: ['accepted', 'served'], kitchen: ['preparing', 'ready'] };
@@ -47,6 +48,7 @@ export function createProcessingService(db, { clock = Date.now } = {}) {
       const patch = payment ? { paymentStatus: 'paid', paidAt: at, confirmedPaymentMethod: data.method }
         : { status: data.to, [`${data.to}At`]: at };
       tx.update(ref, { ...patch, updatedAt: stamp() });
+      writeOrderNotifications(tx, db, order, payment ? 'payment_confirmed' : data.to);
       tx.set(db.doc(`operationalOrders/${order.id}`), operational({ ...order, ...patch, updatedAt: stamp() }));
       if (payment) tx.create(paymentRef, { orderId: order.id, restaurantId: order.restaurantId, amountMinor: order.totalMinor, currency: order.currency,
         method: data.method, note: reason, status: 'paid', businessDay: metrics.day, staffUid: user.uid, role: user.role, createdAt: stamp() });

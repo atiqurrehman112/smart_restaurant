@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 import 'order_models.dart';
 import 'order_repository.dart';
@@ -80,12 +81,20 @@ class FirebaseOrderRepository implements OrderRepository {
       .doc(id)
       .snapshots(includeMetadataChanges: true)
       .map((doc) {
-        if (!doc.exists || doc.metadata.isFromCache) {
+        if (!doc.exists) {
           throw const OrderOperationException(
             'Waiting for the authoritative order record. Check your connection and retry.',
           );
         }
-        return RestaurantOrder(doc.data()!);
+        final data = doc.data()!;
+        if (doc.metadata.isFromCache &&
+            data['customerUid'] !=
+                FirebaseAuth.instanceFor(app: firestore.app).currentUser?.uid) {
+          throw const OrderOperationException(
+            'Waiting for an authorized server record.',
+          );
+        }
+        return RestaurantOrder(data, offline: doc.metadata.isFromCache);
       });
   Stream<List<RestaurantOrder>> _list(Query<Map<String, dynamic>> query) =>
       query.snapshots(includeMetadataChanges: true).map((snapshot) {
@@ -113,4 +122,32 @@ class FirebaseOrderRepository implements OrderRepository {
         .orderBy('createdAt', descending: true)
         .limit(50),
   );
+  @override
+  Stream<List<RestaurantOrder>> active(String uid) => _list(
+    firestore
+        .collection('orders')
+        .where('customerUid', isEqualTo: uid)
+        .where(
+          'status',
+          whereIn: ['pending', 'accepted', 'preparing', 'ready', 'served'],
+        )
+        .orderBy('createdAt', descending: true)
+        .limit(20),
+  );
+  @override
+  Stream<List<OrderStatusEvent>> events(String orderId) => firestore
+      .collection('orders')
+      .doc(orderId)
+      .collection('statusHistory')
+      .orderBy('createdAt')
+      .limit(20)
+      .snapshots(includeMetadataChanges: true)
+      .map((snapshot) {
+        if (snapshot.metadata.isFromCache) {
+          throw const OrderOperationException(
+            'Status history is offline. Reconnect to verify timestamps.',
+          );
+        }
+        return snapshot.docs.map((d) => OrderStatusEvent(d.data())).toList();
+      });
 }

@@ -8,6 +8,7 @@ import 'analytics.dart';
 import 'order_queue.dart';
 import 'staff_management_page.dart';
 import 'staff_repository.dart';
+import '../notifications/notification_pages.dart';
 
 class ManagementShell extends StatefulWidget {
   const ManagementShell({super.key, required this.role});
@@ -132,6 +133,7 @@ class _ManagementShellState extends State<ManagementShell> {
       appBar: AppBar(
         title: Text('${staffRoleName(widget.role.name)} Dashboard'),
         actions: [
+          const NotificationBell(),
           TextButton(
             onPressed: () async {
               final navigator = Navigator.of(context);

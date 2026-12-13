@@ -4,6 +4,7 @@ import '../auth/auth_scope.dart';
 import '../catalog/models/menu_models.dart';
 import 'commerce_scope.dart';
 import 'order_models.dart';
+import 'order_tracking.dart';
 
 class OrderSummary extends StatelessWidget {
   const OrderSummary({
@@ -66,85 +67,11 @@ class OrderSummary extends StatelessWidget {
   );
 }
 
-class OrderDetailsPage extends StatefulWidget {
+class OrderDetailsPage extends StatelessWidget {
   const OrderDetailsPage({super.key, required this.id});
   final String id;
   @override
-  State<OrderDetailsPage> createState() => _OrderDetailsPageState();
-}
-
-class _OrderDetailsPageState extends State<OrderDetailsPage> {
-  Stream<RestaurantOrder>? _stream;
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _stream ??= CommerceScope.of(context).repository?.watchOrder(widget.id);
-  }
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Order details')),
-    body: SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 800),
-          child: StreamBuilder<RestaurantOrder>(
-            stream: _stream,
-            builder: (context, snapshot) {
-              if (snapshot.hasError || _stream == null) {
-                return Column(
-                  children: [
-                    const Text(
-                      'Order unavailable. Check your connection and account access.',
-                    ),
-                    TextButton(
-                      onPressed: () => setState(
-                        () =>
-                            _stream = CommerceScope.of(context).repository
-                                ?.watchOrder(widget.id),
-                      ),
-                      child: const Text('Retry order'),
-                    ),
-                  ],
-                );
-              }
-              if (!snapshot.hasData) {
-                return const Center(child: CircularProgressIndicator());
-              }
-              final order = snapshot.data!;
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    order.number,
-                    style: Theme.of(context).textTheme.headlineMedium,
-                  ),
-                  Text('${order.restaurantName} · ${order.tableLabel}'),
-                  Text('Submitted ${order.createdAt.toLocal()}'),
-                  Text(
-                    'Status: ${order.status} · Payment: ${order.paymentStatus}',
-                  ),
-                  const SizedBox(height: 24),
-                  OrderSummary(
-                    items: order.items,
-                    subtotal: order.subtotalMinor,
-                    charges: order.chargesMinor,
-                    total: order.totalMinor,
-                    instructions: order.instructions,
-                  ),
-                  const SizedBox(height: 20),
-                  const Text(
-                    'Status and payment are shown exactly as confirmed by the restaurant.',
-                  ),
-                ],
-              );
-            },
-          ),
-        ),
-      ),
-    ),
-  );
+  Widget build(BuildContext context) => OrderTrackingPage(id: id);
 }
 
 class OrdersListPage extends StatefulWidget {

@@ -7,4 +7,6 @@ abstract class OrderRepository {
   Stream<RestaurantOrder> watchOrder(String id);
   Stream<List<RestaurantOrder>> history(String uid);
   Stream<List<RestaurantOrder>> incoming(String restaurantId);
+  Stream<List<RestaurantOrder>> active(String uid);
+  Stream<List<OrderStatusEvent>> events(String orderId);
 }

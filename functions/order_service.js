@@ -1,4 +1,5 @@
 import { operational, prepareMetrics } from './operations_data.js';
+import { writeOrderNotifications } from './order_notifications.js';
 import { createHash } from 'node:crypto';
 import { Timestamp } from 'firebase-admin/firestore';
 import { actor, input, validId, fail, stamp, text, integer, rate, activeSession } from './commerce_security.js';
@@ -96,6 +97,7 @@ export function createOrderService(db, { clock = Date.now } = {}) {
         const metrics = await prepareMetrics(tx, db, priced.restaurantId, [{ type: 'created', order, now: clock() }]);
         order.businessDay = metrics.day; order.timeZone = metrics.zone;
         tx.create(ref, order);
+        writeOrderNotifications(tx, db, order, 'submitted');
         tx.create(db.doc(`operationalOrders/${ref.id}`), operational(order));
         metrics.write();
         tx.create(ref.collection('statusHistory').doc('created'), { status: 'pending', actorType: 'customer', createdAt: stamp() });

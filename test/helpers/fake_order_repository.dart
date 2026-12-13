@@ -77,4 +77,10 @@ class FakeOrderRepository implements OrderRepository {
   @override
   Stream<List<RestaurantOrder>> incoming(String restaurantId) =>
       Stream.value([orderFixture()]);
+  @override
+  Stream<List<RestaurantOrder>> active(String uid) => Stream.value([]);
+  @override
+  Stream<List<OrderStatusEvent>> events(String orderId) => Stream.value([
+    OrderStatusEvent({'status': 'pending', 'createdAt': 1000}),
+  ]);
 }

@@ -1,7 +1,7 @@
 # Smart Restaurant
 
 Flutter / Material 3 restaurant application for Android and responsive web.
-**Current phase: Phase 6 — restaurant management and trusted staff processing.**
+**Current phase: Phase 7 — live order tracking and real-time in-app notifications.**
 
 The Phase 1 welcome, branding, responsive theme, animations and Firebase startup
 loading/error/retry are preserved. Get Started now opens real authentication.
@@ -12,7 +12,181 @@ The menu streams from Firestore and checkout creates atomic, idempotent orders.
 Staff now have active memberships, operational queues, a kitchen Kanban display
 and manual counter payment processing. Admins have a responsive overview, staff
 management and trusted daily analytics. Notifications, assistance, reviews,
-loyalty, online payments and inventory remain outside Phase 6.
+loyalty, online payments and inventory remain outside the approved scope.
+
+## Phase 7: tracking and notification center
+
+Customers now have live order tracking, actual timestamped progress, terminal
+rejection/cancellation reasons, item/options/notes summaries and authoritative
+payment state. Existing order details/history open this tracking screen. Home
+shows up to 20 current own orders with table, elapsed submission time and Track
+Order. Navigation preserves the in-memory cart. Cached order snapshots are marked
+offline/unverified, with automatic reconnect and explicit retry controls; no
+progress time, preparation countdown or status is simulated. The timeline uses
+the existing bounded `statusHistory` stream (20 events), not a client timer.
+
+The customer and staff headers have a notification bell and center. The center
+shows the latest 50 authorized events, unread count for that window, timestamps,
+individual read actions and Mark all as read. Read state syncs across devices;
+Mark all uses a trusted server timestamp covering all earlier events in the same
+account/role scope. Customer/admin links open authorized order details. Kitchen/
+waiter links use only their restricted operational queue; an order outside that
+bounded current queue produces an honest unavailable notice, without fetching a
+full financial record.
+
+### Atomic notification generation and recipients
+
+`functions/order_notifications.js` runs **inside** existing submit, transition and
+payment transactions. It writes immutable events with deterministic SHA-256 IDs
+derived from order ID + event type. Transaction retries and repeated actions cannot
+create duplicates. No public notification-generation endpoint or background
+trigger is needed; notification and order state commit together. Clients never
+submit titles, event types, recipients or notification timestamps.
+
+| Event | Customer owner | Authorized restaurant roles |
+| --- | --- | --- |
+| submitted | Yes | admin, waiter |
+| accepted | Yes | admin, waiter, kitchen |
+| preparing | Yes | admin, waiter, kitchen |
+| ready | Yes | admin, waiter, kitchen |
+| served | Yes | admin, waiter |
+| payment_confirmed | Yes | admin |
+| completed | Yes | admin |
+| rejected | Yes | admin |
+| cancelled | Yes | admin |
+
+Historical orders predating this phase retain their real status history; old
+notification events are not invented or retroactively backfilled.
+
+| Collection | Schema and permissions |
+| --- | --- |
+| `notifications/customer-{eventHash}` | eventId, event, orderId, orderNumber, restaurantId/name, tableLabel, recipientUid, server createdAt. Only the permitted owning customer reads; all client writes denied. |
+| `restaurantNotifications/{role}-{eventHash}` | Same operational reference fields plus recipientRole; no customer UID, money, payment state, instructions or staff identity. Only matching active verified restaurant-role memberships read. All client writes denied. |
+| `notificationState/{uid}` | readThrough server timestamp + scope (`customer` or restaurantId:role:staffVersion). Own permitted read/write only; cursor cannot be forged into the future or another role. |
+| `notificationState/{uid}/reads/{notificationId}` | readAt server timestamp only. Own reads; a write also verifies access to the related canonical notification. Ownership/recipients cannot be changed. |
+
+New local composite indexes cover active own orders and customer/staff notification
+feeds. Rules retain all existing profile, menu, order, payment, staff and QR
+protections. Disabled/version-mismatched staff lose notifications and read-state
+access. No new indexes, rules or Functions are deployed by these edits.
+
+### Client architecture, alerts and FCM limitations
+
+`lib/features/notifications/` contains typed events, repository, Firestore adapter,
+auth-scoped ChangeNotifier, foreground transport, bell/banner and center. The
+adapter joins a bounded feed, private cursor and at most two 30-ID receipt queries.
+It cancels the whole composite subscription on failure; UID/role/membership loss
+clears private state and listeners. Staff notification subscriptions additionally
+require a live matching membership. No state-management package was added.
+
+The first authoritative snapshot primes alerts silently. New event IDs may show
+one non-disruptive banner and an optional SDK system sound. Replays, read markers,
+cached snapshots and background events do not replay sounds. Banners default on;
+sounds default muted. Preferences are in-memory for this signed-in session and
+clear on logout/identity change. Browser autoplay/OS policy may keep optional
+sounds silent; the app never changes system volume or permission settings.
+
+`LocalInAppNotificationTransport` is a small future transport boundary with
+`externalPushEnabled == false`. **These are actual Firestore-backed in-app
+notifications, not background push delivery.** Firebase Emulator Suite has no real
+FCM emulator. No messaging SDK, production token registration, external delivery,
+FCM permission prompt, service worker or production push transport is enabled.
+Production FCM requires separately reviewed configuration and authorization.
+Notification/receipt retention cleanup and older-than-50 pagination are deferred;
+the center explicitly describes its bounded history. Physical-device audio and
+background push are not claimed as tested functionality.
+
+### Phase 7 startup, preview and QA commands
+
+Use the existing emulator setup below (`npm run emulators`, then local seeds).
+The exact previews remain:
+
+```powershell
+flutter run -d chrome --web-port=5001 --dart-define=FIREBASE_ENV=emulator --dart-define=QR_WEB_BASE_URL=http://localhost:5001
+flutter run -d emulator-5554 --dart-define=FIREBASE_ENV=emulator --dart-define=QR_WEB_BASE_URL=http://localhost:5001
+```
+
+Run these previews in separate terminals. Auth/Firestore/Functions/Storage remain
+9099/8085/5002/9199; emulator project is `demo-smart-restaurant`, with localhost for
+Web and 10.0.2.2 for Android. Missing/invalid environment never silently uses production.
+
+```powershell
+dart format lib test integration_test
+flutter analyze
+flutter test
+npm run test:security
+flutter build web --no-tree-shake-icons --dart-define=FIREBASE_ENV=emulator --dart-define=QR_WEB_BASE_URL=http://localhost:5001
+$env:FIRESTORE_EMULATOR_HOST = '127.0.0.1:8085'
+$env:FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099'
+node tools/prepare_table_smoke.mjs
+node tools/phase7_browser_test.mjs
+node tools/prepare_table_smoke.mjs
+node tools/web_smoke_test.mjs
+flutter test integration_test/auth_emulator_test.dart -d emulator-5554 --dart-define=FIREBASE_ENV=emulator --dart-define=QR_WEB_BASE_URL=http://localhost:5001
+flutter build apk --debug --dart-define=FIREBASE_ENV=emulator --dart-define=QR_WEB_BASE_URL=http://localhost:5001
+```
+
+The separate Phase 7 Chrome tool uses four independent browser contexts, retaining
+simultaneous customer/admin/waiter/kitchen identities. It operates real forms and
+staff actions while checking the customer's live timeline throughout, then checks
+all role inboxes, private read/mark-all updates and narrow-screen navigation. Both
+browser tools block/count production Firebase endpoints, including FCM. Screenshots
+stay under ignored build/. The existing full smoke and debug QR regression remain.
+
+The Android commerce integration now checks every tracking stage and notification,
+offline/reconnect and real read/mark-all synchronization. Its four normal tests run
+without a live Firebase production connection. To include the fifth cross-app QR
+regression, retain/inject a fresh debug-browser fixture using the QR instructions
+below; also opt into `TEST_ANDROID_CAMERA` when adb has granted camera permission.
+Do not run browser menu mutations and Android commerce tests concurrently.
+
+Security tests use the isolated `demo-smart-restaurant-tests` suite (9098/8086/5003/
+9198) and leave interactive data alone. Browser/Android workflows retain auditable
+test order/payment records. Browser temporary **unused tables** are cleaned only
+using recorded creation ownership, never names or broad deletes. No genuine
+restaurant order, payment or audit records are deleted to tidy test output.
+
+### Phase 7 validation and changed files (14 December 2026)
+
+| Check | Actual result |
+| --- | --- |
+| Formatting / analysis | `dart format lib test integration_test`; `flutter analyze` clean |
+| Flutter unit/widget suite | 133 passed: all 120 existing tests plus 13 tracking/notification regressions |
+| Isolated Firebase security/Functions suite | 72 passed: all 65 existing tests plus 7 real notification/security workflows |
+| Android | All 5 integration tests passed; the extended commerce test also passed again after adding own-session cleanup |
+| Four-session Chrome | Separate customer/admin/waiter/kitchen identities: full authoritative timeline and notification lifecycle, read/mark-all, mobile navigation and kitchen privacy passed |
+| Existing full Chrome smoke | Complete Phase 1–6 workflow, guest linking/history, protected routing, table/menu/staff/analytics and scoped QA table cleanup passed |
+| Debug Chrome QR regression | Generate/regenerate > Confirm, duplicate-click protection, pointer movement, copy, PNG export and actual QR decoding passed; zero render exceptions |
+| Browser service isolation | Zero attempted production Firebase API calls in all three browser checks, including FCM endpoints |
+| Web / normal debug APK | Both builds passed; Web used the documented icon-subsetting workaround |
+
+Android asserts the demo project and explicit emulator endpoints; this is not a
+packet-level traffic capture. Optional system audio depends on browser/OS policy
+and was not physically tested. Notification/track timestamps display device-local
+time. Screenshots, private QR fixtures and all build/test outputs remain ignored.
+The tested order data is authoritative; no historical notification backfill,
+external pushes, background delivery or retention/pagination beyond the documented
+window is claimed.
+
+Changed source groups:
+
+- `functions/order_notifications.js`, `order_service.js`, `processing_service.js`:
+  atomic deterministic events in the existing trusted transactions.
+- `firestore.rules`, `firestore.indexes.json`: scoped immutable feeds/private read
+  markers and the required bounded-query indexes; not deployed.
+- `lib/features/notifications/`: models, repository, composite Firestore stream,
+  private auth/membership lifecycle, local-only transport and responsive UI.
+- `lib/features/orders/`: live tracking/timeline, active order section, restricted
+  staff links, typed status history and safe own-UID offline snapshots. Cached
+  records from a previous account never render before a server authorization check.
+- `app.dart`, `main.dart`, `auth/session_host.dart`, customer home/shell and
+  management shell: injection, guarded routes and notification entry points.
+- New Flutter/Firebase notification tests, existing test repository helpers,
+  extended Android integration, `tools/phase7_browser_test.mjs` and existing smoke
+  session cleanup. QA ends only its own dining fixtures and keeps audit evidence.
+- `README.md`, `AGENTS.md`, and the pubspec description. No runtime dependencies,
+  Firebase client registration, QR layout, production configuration or deployed
+  rules changed.
 
 ## QR dialog correction (14 December 2026)
 

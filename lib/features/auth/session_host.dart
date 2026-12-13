@@ -1,4 +1,8 @@
 import '../management/staff_repository.dart';
+import '../notifications/notification_controller.dart';
+import '../notifications/notification_repository.dart';
+import '../notifications/notification_pages.dart';
+import '../orders/operational_order_page.dart';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -56,6 +60,7 @@ class SessionHost extends StatefulWidget {
     this.createOrders,
     this.createAdminMenu,
     this.createAttempts,
+    this.createNotifications,
   });
   final AuthRepository Function() createRepository;
   final String initialRoute;
@@ -66,6 +71,7 @@ class SessionHost extends StatefulWidget {
   final OrderRepository Function()? createOrders;
   final MenuAdminRepository Function()? createAdminMenu;
   final AttemptStore Function()? createAttempts;
+  final NotificationRepository Function()? createNotifications;
   @override
   State<SessionHost> createState() => _SessionHostState();
 }
@@ -75,6 +81,8 @@ class _SessionHostState extends State<SessionHost> {
   late final CustomerController _customer;
   late final TableSessionController _tables;
   late final CheckoutController _checkout;
+  late final NotificationController _notifications;
+  final _navigator = GlobalKey<NavigatorState>();
   @override
   void initState() {
     super.initState();
@@ -109,10 +117,16 @@ class _SessionHostState extends State<SessionHost> {
               ? MemoryAttemptStore()
               : attempts.createAttemptStore()),
     );
+    _notifications = NotificationController(
+      auth: _auth,
+      repository: widget.createNotifications?.call(),
+      staff: _checkout.staff,
+    );
   }
 
   @override
   void dispose() {
+    _notifications.dispose();
     _checkout.dispose();
     _tables.dispose();
     _customer.dispose();
@@ -135,6 +149,8 @@ class _SessionHostState extends State<SessionHost> {
       '/orders' => (const LoginScreen(), AppRole.customer),
       '/incoming-orders' => (const LoginScreen(), AppRole.admin),
       '/order' => (const LoginScreen(), null),
+      '/notifications' => (const LoginScreen(), null),
+      '/operational-order' => (const LoginScreen(), null),
       '/manage-menu' => (const LoginScreen(), AppRole.admin),
       '/manage-tables' => (const LoginScreen(), AppRole.admin),
       '/admin' => (const LoginScreen(), AppRole.admin),
@@ -156,6 +172,11 @@ class _SessionHostState extends State<SessionHost> {
             settings.arguments is String
                 ? OrderDetailsPage(id: settings.arguments! as String)
                 : const AccessDeniedScreen(),
+          '/notifications' => const NotificationCenterPage(),
+          '/operational-order' =>
+            settings.arguments is String
+                ? OperationalOrderPage(id: settings.arguments! as String)
+                : const AccessDeniedScreen(),
           '/manage-menu' => const AdminMenuPage(),
           '/manage-tables' => const AdminTablesScreen(),
           _ => null,
@@ -173,46 +194,64 @@ class _SessionHostState extends State<SessionHost> {
 
   @override
   Widget build(BuildContext context) {
-    return AuthScope(
-      controller: _auth,
-      child: CommerceScope(
-        controller: _checkout,
-        child: TableScope(
-          controller: _tables,
-          child: CustomerScope(
-            controller: _customer,
-            child: Column(
-              children: [
-                if (FirebaseEnvironment.configured.isEmulator)
-                  const Material(
-                    color: AppTheme.surface,
-                    child: SafeArea(
-                      bottom: false,
-                      child: Padding(
-                        padding: EdgeInsets.all(8),
-                        child: Center(
-                          child: Text(
-                            'LOCAL EMULATORS · demo-smart-restaurant',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: AppTheme.gold,
-                              fontSize: 11,
+    return NotificationScope(
+      controller: _notifications,
+      child: AuthScope(
+        controller: _auth,
+        child: CommerceScope(
+          controller: _checkout,
+          child: TableScope(
+            controller: _tables,
+            child: CustomerScope(
+              controller: _customer,
+              child: Column(
+                children: [
+                  if (FirebaseEnvironment.configured.isEmulator)
+                    const Material(
+                      color: AppTheme.surface,
+                      child: SafeArea(
+                        bottom: false,
+                        child: Padding(
+                          padding: EdgeInsets.all(8),
+                          child: Center(
+                            child: Text(
+                              'LOCAL EMULATORS · demo-smart-restaurant',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: AppTheme.gold,
+                                fontSize: 11,
+                              ),
                             ),
                           ),
                         ),
                       ),
                     ),
+                  ForegroundNotificationBanner(
+                    onOpen: (item) {
+                      final account = _auth.account;
+                      if (account?.hasAccess != true) return;
+                      _notifications.dismiss();
+                      _navigator.currentState?.pushNamed(
+                        account!.role == AppRole.customer ||
+                                account.role == AppRole.admin
+                            ? '/order'
+                            : '/operational-order',
+                        arguments: item.orderId,
+                      );
+                    },
                   ),
-                Expanded(
-                  child: Navigator(
-                    initialRoute: widget.initialRoute,
-                    onGenerateInitialRoutes: (navigator, name) => [
-                      _route(RouteSettings(name: name)),
-                    ],
-                    onGenerateRoute: _route,
+                  Expanded(
+                    child: Navigator(
+                      key: _navigator,
+                      initialRoute: widget.initialRoute,
+                      onGenerateInitialRoutes: (navigator, name) => [
+                        _route(RouteSettings(name: name)),
+                      ],
+                      onGenerateRoute: _route,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

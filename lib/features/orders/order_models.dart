@@ -32,8 +32,9 @@ class CheckoutQuote {
 }
 
 class RestaurantOrder {
-  RestaurantOrder(this.data);
+  RestaurantOrder(this.data, {this.offline = false});
   final Map<String, dynamic> data;
+  final bool offline;
   String get id => data['id'] as String;
   String get number => data['orderNumber'] as String;
   String get restaurantName => data['restaurantName'] as String;
@@ -54,6 +55,20 @@ class RestaurantOrder {
   List<OrderLine> get items => (data['items'] as List)
       .map((v) => OrderLine(Map<String, dynamic>.from(v as Map)))
       .toList();
+}
+
+class OrderStatusEvent {
+  OrderStatusEvent(Map<String, dynamic> data)
+    : status = data['status'] as String,
+      event = data['event'] as String? ?? 'status_changed',
+      reason = data['reason'] as String? ?? '',
+      createdAt = data['createdAt'] is Timestamp
+          ? (data['createdAt'] as Timestamp).toDate()
+          : data['createdAt'] is int
+          ? DateTime.fromMillisecondsSinceEpoch(data['createdAt'] as int)
+          : null;
+  final String status, event, reason;
+  final DateTime? createdAt;
 }
 
 class OrderAttempt {

@@ -10,6 +10,7 @@ import 'customer_scope.dart';
 import 'screens/customer_home_page.dart';
 import 'screens/customer_profile_page.dart';
 import 'widgets/customer_widgets.dart';
+import '../notifications/notification_pages.dart';
 
 class CustomerShell extends StatelessWidget {
   const CustomerShell({super.key});
@@ -85,6 +86,7 @@ class CustomerShell extends StatelessWidget {
                           onPressed: () => state.selectTab(CustomerTab.profile),
                           icon: const Icon(Icons.person_outline_rounded),
                         ),
+                      const NotificationBell(),
                     ],
                   ),
                 ),

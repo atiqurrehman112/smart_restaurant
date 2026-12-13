@@ -9,6 +9,8 @@ import 'package:smart_restaurant/features/catalog/data/menu_admin_repository.dar
 
 import 'fake_auth_repository.dart';
 
+import 'package:smart_restaurant/features/notifications/notification_repository.dart';
+
 SmartRestaurantApp testApp({
   required Future<void> Function() initialize,
   FakeAuthRepository? repository,
@@ -19,10 +21,12 @@ SmartRestaurantApp testApp({
   TableQrCodec? qrCodec,
   MenuAdminRepository? adminMenu,
   StaffRepository? staff,
+  NotificationRepository? notifications,
 }) {
   return SmartRestaurantApp(
     initialize: initialize,
     createAuth: () => repository ?? FakeAuthRepository(),
+    createNotifications: notifications == null ? null : () => notifications,
     initialRoute: initialRoute,
     createMenu: menuRepository == null ? null : () => menuRepository,
     createOrders: orders == null ? null : () => orders,

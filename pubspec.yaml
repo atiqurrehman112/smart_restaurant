@@ -1,5 +1,5 @@
 name: smart_restaurant
-description: "QR-based restaurant system. Phase 6: restaurant management and trusted staff order processing."
+description: "QR-based restaurant system. Phase 7: live order tracking and secure in-app notifications."
 publish_to: 'none'
 version: 1.0.0+1
 

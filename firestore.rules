@@ -120,6 +120,43 @@ service cloud.firestore {
       allow read: if assignedAdmin(resource.data.restaurantId);
       allow write: if false;
     }
+    function notificationAccount() {
+      return request.auth != null && (diningCustomer(request.auth.uid)
+        || assignedStaff(request.auth.token.get('restaurantId', '')));
+    }
+    function noticeReader(id) {
+      let customer = /databases/$(database)/documents/notifications/$(id);
+      let staff = /databases/$(database)/documents/restaurantNotifications/$(id);
+      return (exists(customer) && diningCustomer(get(customer).data.recipientUid))
+        || (exists(staff) && activeStaff(get(staff).data.restaurantId, [get(staff).data.recipientRole]));
+    }
+    match /notifications/{id} {
+      allow get: if diningCustomer(resource.data.recipientUid);
+      allow list: if request.query.limit <= 50 && diningCustomer(resource.data.recipientUid);
+      allow write: if false;
+    }
+    match /restaurantNotifications/{id} {
+      allow get: if activeStaff(resource.data.restaurantId, [resource.data.recipientRole]);
+      allow list: if request.query.limit <= 50
+        && activeStaff(resource.data.restaurantId, [resource.data.recipientRole]);
+      allow write: if false;
+    }
+    match /notificationState/{uid} {
+      allow get: if owner(uid) && notificationAccount();
+      allow list, delete: if false;
+      allow create, update: if owner(uid) && notificationAccount()
+        && request.resource.data.keys().hasOnly(['readThrough', 'scope'])
+        && request.resource.data.readThrough == request.time
+        && request.resource.data.scope == (request.auth.token.get('role', 'customer') == 'customer'
+          ? 'customer' : request.auth.token.restaurantId + ':' + request.auth.token.role + ':' + string(request.auth.token.staffVersion));
+      match /reads/{id} {
+        allow read: if owner(uid) && notificationAccount();
+        allow create, update: if owner(uid) && notificationAccount() && noticeReader(id)
+          && request.resource.data.keys().hasOnly(['readAt'])
+          && request.resource.data.readAt == request.time;
+        allow delete: if false;
+      }
+    }
     match /{document=**} {
       allow read, write: if false;
     }

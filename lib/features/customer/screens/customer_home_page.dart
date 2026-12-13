@@ -4,6 +4,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../catalog/widgets/food_widgets.dart';
 import '../customer_scope.dart';
 import '../widgets/customer_widgets.dart';
+import '../../orders/active_orders_section.dart';
 
 class CustomerHomePage extends StatelessWidget {
   const CustomerHomePage({super.key});
@@ -46,6 +47,8 @@ class CustomerHomePage extends StatelessWidget {
           'Freshly made favourites. A little something for every craving.',
         ),
         const SizedBox(height: 24),
+        const ActiveOrdersSection(),
+        const SizedBox(height: 16),
         const MenuSearchField(),
         const SizedBox(height: 28),
         if (state.query.trim().isNotEmpty) ...[

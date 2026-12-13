@@ -5,11 +5,12 @@
 - Workspace: `C:\Projects\smart_restaurant`; Flutter 3.50 / Dart 3.14, Material 3.
 - Targets: Android and responsive web. Preserve the Phase 1 welcome, startup
   loading/error/retry, charcoal/gold theme and bundled heading font/license.
-- Current approved work is Phase 6: restaurant management, staff membership,
-  kitchen/waiter processing and manual restaurant payments. Stop after Phase 6.
+- Current approved work is Phase 7: live order tracking and real-time in-app
+  notifications. Stop after Phase 7. Preserve all Phase 1–6 features and the
+  bounded QR dialog fix.
 - Preserve Phase 2 authentication, verification/recovery, linking, roles and rules.
-- Preserve Table/Menu Management. Implement authorized operational transitions and
-  manual counter payments; no online payments, push notifications or loyalty.
+- Preserve Table/Menu Management, authorized operational transitions and manual
+  payments. No external push delivery, online payments, assistance or loyalty.
 - Keep code simple, modular, lightweight and beginner-friendly. Explain important
   changes clearly. Prefer SDK widgets/local state over additional frameworks.
 - Material widgets use `package:material_ui/material_ui.dart` on Flutter 3.50.
@@ -180,8 +181,43 @@
   staff sign in again for version claims. CLI bootstrap requires both exact local
   Auth and Firestore endpoints. Runtime lists: orders/queues/staff 100, history 20.
 - Preserve customer -> waiter -> kitchen -> served -> payment -> completed coverage
-  and live customer status compatibility. No Phase 7/8 notifications, assistance,
-  reviews, loyalty, inventory or gateways. All protected client writes stay denied.
+  and live customer status compatibility. Assistance, reviews, loyalty, inventory
+  and gateways remain deferred. All protected client order writes stay denied.
+
+## Phase 7 tracking and notifications
+
+- Customer tracking subscribes to the authoritative order and its bounded status
+  history (20 events). Render actual server timestamps/reasons only; cached order
+  data is explicitly unverified/offline. No simulated progress or countdowns.
+- Home streams the latest 20 own active orders. Keep cart ownership above routes;
+  tracking/notification navigation must not recreate private cart state.
+- Order submit/transition/payment transactions create deterministic notification
+  IDs atomically with the authoritative event. Never accept client event/recipient/
+  title/timestamp input. No triggers, external send or best-effort post-commit gap.
+- notifications/{id} belongs to one customer UID. restaurantNotifications/{id}
+  targets exactly one trusted role/restaurant, without customer identity, financial
+  fields or preparation notes. Staff reads require active live versioned membership.
+- notificationState/{uid} stores a server-time mark-all cursor bound to the current
+  customer or restaurant/role/version scope; reads/{notificationId} stores private
+  server-time individual receipts. Clients may modify only these own read markers,
+  never canonical notifications, recipients, order state or payment fields.
+- Inbox is bounded to newest 50, unread count explicitly describes that window;
+  mark-all advances a server timestamp for all earlier events in that scope. Join
+  private receipts using at most two 30-ID queries. Cancel all composite listeners
+  on failure/UID/role/membership loss/disposal; never republish data after denial.
+- Foreground alerts prime silently from the first server snapshot, deduplicate
+  event IDs, skip cached/background/replayed events and clear on logout/access loss.
+  Banners default on; sounds default muted. Preferences are session-only. Optional
+  SDK system sounds respect browser/OS restrictions and cannot fail inbox delivery.
+- LocalInAppNotificationTransport never registers tokens or calls FCM. External
+  production push remains disabled and needs separate configuration/approval;
+  Firebase Emulator Suite has no actual FCM emulation. Do not add messaging SDKs.
+- Kitchen/waiter notification links use restricted current operational queues,
+  never full financial order documents. Out-of-queue records show an honest notice.
+- Browser QA must use independent contexts for simultaneous customer/admin/waiter/
+  kitchen sessions, block/count production endpoints and retain auditable financial
+  fixtures. Clean only provably owned unused temporary tables; never delete genuine
+  orders/payments/audits or rebuild aggregates merely to tidy test output.
 
 ## Firebase environments and security
 
@@ -272,6 +308,13 @@
   final external QR opening after testing multiple staff routes.
 
 ## Git phase completion workflow
+
+- Phase 7 verified (14 December 2026): 133 Flutter tests, 72 isolated Firebase
+  tests, five Android integrations plus the final focused tracking/cleanup rerun,
+  simultaneous four-context Chrome workflow, full existing Chrome smoke, debug
+  QR regression, Web build and normal debug APK passed. Analysis is clean. Browser
+  guards recorded zero production service attempts; Android asserts local/demo
+  configuration. Real external/background push and physical audio are untested.
 
 - QR dialog regression: never put an unconstrained `QrImageView`/`LayoutBuilder`
   under `AlertDialog` intrinsic measurement. Use a bounded `Dialog`, an outer

@@ -291,6 +291,8 @@ try {
   console.log('Cart cleared on guest upgrade logout: passed');
   await click('Profile'); await click('Order history'); await waitText(orderNumber); await screenshot('order-history.png'); await click('Back');
   console.log('Linked guest retains authoritative order history: passed');
+  await click('Scan QR'); await waitText('Active table session');
+  await click('End Session'); await waitText('Session: disconnected');
   await command('Page.navigate', { url: `${origin}/#/admin` });
   await waitText('Access unavailable.');
   await screenshot('unauthorized-dashboard.png');
@@ -360,6 +362,7 @@ try {
   const cleanedUrl = await evaluate('location.hash');
   if (cleanedUrl.includes('/table/v1/')) throw Error('Pending invitation was not removed from address history.');
   console.log('Direct QR route survives guest authentication and connects only after confirmation: passed');
+  await click('End Session'); await waitText('Session: disconnected');
   if (errors.length) throw Error(`Browser runtime exceptions: ${errors.join(', ')}`);
   if (productionRequests) throw Error(`Unexpected production Firebase requests blocked: ${productionRequests}`);
   console.log('Real guest linking, verification gate, verified login, direct staff-route denial and logout: passed');

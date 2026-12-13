@@ -9,6 +9,7 @@ import 'features/tables/data/firebase_table_repository.dart';
 import 'features/catalog/data/firestore_menu_repository.dart';
 import 'features/orders/firebase_order_repository.dart';
 import 'features/catalog/data/firebase_menu_admin_repository.dart';
+import 'features/notifications/firebase_notification_repository.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -24,6 +25,8 @@ void main() {
       createMenu: () => FirestoreMenuRepository(services.firestore),
       createOrders: () =>
           FirebaseOrderRepository(services.firestore, services.functions),
+      createNotifications: () =>
+          FirebaseNotificationRepository(services.firestore),
       createStaff: () =>
           FirebaseStaffRepository(services.firestore, services.functions),
       createAdminMenu: () =>
