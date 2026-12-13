@@ -1,4 +1,5 @@
 import 'features/management/staff_repository.dart';
+import 'features/tables/qr_codec.dart';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -20,6 +21,7 @@ class SmartRestaurantApp extends StatelessWidget {
     this.initialRoute,
     this.createMenu,
     this.createTables,
+    this.qrCodec,
     this.createStaff,
     this.createOrders,
     this.createAdminMenu,
@@ -32,6 +34,7 @@ class SmartRestaurantApp extends StatelessWidget {
   final String? initialRoute;
   final MenuRepository Function()? createMenu;
   final TableRepository Function()? createTables;
+  final TableQrCodec? qrCodec;
   final StaffRepository Function()? createStaff;
   final OrderRepository Function()? createOrders;
   final MenuAdminRepository Function()? createAdminMenu;
@@ -48,6 +51,7 @@ class SmartRestaurantApp extends StatelessWidget {
           initialRoute: name,
           createMenu: createMenu,
           createTables: createTables,
+          qrCodec: qrCodec,
           createStaff: createStaff,
           createOrders: createOrders,
           createAdminMenu: createAdminMenu,

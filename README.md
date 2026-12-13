@@ -14,6 +14,130 @@ and manual counter payment processing. Admins have a responsive overview, staff
 management and trusted daily analytics. Notifications, assistance, reviews,
 loyalty, online payments and inventory remain outside Phase 6.
 
+## QR dialog correction (14 December 2026)
+
+The original debug-Chrome failure started with **`LayoutBuilder does not support
+returning intrinsic dimensions`**. `material_ui`'s `AlertDialog` measured intrinsic
+dimensions through `QrImageView`'s internal `LayoutBuilder`. The subsequent
+un-sized RenderBox hit tests and `mouse_tracker` assertions were consequences.
+The backend had already rotated the QR successfully, exactly once. No Flutter SDK
+or error handlers were changed to conceal exceptions.
+
+The printable invitation now uses a finite-width `Dialog`, scrollable content,
+an explicitly square QR and wrapping action buttons. It displays the restaurant
+and table, supports copying the private invitation link, PNG export and Close.
+Confirmation is removed before the request/result route opens. A single-flight
+guard covers confirmation, generation and the result; errors warn that a rotation
+may already have succeeded instead of silently retrying. Export waits for a
+painted, sized boundary and releases its image resources. QR hashing, revocation,
+session expiry, staff membership checks, Functions and security rules are unchanged.
+
+Hot-restart the existing development application to load the fix. Preview commands
+and emulator ports below are unchanged. For an independent **debug** browser check
+without stopping the normal port-5001 server, run in a separate terminal:
+
+```powershell
+flutter run -d web-server --web-hostname=localhost --web-port=5004 --dart-define=FIREBASE_ENV=emulator --dart-define=QR_WEB_BASE_URL=http://localhost:5001
+```
+
+Then, with the interactive emulators running:
+
+```powershell
+$env:FIRESTORE_EMULATOR_HOST = '127.0.0.1:8085'
+$env:FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099'
+$env:QR_TEST_URL = 'http://localhost:5004'
+node tools/qr_dialog_browser_test.mjs
+```
+
+This uses actual Chrome clicks for Generate and Regenerate > Confirm, rapid
+duplicate clicks, pointer movement, desktop/mobile resizing, copy and download.
+It captures Flutter **console** exceptions as well as JavaScript exceptions;
+release-only browser tests previously missed the intrinsic-layout assertion.
+The exported Flutter PNG is fed through the real web QR decoder using synthetic
+camera video. Production Firebase endpoints are blocked and attempts are counted.
+Screenshots, private invitation fixtures and manifests stay under ignored `build/`.
+
+### Temporary QA tables
+
+Six legacy `Browser QA` tables were verified against their actual creation audits,
+test principals and immutable timestamps, then removed only after proving they had
+no orders or sessions. Sample tables and original audit records were preserved.
+Names alone never authorize cleanup. Both browser tools now record their fresh QA
+owner and run start time, and clean only that owner's unused audited table records.
+Tables linked to orders, unknown/active/linked-user sessions or conflicting records
+are retained. The QR regression may remove explicitly recorded, freshly created
+anonymous **ended** test sessions; all other sessions are retained.
+
+`tools/qa_table_cleanup.mjs` is a local maintenance helper, never a callable or UI
+operation. It requires exact loopback Auth/Firestore ports and a matching demo
+project. Five isolated-emulator tests cover ownership, references, dry runs,
+timestamp mismatches and rejection of production/wrong endpoints. If a browser run
+is interrupted, inspect its private manifest before recovering cleanup:
+
+```powershell
+node tools/qa_table_cleanup.mjs --manifest build/qr-fix-qa/run.json --dry-run
+node tools/qa_table_cleanup.mjs --manifest build/qr-fix-qa/run.json
+# The full existing smoke tool records build/phase6-qa/table-cleanup-run.json.
+```
+
+For cross-app validation set `$env:QR_KEEP_FIXTURE = '1'` **before** the QR browser
+test. It preserves that run's invitation/table for the optional Android integration
+(`--dart-define=TEST_BROWSER_QR=true`). After Flutter installs its test APK, copy
+`build/qr-fix-qa/android-invitation.json` into the app's private files using `adb
+shell run-as`; the test never prints the private link. The optional test connects
+that browser invitation as an Android guest, renders/regenerates it as an admin,
+copies/exports PNG and connects a new guest using the newly copied link. It ends
+and removes only its own known test sessions, restores the clipboard and removes
+the private device fixture. To repeat this optional five-test run, start this
+command with the retained browser fixture still valid:
+
+```powershell
+flutter test integration_test/auth_emulator_test.dart -d emulator-5554 --dart-define=FIREBASE_ENV=emulator --dart-define=QR_WEB_BASE_URL=http://localhost:5001 --dart-define=TEST_BROWSER_QR=true --dart-define=TEST_ANDROID_CAMERA=true
+```
+
+In another terminal, after `Installing ... app-debug.apk` completes and while the
+first four tests run (before the fifth begins):
+
+```powershell
+$qrAdb = 'C:\Android\Sdk\platform-tools\adb.exe'
+& $qrAdb -s emulator-5554 shell pm grant com.smartrestaurant.smart_restaurant android.permission.CAMERA
+& $qrAdb -s emulator-5554 shell run-as com.smartrestaurant.smart_restaurant mkdir -p files
+Get-Content build/qr-fix-qa/android-invitation.json -Raw | & $qrAdb -s emulator-5554 shell "run-as com.smartrestaurant.smart_restaurant sh -c 'cat > files/qr_validation_fixture.pending && mv files/qr_validation_fixture.pending files/qr_validation_fixture.json'"
+```
+
+The test APK is reinstalled by Flutter, so copying before installation will lose
+the fixture. QR form text entry uses Flutter's test input to avoid native IME
+replaying stale values; the camera, rendering, clipboard, PNG export, Auth and
+Functions calls are real emulator/native operations. Run the scoped manifest
+cleanup, then remove `Env:QR_KEEP_FIXTURE` after cross-app testing. These are
+emulator checks; physical paper scanning, device camera controls and vendor gallery
+behavior still require physical-device testing.
+
+### Actual QR fix validation
+
+| Check | Result |
+| --- | --- |
+| `dart format lib test integration_test` | Passed, 96 files |
+| `flutter analyze` | Passed, no issues |
+| `flutter test` | All 120 passed (112 existing + 8 QR dialog regressions) |
+| `npm run test:security` | All 65 passed (60 existing + 5 isolated QA-cleanup tests) |
+| Real debug Chrome QR regression | Generate/regenerate, rapid Confirm clicks, pointer movement, responsive dialog, copy, PNG and real decoder passed; zero rendering exceptions |
+| Existing full Chrome smoke | All Phase 1–6 flows passed, including the paid/completed order lifecycle and protected routes |
+| Browser production API guards | Zero attempted production Firebase requests in both browser runs |
+| Android integration | All 5 passed, including browser-to-Android table connection, native admin QR rendering/copy/PNG export and reconnection with the new link; camera start/stop passed |
+| Web build | Passed with the documented `--no-tree-shake-icons` workaround |
+| Normal Android debug APK | Passed; exported Android PNG also verified present in Downloads |
+| QA fixture cleanup | Six audited legacy tables plus this fix's own temporary tables removed safely; original audits and data linked to orders preserved |
+
+Android checks assert the demo project/local endpoints; they do not claim packet
+interception. No production service, rule or SDK changes were made. Changed source:
+`admin_tables_screen.dart`, `printable_qr_dialog.dart`, optional QR-codec injection
+in `app.dart`/`session_host.dart` and test helper; new dialog regressions and extended
+Android integration; scoped cleanup and debug browser tools/tests; existing smoke
+cleanup; `package.json`/lockfile (explicit test-only `pngjs`, already transitive);
+this README and `AGENTS.md`. All captures, local manifests, PNGs, APKs and private
+test invitations remain ignored build artifacts.
+
 ## GitHub workflow
 
 Repository: [atiqurrehman112/smart_restaurant](https://github.com/atiqurrehman112/smart_restaurant).

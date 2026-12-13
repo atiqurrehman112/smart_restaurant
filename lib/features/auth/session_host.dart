@@ -51,6 +51,7 @@ class SessionHost extends StatefulWidget {
     this.initialRoute = '/',
     this.createMenu,
     this.createTables,
+    this.qrCodec,
     this.createStaff,
     this.createOrders,
     this.createAdminMenu,
@@ -60,6 +61,7 @@ class SessionHost extends StatefulWidget {
   final String initialRoute;
   final MenuRepository Function()? createMenu;
   final TableRepository Function()? createTables;
+  final TableQrCodec? qrCodec;
   final StaffRepository Function()? createStaff;
   final OrderRepository Function()? createOrders;
   final MenuAdminRepository Function()? createAdminMenu;
@@ -84,10 +86,12 @@ class _SessionHostState extends State<SessionHost> {
     _tables = TableSessionController(
       auth: _auth,
       customer: _customer,
-      codec: TableQrCodec(
-        TableQrCodec.configuredBase,
-        development: FirebaseEnvironment.configured.isEmulator,
-      ),
+      codec:
+          widget.qrCodec ??
+          TableQrCodec(
+            TableQrCodec.configuredBase,
+            development: FirebaseEnvironment.configured.isEmulator,
+          ),
       store: pending.createPendingQrStore(),
       repository: widget.createTables?.call(),
       initialReference: TableQrCodec.fromRoute(widget.initialRoute),

@@ -26,6 +26,9 @@ Future<String> createLocalAdmin(FirebaseServices services) async {
     email: 'android-commerce-$nonce@example.test',
     password: '$nonce-A7!',
   );
+  // Match the provisioner's real staff profile so the UI's profile recovery
+  // gate is exercised with a complete fixture, rather than bypassed.
+  await credential.user!.updateDisplayName('Android staff fixture');
   final client = HttpClient();
   try {
     final request = await client.postUrl(
@@ -202,4 +205,43 @@ Future<String> detachedLocalStaff(
     {'email': email, 'password': password, 'returnSecureToken': true},
   );
   return signedIn['idToken'] as String;
+}
+
+Future<void> deleteOwnEndedQrFixtureSession(
+  FirebaseServices services,
+  String tableId,
+) async {
+  requireLocal(services);
+  final user = services.auth.currentUser!;
+  if (!user.isAnonymous) {
+    throw StateError('Only this test guest session may be cleaned.');
+  }
+  final record =
+      (await services.firestore.doc('tableSessions/${user.uid}').get()).data();
+  final orders = await services.firestore
+      .collection('orders')
+      .where('customerUid', isEqualTo: user.uid)
+      .limit(1)
+      .get();
+  if (record?['tableId'] != tableId ||
+      record?['status'] != 'ended' ||
+      orders.docs.isNotEmpty) {
+    throw StateError('Retaining a linked or non-test session.');
+  }
+  final client = HttpClient();
+  try {
+    final request = await client.deleteUrl(
+      Uri.parse(
+        'http://10.0.2.2:8085/v1/projects/${FirebaseEnvironment.demoProjectId}/databases/(default)/documents/tableSessions/${user.uid}',
+      ),
+    );
+    request.headers.set('Authorization', 'Bearer owner');
+    final response = await request.close();
+    await response.drain<void>();
+    if (response.statusCode != 200) {
+      throw StateError('Local ended session cleanup failed.');
+    }
+  } finally {
+    client.close(force: true);
+  }
 }

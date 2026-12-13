@@ -1,3 +1,6 @@
+import {cleanupQaTables} from './qa_table_cleanup.mjs';
+import {localDatabase} from './local_table_tools.mjs';
+import {getAuth,getApps} from '../functions/emulator_admin.js';
 import http from 'node:http';
 import path from 'node:path';
 import { readFile, mkdir, mkdtemp, writeFile } from 'node:fs/promises';
@@ -34,9 +37,11 @@ let socket;
 let nextId = 0;
 const pending = new Map();
 const errors = [];
+const qaOwners = []; const qaSince = Date.now();
 let productionRequests = 0;
 const deadline = setTimeout(() => {
-  console.error('Browser smoke test timed out.'); browser.kill(); server.close(); process.exit(1);
+  console.error('Browser smoke test timed out.'); browser.kill(); server.close();
+  cleanupQaTables({actorUids:qaOwners,since:qaSince}).catch(()=>console.error('Scoped cleanup failed; use the saved run manifest.')).finally(()=>process.exit(1));
 }, 600000);
 
 try {
@@ -301,6 +306,7 @@ try {
     });
     if (provision.status !== 0) throw Error('Local staff fixture failed.');
     staffAccounts.set(role,{email:staffEmail,password:staffPassword});
+    if(role==='admin'){localDatabase();qaOwners.push((await getAuth(getApps()[0]).getUserByEmail(staffEmail)).uid);await writeFile(path.join(output,'table-cleanup-run.json'),JSON.stringify({actorUids:qaOwners,since:qaSince}));}
   }
   let waiterVisit=0;
   for (const role of ['waiter','kitchen','waiter','admin']) {
@@ -362,4 +368,5 @@ try {
   await command('Browser.close');
 } finally {
   clearTimeout(deadline); socket?.close(); browser.kill(); server.close();
+  if(qaOwners.length)console.log('Scoped QA table cleanup:',await cleanupQaTables({actorUids:qaOwners,since:qaSince}));
 }

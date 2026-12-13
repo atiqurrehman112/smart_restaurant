@@ -1,3 +1,4 @@
+import 'package:smart_restaurant/features/tables/qr_codec.dart';
 import 'package:smart_restaurant/features/management/staff_repository.dart';
 import 'package:smart_restaurant/app.dart';
 import 'package:smart_restaurant/features/catalog/data/menu_repository.dart';
@@ -15,6 +16,7 @@ SmartRestaurantApp testApp({
   MenuRepository? menuRepository,
   OrderRepository? orders,
   TableRepository? tables,
+  TableQrCodec? qrCodec,
   MenuAdminRepository? adminMenu,
   StaffRepository? staff,
 }) {
@@ -24,6 +26,7 @@ SmartRestaurantApp testApp({
     initialRoute: initialRoute,
     createMenu: menuRepository == null ? null : () => menuRepository,
     createOrders: orders == null ? null : () => orders,
+    qrCodec: qrCodec,
     createTables: tables == null ? null : () => tables,
     createStaff: staff == null ? null : () => staff,
     createAttempts: () => MemoryAttemptStore(),

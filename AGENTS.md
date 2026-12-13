@@ -273,6 +273,27 @@
 
 ## Git phase completion workflow
 
+- QR dialog regression: never put an unconstrained `QrImageView`/`LayoutBuilder`
+  under `AlertDialog` intrinsic measurement. Use a bounded `Dialog`, an outer
+  square constraint, scrollable content and wrapping actions. Await confirmation
+  route removal before opening the result; guard the complete flow against repeat
+  requests. Do not auto-retry an ambiguous QR rotation or suppress render errors.
+- Browser QR regression must use a debug build, click Confirm, move the mouse and
+  inspect Flutter console exceptions as well as JavaScript exceptions. Verify the
+  backend rotated once and decode the actual exported PNG. Release builds alone
+  do not expose intrinsic-layout assertions. Keep private QR fixtures under build/.
+- QA table cleanup must use a recorded fresh test principal/run manifest and
+  creation audit/timestamp ownership, never labels or broad deletes. Preserve
+  audit logs, sample tables, orders, unknown/active/linked-user sessions. Only
+  explicitly recorded fresh anonymous ended test sessions may be removed. The
+  maintenance helper accepts exact matching loopback demo-project endpoints only.
+- QR fix verified (14 December 2026): 120 Flutter tests, 65 isolated Firebase tests,
+  five Android integrations, debug Chrome QR regression, full Phase 1–6 Chrome
+  smoke, Web and normal debug APK builds passed; analysis clean. Both browser
+  runs recorded zero production API attempts. Android connected a browser-produced
+  invitation, rendered/copied/exported a new QR, and connected that new link as a
+  guest. Virtual-camera cycles passed; physical-device camera/gallery checks remain.
+
 - Phase 6 verified baseline (13 December 2026): 112 Flutter tests, 60 isolated
   Firebase security/Functions tests, four Android integrations (extended through
   completed/paid customer compatibility), final Chrome smoke, web build with the

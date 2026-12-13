@@ -2,10 +2,12 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:smart_restaurant/app.dart';
 import 'package:smart_restaurant/features/customer/customer_scope.dart';
 import 'package:smart_restaurant/core/config/firebase_environment.dart';
@@ -19,6 +21,7 @@ import 'package:smart_restaurant/features/catalog/data/firebase_menu_admin_repos
 import 'package:smart_restaurant/features/catalog/data/menu_codec.dart';
 import 'package:smart_restaurant/features/orders/firebase_order_repository.dart';
 import 'package:smart_restaurant/features/orders/commerce_scope.dart';
+import 'package:smart_restaurant/features/management/staff_repository.dart';
 
 import 'commerce_helpers.dart';
 
@@ -159,6 +162,10 @@ void main() {
   testWidgets(
     'Android trusted QR connection, restore, end session and scanner fallback',
     (tester) async {
+      // enterText uses Flutter's test input; keep the native IME from replaying
+      // stale editing values while the QR form is being scrolled into view.
+      tester.testTextInput.register();
+      addTearDown(tester.testTextInput.unregister);
       const environment = FirebaseEnvironment.configured;
       expect(environment.isEmulator, true);
       final services = await initializeFirebase();
@@ -433,6 +440,95 @@ void main() {
       await services.auth.signOut();
     },
   );
+  testWidgets(
+    'Android browser invitation and native QR rendering, copy and PNG export',
+    (tester) async {
+      tester.testTextInput.register();
+      addTearDown(tester.testTextInput.unregister);
+      final services = await initializeFirebase();
+      requireLocal(services);
+      final file = File(
+        '/data/user/0/com.smartrestaurant.smart_restaurant/files/qr_validation_fixture.json',
+      );
+      for (var attempt = 0; attempt < 100 && !await file.exists(); attempt++) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+      final fixture =
+          jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+      final tableId = fixture['tableId'] as String,
+          label = fixture['label'] as String;
+      expect(fixture['restaurantId'], 'smart-restaurant-sample');
+      final auth = FirebaseAuthRepository(services.auth, services.firestore);
+      final tables = FirebaseTableRepository(services.functions);
+      const codec = TableQrCodec(
+        TableQrCodec.configuredBase,
+        development: true,
+      );
+      final original = await Clipboard.getData('text/plain');
+      SmartRestaurantApp app(String route) => SmartRestaurantApp(
+        initialize: () async {},
+        initialRoute: route,
+        createAuth: () =>
+            FirebaseAuthRepository(services.auth, services.firestore),
+        createMenu: () => FirestoreMenuRepository(services.firestore),
+        createTables: () => tables,
+        createStaff: () =>
+            FirebaseStaffRepository(services.firestore, services.functions),
+      );
+      Future<void> connect(String link) async {
+        await auth.signOut();
+        await auth.signInGuest();
+        await tester.pumpWidget(app('/customer'));
+        await _waitFor(tester, find.text('Customer Home'));
+        await _tapOn(tester, find.byKey(const ValueKey('nav-scan')));
+        await tester.enterText(find.byType(TextField), link);
+        await _tapOn(tester, find.text('Validate table link'));
+        await _waitFor(tester, find.text('Active table session'));
+        final session = await tables.validateSession();
+        expect(session.session!.tableId, tableId);
+        expect(session.session!.restaurantId, 'smart-restaurant-sample');
+        expect(session.session!.uid, services.auth.currentUser!.uid);
+        await _tapOn(tester, find.text('End Session'));
+        await _waitFor(tester, find.text('Session: disconnected'));
+        await deleteOwnEndedQrFixtureSession(services, tableId);
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+
+      try {
+        await connect(fixture['link'] as String);
+        await createLocalAdmin(services);
+        await tester.pumpWidget(app('/manage-tables'));
+        await _waitFor(tester, find.text('Regenerate QR $label'));
+        await _tapOn(tester, find.text('Regenerate QR $label'));
+        await _tapOn(tester, find.text('Confirm'));
+        await _waitFor(tester, find.text('Printable table invitation'));
+        final rect = tester.getRect(find.byType(QrImageView));
+        expect(rect.width > 0 && rect.width == rect.height, true);
+        await _tapOn(tester, find.text('Copy invitation link'));
+        await _waitFor(tester, find.textContaining('Invitation link copied'));
+        final copied = await Clipboard.getData('text/plain');
+        expect(copied?.text != null, true);
+        expect(
+          codec.parse(copied!.text!) != codec.parse(fixture['link'] as String),
+          true,
+        );
+        await _tapOn(tester, find.text('Download PNG'));
+        await _waitFor(
+          tester,
+          find.textContaining('PNG exported to Downloads.'),
+        );
+        await _tapOn(tester, find.text('Close'));
+        await tester.pumpWidget(const SizedBox.shrink());
+        await connect(copied.text!);
+      } finally {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await services.auth.signOut();
+        await Clipboard.setData(ClipboardData(text: original?.text ?? ''));
+        if (await file.exists()) await file.delete();
+      }
+    },
+    skip: !const bool.fromEnvironment('TEST_BROWSER_QR'),
+  );
 }
 
 Future<void> _waitFor(WidgetTester tester, Finder finder) async {
@@ -444,9 +540,33 @@ Future<void> _waitFor(WidgetTester tester, Finder finder) async {
 }
 
 Future<void> _tapOn(WidgetTester tester, Finder finder) async {
+  // A real Android IME/route transition can still cover a laid-out control.
+  // Wait for the actual hit-test target rather than tapping a stale rectangle.
+  FocusManager.instance.primaryFocus?.unfocus();
+  await tester.pumpAndSettle();
   await tester.ensureVisible(finder);
   await tester.pumpAndSettle();
-  await tester.tap(finder);
+  for (
+    var frame = 0;
+    frame < 100 &&
+        (finder.hitTestable().evaluate().isEmpty ||
+            tester
+                .widgetList<ButtonStyleButton>(
+                  find.ancestor(
+                    of: finder,
+                    matching: find.byWidgetPredicate(
+                      (widget) => widget is ButtonStyleButton,
+                    ),
+                  ),
+                )
+                .any((button) => button.onPressed == null));
+    frame++
+  ) {
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.ensureVisible(finder);
+  }
+  expect(finder.hitTestable(), findsOneWidget);
+  await tester.tap(finder.hitTestable());
   await tester.pump(const Duration(milliseconds: 400));
 }
 

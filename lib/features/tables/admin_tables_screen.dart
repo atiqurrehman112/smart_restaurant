@@ -18,6 +18,7 @@ class _AdminTablesScreenState extends State<AdminTablesScreen> {
   TableOverview? _overview;
   String? _error;
   bool _busy = false;
+  bool _qrFlow = false;
   bool _started = false;
   @override
   void didChangeDependencies() {
@@ -75,26 +76,36 @@ class _AdminTablesScreenState extends State<AdminTablesScreen> {
     }
   }
 
-  Future<bool> _confirm(String title, String message) async =>
-      await showDialog<bool>(
-        context: context,
-        useRootNavigator: false,
-        builder: (context) => AlertDialog(
-          title: Text(title),
-          content: Text(message),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Confirm'),
-            ),
-          ],
-        ),
-      ) ??
-      false;
+  Future<bool> _confirm(String title, String message) async {
+    var answered = false;
+    void finish(BuildContext dialogContext, bool result) {
+      if (answered) return;
+      answered = true;
+      Navigator.of(dialogContext).pop(result);
+    }
+
+    final route = DialogRoute<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => finish(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => finish(dialogContext, true),
+            child: const Text('Confirm'),
+          ),
+        ],
+      ),
+    );
+    final confirmed = await Navigator.of(context).push(route);
+    await route.completed;
+    return confirmed ?? false;
+  }
+
   Future<void> _edit([RestaurantTable? table]) async {
     final values = await showDialog<TableEditValues>(
       context: context,
@@ -116,29 +127,37 @@ class _AdminTablesScreenState extends State<AdminTablesScreen> {
   }
 
   Future<void> _qr(RestaurantTable table) async {
+    if (_busy || _qrFlow || !table.active) return;
     final scope = TableScope.of(context);
+    final owner = AuthScope.of(context).account;
     if (!scope.codec.configured) {
       setState(
         () => _error = 'Configure QR_WEB_BASE_URL before generating printable invitations.',
       );
       return;
     }
-    if (!await _confirm(
-      table.hasQr ? 'Regenerate QR?' : 'Generate QR?',
-      '${table.hasQr ? 'The previous QR and all existing sessions for this table will be revoked. ' : ''}'
-      '${scope.codec.localOnly ? 'DEVELOPMENT URL: this QR is only for the configured local environment, not other physical devices. ' : ''}'
-      'The private link is shown once. Export it now; it cannot be retrieved later.',
-    )) {
-      return;
-    }
-    if (!mounted) return;
-    await _operation(() async {
-      final generated = await scope.repository!.rotateQr(table.id);
+    setState(() {
+      _qrFlow = true;
+      _error = null;
+    });
+    try {
+      if (!await _confirm(
+        table.hasQr ? 'Regenerate QR?' : 'Generate QR?',
+        '${table.hasQr ? 'The previous QR and all existing sessions for this table will be revoked. ' : ''}'
+        '${scope.codec.localOnly ? 'DEVELOPMENT URL: this QR is only for the configured local environment, not other physical devices. ' : ''}'
+        'The private link is shown once. Copy or export it before closing.',
+      )) {
+        return;
+      }
       if (!mounted) return;
-      await showDialog<void>(
+      setState(() => _busy = true);
+      final generated = await scope.repository!.rotateQr(table.id);
+      if (!mounted || AuthScope.of(context).account?.uid != owner?.uid) return;
+      setState(() => _busy = false);
+      final resultRoute = DialogRoute<void>(
         context: context,
-        useRootNavigator: false,
-        builder: (context) => StaffAccess(
+        barrierDismissible: false,
+        builder: (_) => StaffAccess(
           restaurantId: table.restaurantId,
           child: PrintableQrDialog(
             name: _overview!.restaurant.name,
@@ -148,7 +167,34 @@ class _AdminTablesScreenState extends State<AdminTablesScreen> {
           ),
         ),
       );
-    });
+      await Navigator.of(context).push(resultRoute);
+      await resultRoute.completed;
+    } on TableOperationException catch (error) {
+      if (mounted) {
+        setState(
+          () => _error =
+              '${error.message} Refresh table status before trying again; the request may already have rotated the QR.',
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _error = 'The invitation could not be displayed. Refresh table status before regenerating; the earlier request may have succeeded.',
+        );
+      }
+    } finally {
+      if (mounted) {
+        final generationError = _error;
+        setState(() {
+          _busy = false;
+          _qrFlow = false;
+        });
+        await _load();
+        if (mounted && generationError != null) {
+          setState(() => _error = generationError);
+        }
+      }
+    }
   }
 
   @override
@@ -218,6 +264,8 @@ class _AdminTablesScreenState extends State<AdminTablesScreen> {
                       child: Text(_error!),
                     ),
                   if (_busy) const LinearProgressIndicator(),
+                  if (_busy && _qrFlow)
+                    const Text('Generating table invitation...'),
                   const SizedBox(height: 16),
                   Wrap(
                     spacing: 12,
@@ -292,7 +340,10 @@ class _AdminTablesScreenState extends State<AdminTablesScreen> {
                                             child: Text('Edit ${table.label}'),
                                           ),
                                           TextButton(
-                                            onPressed: _busy || !table.active
+                                            onPressed:
+                                                _busy ||
+                                                    _qrFlow ||
+                                                    !table.active
                                                 ? null
                                                 : () => _qr(table),
                                             child: Text(
