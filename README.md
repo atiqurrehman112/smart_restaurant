@@ -1,0 +1,733 @@
+# Smart Restaurant
+
+Flutter / Material 3 restaurant application for Android and responsive web.
+**Current phase: Phase 4 — QR scanning, table management and secure sessions.**
+
+The Phase 1 welcome, branding, responsive theme, animations and Firebase startup
+loading/error/retry are preserved. Get Started now opens real authentication.
+Customers and guests now have a responsive home, searchable local menu, dish
+customization, cart and profile. Customers can now connect verified table sessions;
+trusted restaurant admins can manage tables and printable QR invitations.
+Other staff features, real orders, payments and loyalty remain unfinished.
+
+## GitHub workflow
+
+Repository: [atiqurrehman112/smart_restaurant](https://github.com/atiqurrehman112/smart_restaurant).
+After each successfully tested development phase, review the changes and staged
+files, create a meaningful commit and push to the verified repository. The user
+has provided standing authorization for this workflow in `AGENTS.md`. Never push
+incomplete/failing work, private credentials, local environment files, emulator
+data, dependencies or build outputs. Keep required Firebase client configuration
+and source/assets/lockfiles. Preserve history; never force push. Firebase deployment,
+billing changes and production staff provisioning still require separate approval.
+
+## Phase 4 setup and preview
+
+Run these commands from `C:\Projects\smart_restaurant` in PowerShell. Keep the
+emulator terminal running. Production configuration and deployed rules are untouched.
+
+```powershell
+flutter pub get
+npm ci
+npm ci --prefix functions
+$env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr'
+$env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
+npm run emulators
+```
+
+This starts Auth 9099, Firestore **8085**, Functions **5002**, Storage 9199 and
+UI 4000. Functions target the supported Node.js 22 runtime; this machine's Node 24
+can run the emulator but Firebase CLI reports the version difference. No global
+Node/SDK settings are changed. See [Firebase runtime documentation](https://firebase.google.com/docs/functions/manage-functions#node.js).
+
+If the previous Auth/Firestore/Storage suite is already running, leave it intact.
+Start only the new Functions emulator in another terminal:
+
+```powershell
+$env:FIRESTORE_EMULATOR_HOST = '127.0.0.1:8085'
+$env:FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099'
+if (!(Test-Path functions/.env.local)) { Copy-Item functions/.env.example functions/.env.local }
+firebase --config firebase.functions-local.json emulators:start --only functions --project demo-smart-restaurant
+```
+
+This separate config uses Functions 5002, hub 4402 and logging 4502. It never
+starts or resets the existing database. The public `.env.local` flag explicitly
+links discovery/runtime to the existing demo loopback suite; parent-shell service
+variables alone are not inherited by Firebase CLI discovery. Copy the example only
+if `.env.local` does not already contain local settings you need. The flag never
+overrides suite-provided endpoints or the isolated test project. For the complete
+suite use `npm run emulators`.
+
+Seed the sample restaurant and Table 01–12 in a second terminal:
+
+```powershell
+$env:FIRESTORE_EMULATOR_HOST = '127.0.0.1:8085'
+$env:FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099'
+npm run seed:tables
+```
+
+Seed uses stable IDs (`smart-restaurant-sample`, `table-01`…`table-12`), capacities
+4/6 and server timestamps. It creates missing records only, preserving rotations,
+edited/inactive tables and sessions. Every helper rejects non-loopback endpoints
+and uses only `demo-smart-restaurant`; no service-account credentials are needed.
+
+Web preview (port **5001**) and Android preview, each in its own terminal:
+
+```powershell
+flutter run -d chrome --web-port=5001 --dart-define=FIREBASE_ENV=emulator --dart-define=QR_WEB_BASE_URL=http://localhost:5001
+```
+
+```powershell
+flutter run -d emulator-5554 --dart-define=FIREBASE_ENV=emulator --dart-define=QR_WEB_BASE_URL=http://localhost:5001
+```
+
+The base above is explicitly **development / same-computer only**. Android services
+use `10.0.2.2`; the QR describes the desktop web app, never an Android backend URL.
+A normal physical phone cannot open your computer using `localhost`. For physical
+phone QR testing, configure a reachable HTTPS customer-web base and separately
+configure a safe reachable emulator environment; that physical-device networking
+is outside these loopback-only launch commands. Never print localhost codes for
+restaurant deployment. Missing `QR_WEB_BASE_URL` disables camera/link connection
+with a clear setup message; browsing, cart and auth remain available.
+
+Provision a local test admin (provide your own password; no prefilled credentials):
+
+```powershell
+$env:FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099'
+$env:TEST_STAFF_PASSWORD = Read-Host 'Choose an emulator-only test password'
+npm run provision:staff -- --email your-admin@example.test --role admin --restaurant smart-restaurant-sample
+Remove-Item Env:TEST_STAFF_PASSWORD
+```
+
+Sign in with that email/password. Table Management shows available/in-use/inactive
+tables, add/edit/activate/deactivate, one-time QR generation, PNG export and active
+session revocation. Regeneration asks for confirmation. PNGs include restaurant,
+table and a development label where applicable; web downloads and Android 10+
+Downloads export are supported without broad storage permission. Other staff
+features remain placeholders; waiter/kitchen have no table-management permission.
+
+Generate an emulator-only development QR from the CLI:
+
+```powershell
+$env:FIRESTORE_EMULATOR_HOST = '127.0.0.1:8085'
+$env:FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099'
+npm run qr:generate -- --table table-01 --base http://localhost:5001 --local-only --out build/qr/local-table-01.png
+```
+
+The CLI writes a QR PNG and a private `.url.txt` alongside it under ignored
+`build/`. It never prints the reference. Use the labelled admin export for table
+signage. Copy the private URL file into **Scan QR → Table QR link → Validate table
+link**, or open it in the configured web app and continue through login/guest login
+to **Connect pending invitation**. A valid connection shows restaurant, table and
+expiry. End Session disconnects without deleting the local cart. Generation rotates
+the previous reference and revokes that table's existing authorizations.
+
+## QR architecture and session policy
+
+URL format: `<configured-base>/#/table/v1/<reference>`. The reference is 32
+cryptographically random bytes encoded as 43 base64url characters. There are no
+table numbers, user data, credentials or claims in the URL. The fragment avoids
+HTTP request/referrer logging. The parser accepts only the configured origin,
+path and exact version; it never opens an arbitrary scanned destination.
+
+Android camera scanning uses bundled ML Kit through maintained
+[mobile_scanner](https://pub.dev/packages/mobile_scanner); web uses its supported
+browser decoder. Camera permission is requested only after **Start camera**.
+Denied/unavailable cameras have a paste fallback. Flashlight and camera switching
+appear only when supported. Leaving/backgrounding disposes camera resources;
+reopening requires another tap. The initial native permission prompt is allowed
+to complete through transient inactivity. Detections are throttled and submissions
+debounced; a temporary backend check cannot permanently suppress a scanned code.
+Server transactions also deduplicate same-table connects.
+
+Android excludes the optional legacy `firebase-iid` push-token provider pulled in
+by Functions. It otherwise attempts non-emulated push registration and rejects
+the safe dummy emulator API key. Its interop interface remains; Auth, Firestore
+and Functions still use the real SDKs. The Android app pins Functions **23.0.1**,
+which makes that provider optional; 23.0.0 requires it at startup. Other Firebase
+SDK versions/configuration are preserved. Push messaging is not implemented.
+
+Pending web references are held in tab-scoped sessionStorage for 10 minutes, with
+the original fragment replaced after capture. They survive login and guest linking.
+They authorize no feature by themselves. Active sessions are restored only through
+the backend, checked on resume/every 30 seconds and rechecked before checkout.
+Offline/unavailable/expired/revoked/inactive sessions never make checkout ready.
+QR possession does **not** establish physical presence.
+
+Each UID has one current session and each table can have multiple diners. Sessions
+last **120 minutes**, configurable on the server with `TABLE_SESSION_MINUTES`
+(integer 1–240). Resuming the same table never extends expiry. Switching requires
+confirmation of the exact existing `sessionId`; racing/stale confirmations fail.
+Logout clears local private state but leaves the server session available to the
+same UID on a later verified login until expiry/end/revocation.
+For a different local duration, put `TABLE_SESSION_MINUTES=120` (your chosen value)
+in `functions/.env.local` and restart Functions; CLI discovery does not inherit
+arbitrary parent-shell settings.
+
+QR rotation disables the previous hash, increments the table authorization version
+and revokes existing sessions. Deactivation blocks new sessions immediately and
+increments the version; reactivation never restores old QR/session authorization.
+Generate a new QR after reactivation. Trusted restaurant maintenance must increment
+restaurant `authVersion` when reactivating it so older sessions cannot revive.
+Staff revocation and customer end operations match session IDs to avoid closing a
+newer replacement. Backend status/version/expiry checks use server time every time;
+no cleanup task or client countdown is part of security.
+
+The local sample menu remains independent. Home/menu/cart show the table status;
+same-restaurant session changes/end/expiry preserve the cart. Connecting another
+restaurant clears the previous cart. Only the sample restaurant has a local menu,
+so another restaurant cannot make its sample-menu checkout ready. Checkout always
+says real submission is unfinished until Phase 5; no orders are created.
+
+## Phase 4 Firestore schema and trusted API
+
+| Collection | Important fields | Client permissions |
+| --- | --- | --- |
+| `users/{uid}` | Existing uid, displayName, email, createdAt, updatedAt | Existing strict owner-only profile rules unchanged |
+| `restaurants/{id}` | id, name, active, authVersion, timestamps | Authenticated get of active restaurant; assigned admin can get inactive; no lists/writes |
+| `tables/{id}` | id, restaurantId, label, capacity, active, authVersion, qrHash, timestamps | Assigned verified admin reads only; no client writes |
+| `tableQrReferences/{sha256}` | restaurantId, tableId, version, active, createdAt, revokedAt | No client reads/writes, including admins; raw reference never stored |
+| `tableSessions/{uid}` | random sessionId, uid, restaurantId/name, tableId/label, restaurantVersion, tableVersion, status, startedAt, expiresAt, requestId, timestamps | Owner get or assigned verified admin reads; no client writes |
+| `auditLogs/{id}` | actorUid, restaurantId, action, tableId, sessionId, createdAt | Assigned verified admin reads; no client writes; no QR data |
+| `_operationLimits/{uid-operation}` | count, windowStart, expiresAt | Server only |
+
+`functions/table_service.js` validates exact inputs, trusted token roles/restaurant
+assignment, table state and server timestamps. `functions/index.js` exposes eight
+callables in `us-central1`: `createRestaurantTable`, `updateRestaurantTable`,
+`rotateTableQr`, `connectTableSession`, `validateTableSession`, `endTableSession`,
+`revokeTableSession`, `listRestaurantTables`. Ordinary customers must be verified
+or anonymous; staff must be verified and assigned. Client role/restaurant overrides
+are rejected. All privileged mutations are server-only and important staff actions
+are audited. Admin QR generation returns the raw reference once, never in ordinary
+overview reads or logs. Lost exports require rotation.
+
+Per-UID transaction limits per minute: manage 40, overview/validation 90, connect/end
+20. Overview is bounded to 200 tables/1,000 sessions and reports an explicit error
+above those initial limits. Future actual order operations must atomically recheck
+the live session and canonical menu prices; never trust client totals or a prior
+validation result. All unfinished collections and Storage remain denied.
+
+## Phase 4 validation commands
+
+```powershell
+dart format lib test integration_test
+flutter analyze
+flutter test
+npm run test:security
+flutter test integration_test/auth_emulator_test.dart -d emulator-5554 --dart-define=FIREBASE_ENV=emulator --dart-define=QR_WEB_BASE_URL=http://localhost:5001
+flutter build web --dart-define=FIREBASE_ENV=emulator --dart-define=QR_WEB_BASE_URL=http://localhost:5001
+flutter build apk --debug --dart-define=FIREBASE_ENV=emulator --dart-define=QR_WEB_BASE_URL=http://localhost:5001
+```
+
+Use `--no-tree-shake-icons` on the web build only if the documented Windows
+`font-subset` restriction occurs. Do not disable Windows security. Security tests
+use isolated project `demo-smart-restaurant-tests`, Auth 9098, Firestore 8086,
+Functions 5003, Storage 9198, hub 4401, logging 4501, websocket 9151, Eventarc 9300
+and Tasks 9500; they never clear the interactive development database.
+
+Chrome smoke (requires the built emulator web app and running local emulators):
+
+```powershell
+$env:FIRESTORE_EMULATOR_HOST = '127.0.0.1:8085'
+$env:FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099'
+node tools/prepare_table_smoke.mjs
+node tools/web_smoke_test.mjs
+```
+
+The preparation rotates only development Table 12 and creates a private QR-link
+file plus Y4M camera fixture under `build/phase4-qa/`. The smoke test feeds those
+pixels through the actual browser scanner, exercises browser permission denial,
+link fallback, restoration, cart preservation and role flows. It creates disposable
+emulator identities and a labelled QA table. It blocks production Auth, Firestore
+and Functions URLs and requires zero attempts. Functions startup and Node tests
+also enforce local demo endpoints; no production service credentials are used.
+
+### Phase 4 changed files
+
+- `lib/features/tables/`: typed models, repository interface/Firebase adapter,
+  versioned QR codec, pending reference stores, session controller/scope, scanner,
+  admin module and platform PNG export.
+- `lib/app.dart`, `main.dart`, `core/services/firebase_initializer.dart`,
+  `features/auth/session_host.dart`: Functions wiring, injection, route/session
+  lifetime and guarded admin module. Existing production registration unchanged.
+- `features/customer/customer_shell.dart`, `features/cart/cart_page.dart`,
+  `cart_controller.dart`: scanner tab, table banners and server-checked preview.
+- Android manifest/MainActivity/Gradle: optional camera hardware, camera permission,
+  scoped Downloads export, Functions SDK patch pin and removal of the unused legacy
+  push provider. No global Android/Windows security changes.
+- `functions/`, `firebase*.json`, `firestore.rules`, `firestore.indexes.json`:
+  trusted API, local configuration and narrowly scoped rules/index definition.
+- `tools/local_table_tools.mjs`, `seed_tables.mjs`, `generate_table_qr.mjs`,
+  `prepare_table_smoke.mjs`, `web_smoke_test.mjs`: strict local helpers and browser QA.
+- Flutter/npm manifests and locks; Flutter, integration and Firebase tests;
+  `README.md`, `AGENTS.md`: dependencies, checks and persistent guidance.
+
+### Actual Phase 4 validation (13 December 2026)
+
+| Check | Actual result |
+| --- | --- |
+| `dart format lib test integration_test` | Passed; 65 Dart files |
+| `flutter analyze` | Passed; no issues |
+| `flutter test` | **81 passed**, preserving the 69 previous cases with the scanner-placeholder expectation updated |
+| `npm run test:security` | **33 passed**: original 19, profile/table rules, real callable operations and startup isolation guards |
+| Android integration on `emulator-5554` | **3 passed**: original Auth and cart flows plus real QR/session calls, link rejection, session end/logout and camera start/stop |
+| Chrome smoke on final web build | Passed: prior auth/menu/cart/role flows; actual camera permission denial, synthetic-video QR decoding, paste fallback, restore/end, checkout preview, admin add/edit/QR PNG download and pending direct QR route through guest login |
+| Production API checks | **0 production requests** in guarded Chrome and Node callable tests; exact demo-project/service endpoint pairs enforced before backend initialization |
+| Regular web build | Wasm dry run passed; icon subsetting blocked by existing Windows Application Control policy |
+| Web build with `--no-tree-shake-icons` | Passed, exit code 0; `build/web/` |
+| Normal Android debug APK | Passed, exit code 0; `build/app/outputs/flutter-apk/app-debug.apk` |
+| Emulator CLI helpers | Idempotent seed rerun and Table 10 QR PNG/private URL export both passed |
+
+The native camera section was enabled with `--dart-define=TEST_ANDROID_CAMERA=true`.
+While the integration APK was installed, CAMERA was granted to the local test app
+from a second terminal:
+
+```powershell
+C:\Android\Sdk\platform-tools\adb.exe shell pm grant com.smartrestaurant.smart_restaurant android.permission.CAMERA
+```
+
+For normal interactive use tap **Start camera** and respond to the platform prompt.
+The default integration command above omits this optional native-camera section,
+so it can run without manipulating native permission dialogs. To repeat that
+section, add the define and grant permission after installation and before the
+third test. Actual Android virtual-camera preview and two start/stop cycles passed. Web QR decoding
+used real scanner code with a generated Y4M video; **physical-camera/printed-paper
+scanning and device-specific torch/switch behavior were not verified**. Android PNG
+Downloads export compiled successfully; actual PNG download was verified on web.
+
+Screenshots and printable QA exports: `build/phase4-qa/`. Logs are the ignored
+`build/phase4-*.log` files. `build/qr/local-table-10.png` and its private `.url.txt`
+are a same-computer test invitation; this QR was generated against the demo emulator.
+Browser QA creates clearly labelled extra test tables and disposable emulator
+users; the seed still maintains the original 12 stable development tables.
+
+Remaining limits: local sample catalogue; memory-only cart (a browser reload clears
+it); localhost-only preview networking; per-UID rate limits; no proof of physical
+presence; no real checkout/orders/payments. The target Functions runtime is Node 22,
+while this host's CLI ran the emulator using installed Node 24 and reported that
+difference. No production deployment/runtime behavior is claimed from these tests.
+
+Automatic approval review rejected an additional combined Android packet-capture
+and test command with “blocked by policy.” Testing continued safely with the SDKs
+explicitly connected to demo emulators. Complete Android packet-level verification
+was therefore not established; the zero-request assertion above applies to the
+guarded browser and Node tests.
+
+Production registration/configuration, deployed rules, billing and Git history
+were preserved during development. No Firebase deployment or production staff
+creation was performed. Completed progress is committed and pushed using the
+GitHub workflow documented above.
+
+The following Phase 2/3 sections are retained as historical implementation records;
+the Phase 4 scope, commands and permissions above supersede earlier placeholder notes.
+
+## Run locally on Windows
+
+Tools: Flutter 3.50.0, Dart 3.14.0, Node.js 24.21.0, Firebase CLI 15.39.0.
+Workspace: `C:\Projects\smart_restaurant`. Android SDK: `C:\Android\Sdk`.
+The tested Android device is `emulator-5554`.
+
+Install dependencies once:
+
+```powershell
+cd C:\Projects\smart_restaurant
+flutter pub get
+npm ci
+```
+
+Terminal 1: start the local Firebase suite and leave it running:
+
+```powershell
+cd C:\Projects\smart_restaurant
+$env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr'
+$env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
+npm run emulators
+```
+
+The Java variables affect only that terminal. They do not change global SDK or
+Windows security settings. If Java 21+ is already on PATH, those two lines are
+unnecessary. First launch may download Firebase emulator components.
+
+Terminal 2: launch web:
+
+```powershell
+cd C:\Projects\smart_restaurant
+flutter run -d chrome --web-port=5001 --dart-define=FIREBASE_ENV=emulator
+```
+
+Terminal 3: launch Android (start the Android emulator first):
+
+```powershell
+cd C:\Projects\smart_restaurant
+flutter run -d emulator-5554 --dart-define=FIREBASE_ENV=emulator
+```
+
+Open [Firebase Emulator UI](http://127.0.0.1:4000) to inspect local users and
+profiles. Verification/reset email links appear in the Auth emulator terminal;
+they are **not real delivered emails**. Open the local link in the desktop
+browser, then use **Check verification** in the app. Android refreshes the same
+local account after the desktop browser completes the link.
+
+## Explicit environment selection
+
+There is no automatic production fallback. Missing or invalid `FIREBASE_ENV`
+causes the startup error screen. Use the launch commands above.
+
+| Mode | Project / connection |
+| --- | --- |
+| `emulator` | `demo-smart-restaurant`; separate named Firebase app |
+| `production` | Existing `smart-restaurant-cfc8a` registration, explicitly selected |
+
+Development uses `localhost` on web and `10.0.2.2` on the Android emulator.
+Services bind only to loopback on Windows:
+
+| Service | Port |
+| --- | --- |
+| Authentication | 9099 |
+| Firestore | 8085 |
+| Storage (deny-all rules/testing only) | 9199 |
+| Emulator UI | 4000 |
+
+Windows already owns port 8080, so Firestore uses 8085 everywhere in this project.
+Auth/Firestore emulator configuration happens before the repository, auth
+listeners or database operations are created. If local services stop, operations
+fail/recover locally; they never switch to production. Emulator Firestore disk
+persistence is disabled; Auth sessions persist separately for this named app.
+Android's local HTTP allowance is in its debug manifest only. Physical Android
+phones are not configured for these loopback addresses.
+
+Release-web session restoration needs an earlier connection than FlutterFire's
+normal post-initialization `useAuthEmulator` call. A small web-only bootstrap
+prepares the same named JS Auth instance and connects it before restoration.
+It runs only for the explicit demo configuration and rejects other projects/hosts.
+Its Firebase JS SDK version (13.3.0) matches `firebase_core_web` 4.2.0; synchronize
+these when upgrading FlutterFire. The browser test blocks production Auth and
+Firestore API requests and requires zero attempted calls to those endpoints.
+
+Production project number `952792544626`, Android package
+`com.smartrestaurant.smart_restaurant`, generated `firebase_options.dart`,
+`google-services.json`, and existing FlutterFire mappings remain unchanged.
+No production provider settings or deployed rules have been changed/verified.
+Production use requires separately reviewed provider configuration and approved
+rule deployment; Phase 2 local success does not establish production readiness.
+
+## Authentication behavior
+
+- Login: email/password, visibility toggle, field validation, busy state and safe
+  error messages. No demo credentials are prefilled.
+- Signup: full name, email, password (8–128 characters), confirmation. Creates a
+  customer account, attempts profile setup, sends verification, then logs out and
+  returns to login. Privileged role selection is never offered.
+- Verification: unverified users enter a verification screen after login. Resend
+  and Check verification use real SDK APIs; checking reloads the user and forces
+  an ID token refresh. Registered/staff homes stay blocked until verified.
+- Password reset: real Firebase reset request with an account-neutral success
+  message. Network/backend failures are not represented as successful delivery.
+- Guest: actual anonymous Firebase authentication and limited customer home.
+  Create a permanent account uses `linkWithCredential`; UID/profile history stay
+  attached to that identity. A duplicate email never silently merges/replaces it.
+  Link before logging out to retain access to an anonymous identity.
+- Session restore: `idTokenChanges()` supplies existing sessions and updated
+  claims. Every route passes through a session gate. Log out clears the session.
+- Recovery: Auth and Firestore are separate systems. Once an identity is created,
+  later name/profile/email failures are reported without deleting that identity.
+  Login offers verification resend and retries missing/failed profiles. Optional
+  name entry repairs an interrupted profile. Busy actions cannot be duplicated.
+
+## Profiles and roles
+
+`users/{uid}` contains exactly:
+
+| Field | Type / constraint |
+| --- | --- |
+| `uid` | Auth UID, immutable and equal to the document ID |
+| `displayName` | Nonblank string, at most 80 characters |
+| `email` | Current Auth token email; null for an anonymous identity |
+| `createdAt` | Server timestamp on creation, immutable |
+| `updatedAt` | Server timestamp on creation/update |
+
+Transactions create or reconcile only the current user's profile. Read access is
+individual-document `get`, not a collection list. Owners may create/update only
+the allowed fields. Client deletes, extra fields, forged timestamps, changed UID,
+cross-user access and role escalation are denied. Unverified identities may
+maintain their own minimal profile to support signup/recovery; this grants no
+registered feature or staff-data access. Staff cannot read another user's profile.
+
+Roles come from Firebase ID token claims, never Firestore profiles:
+
+| Identity | Required claims / state | Destination |
+| --- | --- | --- |
+| Customer | No privileged claim (or `role: customer`); verified email | Customer Home |
+| Guest | Anonymous Auth; always limited customer permissions | Customer Home |
+| Admin | `role: admin`, verified email, valid `restaurantId` | Admin Dashboard placeholder |
+| Waiter | `role: waiter`, verified email, valid `restaurantId` | Waiter Dashboard placeholder |
+| Kitchen | `role: kitchen`, verified email, valid `restaurantId` | Kitchen Dashboard placeholder |
+
+Restaurant IDs are 1–64 letters, digits, underscores or hyphens. Unknown roles,
+missing/invalid assignments and unverified staff fail closed. Named routes
+`/customer`, `/admin`, `/waiter`, `/kitchen` are guarded even on direct entry.
+Refresh access reloads the user/token after a trusted claim change. An already
+issued ID token may remain valid until refreshed/expired; future sensitive backend
+operations need their own scoped authorization. No staff data operations exist yet.
+
+`firestore.rules` denies all unfinished collections and profile subcollections.
+`storage.rules` denies all reads/writes. Local tests do not deploy these files.
+Firebase client configuration is public application metadata, not authorization.
+Never add service accounts, private keys, passwords or signing secrets to Git.
+
+## Provision local test staff securely
+
+With `npm run emulators` running, use another PowerShell terminal. Choose your
+own local test email/password; nothing is hardcoded or created in production:
+
+```powershell
+cd C:\Projects\smart_restaurant
+$env:FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099'
+$staffEmail = Read-Host 'Local test staff email'
+$securePassword = Read-Host 'Local test password (8+ characters)' -AsSecureString
+$env:TEST_STAFF_PASSWORD = [System.Net.NetworkCredential]::new('', $securePassword).Password
+try {
+  npm run provision:staff -- --email $staffEmail --role admin --restaurant local-restaurant
+} finally {
+  Remove-Item Env:TEST_STAFF_PASSWORD -ErrorAction SilentlyContinue
+}
+```
+
+Replace `admin` with `waiter` or `kitchen` and use a different email to test each
+role. Sign in using the details you entered. The helper uses the Admin SDK only
+against loopback Auth emulator port 9099, pins project `demo-smart-restaurant`,
+marks the test email verified and assigns trusted claims. It refuses missing or
+nonlocal emulator endpoints, even if production credentials are available.
+No service account or billing is needed. It creates a new identity and fails if
+the email already exists; it does not reset existing staff accounts.
+
+## Tests and builds
+
+The security suite uses separate ports and a fresh test project. It can run while
+your interactive development emulators remain running, without clearing their data:
+
+```powershell
+dart format lib test integration_test
+flutter analyze
+flutter test
+$env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr'
+$env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
+npm run test:security
+```
+
+Expected PERMISSION_DENIED messages are part of negative rules tests. Java 25 may
+emit a Storage rules runtime deprecation warning; test exit status determines
+success. Never run the tests against a production endpoint.
+
+With the interactive development emulators running, run the Android integration tests:
+
+```powershell
+flutter test integration_test/auth_emulator_test.dart -d emulator-5554 --dart-define=FIREBASE_ENV=emulator
+```
+
+Local builds (no deployment):
+
+```powershell
+flutter build web --no-tree-shake-icons --dart-define=FIREBASE_ENV=emulator
+flutter build apk --debug --dart-define=FIREBASE_ENV=emulator
+```
+
+The full icon font avoids the known host restriction on `font-subset.exe` at the
+cost of a larger font asset. No Windows security policy or global SDK setting is
+changed. Outputs: `build/web/` and
+`build/app/outputs/flutter-apk/app-debug.apk`. Both are emulator-configured builds.
+The Android integration test also builds a test APK; rerun the regular APK build
+after it to produce the normal application artifact.
+
+The optional browser integration check uses installed Chrome, Node's built-in
+browser protocol support and real local Firebase services (no browser package):
+
+```powershell
+node tools/web_smoke_test.mjs
+```
+
+It requires the emulator-configured web build and running Firebase emulators;
+screenshots go under ignored `build/phase3-qa/`. Set `CHROME_PATH` if Chrome is
+installed elsewhere.
+
+## Phase 3 customer experience
+
+- Home: personalized/guest greeting, live search, signature banner, horizontally
+  browsable categories, chef's specials and popular dishes. A sample-menu label
+  makes the source of the catalogue clear; no ratings or order activity are fabricated.
+- Menu: all eight categories, category filtering, case-insensitive multiword search
+  through names/descriptions/categories, clear/reset actions and no-results state.
+- Dish details: local photo, description, price, preparation estimate, explicit size
+  choice where required, optional add-ons, 1–20 portions, optional instructions and
+  a dynamically calculated item total. Unavailable dishes/options remain visible
+  and cannot be selected or added. No unavailable size is silently substituted.
+- Cart: edits, removals, quantity changes, option/notes summaries, subtotal,
+  estimated charges and estimated total. Checkout explains that a verified table
+  session is required and no real order is submitted.
+- Profile: actual account name/email, verification and guest status, working guest
+  upgrade and logout. History, rewards and reviews open explicit later-phase notices.
+- Mobile: Home, Menu, Scan QR, Cart and Profile bottom navigation with a cart count.
+  Desktop: navigation header, adaptive food grid, wide dish details and cart summary
+  beside cart contents. Scan QR opens a clearly labelled Phase 4 placeholder.
+- Menu loading, retry/error, empty catalogue, no-results and empty-cart states are
+  handled. The profile remains accessible if catalogue loading fails. Food images
+  have a local Material-icon fallback.
+
+### Catalogue and cart architecture
+
+`MenuRepository.load()` returns a typed `MenuCatalogue` containing `Restaurant`,
+`MenuCategory` and `MenuItem` records; options are typed as size or add-on.
+`LocalMenuRepository` supplies one sample restaurant (`smart-restaurant-sample`),
+eight categories and 24 dishes (three per category): burgers, pizza, pasta,
+BBQ/grill, Pakistani dishes, starters, drinks and desserts. Two unavailable dishes
+and an unavailable pizza size demonstrate availability handling. This repository
+can be replaced with a reviewed backend implementation later; the UI does not
+query Firestore menus or write orders.
+
+`CustomerController` owns catalogue loading, filters and selected navigation tab.
+`CustomerScope` exposes it without an extra package. `CartController` owns immutable
+`CartItem` snapshots and validates canonical local item/option IDs. Customer state
+is owned above the guarded navigator, keeping the cart across tabs and dish routes.
+An auth listener clears private contents on logout, UID/role loss or restaurant
+change, including offstage routes. Token refreshes for the same identity preserve
+the cart. Old line IDs are not reused during a controller's lifetime.
+
+All prices and calculations use **integer minor units**: PKR 850 is 85,000 paisa.
+`Restaurant.currencyCode` defaults to PKR and can be configured for another
+two-decimal currency. `estimatedChargesMinor` defaults to zero; charges apply only
+when the cart is nonempty. Entries merge only if dish, size, add-on set and trimmed
+instructions match. Different options/notes stay separate. Each entry is limited
+to 20 portions and 240 instruction characters; invalid requests leave the cart intact.
+
+The cart is memory-only: page reload, app restart and successful logout clear it.
+Guest upgrade preserves the Auth UID but follows the existing verification/logout
+flow, so its local cart clears on that logout too. No private notes are persisted
+or logged. Cart totals are **estimates**, never authoritative future order prices.
+An actual order backend must independently validate the table/user/restaurant,
+availability, quantities/options and canonical prices before accepting an order.
+
+### Bundled food photos
+
+Eight fixed Unsplash photos are bundled as optimized 1000×750 JPEGs, approximately
+1 MB combined. The app never fetches food images over the network. Related sample
+dishes reuse category photos; details label them as illustrative serving suggestions.
+Use the restaurant's own exact dish photography for a published catalogue.
+Original source URLs, download parameters and license information are in
+[`assets/images/food/SOURCES.md`](assets/images/food/SOURCES.md), referencing the
+[Unsplash License](https://unsplash.com/license). No random image URLs or image
+packages were added. The existing bundled heading font and its license are preserved.
+
+### Isolated Firebase security tests
+
+`npm run test:security` now uses `firebase.test.json` and project
+`demo-smart-restaurant-tests`: Auth 9098, Firestore 8086, Storage 9198, hub 4401,
+logging 4501 and Firestore websocket 9151. The original 19 test cases still run;
+their data cleanup targets only this test project. Interactive development
+continues using Auth 9099, Firestore 8085 and Storage 9199 unchanged.
+
+Firestore and Storage rules are unchanged from Phase 2. All backend menu/order and
+other unfinished collections remain denied; there are no new public writes.
+
+### Phase 3 changed files
+
+- `lib/app.dart`, `lib/features/auth/session_host.dart`: injectable menu repository,
+  customer state lifetime and guarded food-detail routing; staff screens unchanged.
+- `lib/features/catalog/models/menu_models.dart`: typed catalogue models and money
+  formatting; `data/menu_repository.dart` and `data/local_menu_repository.dart`:
+  repository boundary and sample restaurant/menu/options.
+- `lib/features/catalog/screens/menu_page.dart`, `food_details_screen.dart`,
+  `widgets/food_widgets.dart`: menu, customization, responsive cards and image fallback.
+- `lib/features/cart/cart_item.dart`, `cart_controller.dart`, `cart_page.dart`:
+  local validated cart, immutable entries and responsive cart/checkout notice.
+- `lib/features/customer/`: controller/scope/shell, home/profile screens and shared
+  category/search/quantity/state widgets.
+- `assets/images/food/`: eight JPEGs and source/license documentation; `pubspec.yaml`:
+  asset registration and description, with no new runtime dependencies.
+- `test/menu_cart_test.dart`, `test/customer_test.dart`: new catalogue/cart/customer
+  tests. Existing auth test/helper navigation adapts to profile-based logout/upgrade.
+- `integration_test/auth_emulator_test.dart`, `tools/web_smoke_test.mjs`: preserved
+  authentication coverage plus real customer menu/cart flows on Android and Chrome.
+- `firebase.test.json`, `package.json`, existing `test/firebase/*.test.mjs`: isolated
+  test ports/project. Production registration, normal emulator config and rules unchanged.
+- `README.md`, `AGENTS.md`: phase scope, architecture, sources, commands and results.
+
+### Actual Phase 3 validation (13 December 2026)
+
+| Check | Result |
+| --- | --- |
+| Dart formatting | Passed; 49 Dart files |
+| `flutter analyze` | Passed; no issues |
+| `flutter test` | 69 tests passed, including all 37 Phase 1/2 tests |
+| Focused catalogue/cart tests | 15 passed, including stale edit isolation after user change |
+| Existing Firebase security suite | All 19 passed on isolated test emulators; rules unchanged |
+| Android integration on `emulator-5554` | Both passed: original real Auth/profile test plus customer menu/customization/cart/checkout/logout flow |
+| Chrome smoke test | Passed: original Auth/session/link/role checks plus live menu search, required options, cart editing/totals, checkout/QR placeholders and cart cleanup on upgrade logout |
+| Browser production API isolation | Zero attempted production Auth/Firestore API requests |
+| Web build | Passed with `--no-tree-shake-icons --dart-define=FIREBASE_ENV=emulator`; Wasm compatibility dry run passed |
+| Normal Android debug APK | Passed with `--dart-define=FIREBASE_ENV=emulator` after integration tests |
+
+Desktop/mobile screenshots are in `build/phase3-qa/`. Temporary Chrome processes
+are closed by the smoke tool. Already-running development emulators and web server
+are left running; the security suite starts/stops only its isolated test processes.
+
+Phase 3 limitations: the catalogue/prices/availability are local sample data and
+photos are illustrative. Carts are memory-only estimates, not persisted orders.
+QR/table verification, actual ordering/payment, staff operations, history, reviews
+and loyalty remain future work. Production configuration and deployed rules are
+not changed or validated by these local checks. No new runtime packages, public
+database writes, deployment, billing change, commit or push were introduced.
+
+## Source changes
+
+- `lib/core/config/firebase_environment.dart`: explicit environment selection.
+- `web/firebase_emulator_bootstrap.js`, its conditional Dart bridge and
+  `web/index.html`: connect release-web Auth before persisted session restoration.
+- `lib/core/services/firebase_initializer.dart`, `main.dart`, `app.dart`: isolated
+  service setup, repository injection and route startup.
+- `lib/features/auth/`: account/claims model, repository interface/implementation,
+  controller, inherited scope, guarded session navigator, validators, login,
+  signup, password reset, verification, profile recovery and shared form widgets.
+- `lib/features/home/role_home_screen.dart`: customer/guest/staff placeholders.
+- Welcome Get Started now opens login; the old development-only screen was removed.
+- Theme input styles and Android debug-only HTTP permission support the new UI.
+- `firestore.rules`, `storage.rules`, `firebase.json`: local rules/emulator setup.
+- Flutter dependencies/lockfile; Node `package.json`/lockfile and `.gitignore`.
+- `test/`: preserved startup/responsive tests, authentication widget/model tests,
+  fake repository and real Auth/Firestore/Storage emulator suites.
+- `integration_test/auth_emulator_test.dart`: real Android Flutter/Firebase adapter.
+- `tools/`: emulator-only staff provisioning and browser integration test.
+- This README and `AGENTS.md`: current scope, commands and security guidelines.
+
+## Actual Phase 2 validation (13 December 2026)
+
+| Check | Result |
+| --- | --- |
+| `dart format lib test integration_test` | Passed |
+| `flutter analyze` | Passed, no issues |
+| `flutter test` | 37 tests passed, including the 11 preserved Phase 1 tests |
+| `npm run test:security` | 19 real Auth/Firestore/Storage emulator tests passed |
+| Android Flutter adapter integration | 1 end-to-end test passed on `emulator-5554` |
+| Web build with `--no-tree-shake-icons` and emulator define | Passed (including Wasm compatibility dry run) |
+| Regular Android debug APK with emulator define | Passed; normal application APK produced |
+| Real Chrome browser integration | Passed: guest reload persistence, linking, verification, login/logout, customer staff-route denial and all three verified staff roles |
+| Production API isolation in browser test | Zero attempted production Auth/Firestore API requests; these endpoints are blocked by the test |
+
+The browser test creates only disposable emulator users/staff. It caught and
+verified the release-web restoration fix described above. Android integration
+also verified the guest UID and profile creation timestamp survive linking,
+rejected profile role injection/cross-user access, and exercised actual verification
+and password reset actions through the Flutter adapter.
+
+Historical Phase 2 limitations: homes/dashboards were placeholders; email actions are local
+emulator links; production provider settings and deployed rules are unverified;
+test staff provisioning is emulator-only. Production staff administration and
+future application data permissions require a later approved phase.
+
+No deploy, billing change, production staff account, commit or GitHub push was
+performed. Phase 3 security checks start/stop their own isolated test suite and
+leave already-running interactive development emulators alone.
+
+Implementation references: [Flutter Auth](https://firebase.google.com/docs/auth/flutter/start),
+[account linking](https://firebase.google.com/docs/auth/flutter/account-linking),
+[custom claims](https://firebase.google.com/docs/auth/admin/custom-claims),
+[rules testing](https://firebase.google.com/docs/firestore/security/test-rules-emulator).

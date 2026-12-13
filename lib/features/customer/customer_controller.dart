@@ -1,0 +1,98 @@
+import 'package:flutter/foundation.dart';
+
+import '../auth/auth_controller.dart';
+import '../auth/models/auth_account.dart';
+import '../cart/cart_controller.dart';
+import '../catalog/data/menu_repository.dart';
+import '../catalog/models/menu_models.dart';
+
+enum CustomerTab { home, menu, scan, cart, profile }
+
+class CustomerController extends ChangeNotifier {
+  CustomerController(this.auth, this.repository) {
+    auth.addListener(_sessionChanged);
+    cart.addListener(_cartChanged);
+    _sessionChanged();
+  }
+  final AuthController auth;
+  final MenuRepository repository;
+  final cart = CartController();
+  MenuCatalogue? catalogue;
+  bool loading = false;
+  bool failed = false;
+  CustomerTab tab = CustomerTab.home;
+  String query = '';
+  String? categoryId;
+  bool _disposed = false;
+  String? _owner;
+
+  List<MenuItem> get filtered =>
+      catalogue?.filter(query: query, categoryId: categoryId) ?? [];
+  void _cartChanged() {
+    if (!_disposed) notifyListeners();
+  }
+
+  void _sessionChanged() {
+    final account = auth.account;
+    final uid = account?.role == AppRole.customer && account!.hasAccess
+        ? account.uid
+        : null;
+    if (uid != _owner) {
+      tab = CustomerTab.home;
+      query = '';
+      categoryId = null;
+      _owner = uid;
+    }
+    cart.bind(uid: uid, catalogue: catalogue);
+    if (uid != null && catalogue == null && !loading && !failed) load();
+  }
+
+  Future<void> load() async {
+    if (loading || _disposed) return;
+    loading = true;
+    failed = false;
+    notifyListeners();
+    try {
+      final result = await repository.load();
+      if (_disposed) return;
+      catalogue = result;
+      cart.bind(uid: _owner, catalogue: result);
+    } catch (_) {
+      if (!_disposed) failed = true;
+    }
+    if (_disposed) return;
+    loading = false;
+    notifyListeners();
+  }
+
+  void selectTab(CustomerTab value) {
+    tab = value;
+    notifyListeners();
+  }
+
+  void search(String value) {
+    query = value;
+    notifyListeners();
+  }
+
+  void filterCategory(String? value) {
+    categoryId = value;
+    notifyListeners();
+  }
+
+  void browse({String? category}) {
+    tab = CustomerTab.menu;
+    query = '';
+    categoryId = category;
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    auth.removeListener(_sessionChanged);
+    cart.removeListener(_cartChanged);
+    cart.dispose();
+    super.dispose();
+  }
+}

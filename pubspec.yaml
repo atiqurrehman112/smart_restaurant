@@ -1,0 +1,40 @@
+name: smart_restaurant
+description: "QR-based restaurant system. Phase 4: tables and secure dining sessions."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Needed by Flutter's generated Firebase web plugin registrant.
+  flutter_web_plugins:
+    sdk: flutter
+  material_ui: ^1.1.0
+  firebase_core: ^5.2.0
+  firebase_auth: ^7.1.0
+  cloud_firestore: ^7.2.0
+  cloud_functions: ^7.1.0
+  mobile_scanner: ^7.5.1
+  qr_flutter: ^4.1.0
+  web: ^1.1.2
+
+dev_dependencies:
+  integration_test:
+    sdk: flutter
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/fonts/OFL.txt
+    - assets/images/food/
+  fonts:
+    - family: DMSerifDisplay
+      fonts:
+        - asset: assets/fonts/DMSerifDisplay-Regular.ttf
+          weight: 400

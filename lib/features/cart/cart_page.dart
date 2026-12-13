@@ -1,0 +1,240 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/theme/app_theme.dart';
+import '../catalog/widgets/food_widgets.dart';
+import '../customer/customer_scope.dart';
+import '../tables/table_scope.dart';
+import '../customer/widgets/customer_widgets.dart';
+import 'cart_controller.dart';
+import 'cart_item.dart';
+
+class CartPage extends StatelessWidget {
+  const CartPage({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final state = CustomerScope.of(context);
+    final cart = state.cart;
+    if (cart.items.isEmpty) {
+      return CustomerMessage(
+        title: 'Your cart is empty',
+        message: 'Find something delicious and make it your own.',
+        icon: Icons.shopping_bag_outlined,
+        action: 'Explore the menu',
+        onAction: state.browse,
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionHeading('Your cart'),
+        Text('${cart.quantity} portions · ${state.catalogue!.restaurant.name}'),
+        const SizedBox(height: 24),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final lines = Column(
+              children: [
+                for (final line in cart.items)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: _CartLine(line: line),
+                  ),
+              ],
+            );
+            final summary = _CartSummary(cart: cart);
+            return constraints.maxWidth >= 980
+                ? Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: lines),
+                      const SizedBox(width: 28),
+                      SizedBox(width: 340, child: summary),
+                    ],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [lines, const SizedBox(height: 12), summary],
+                  );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class _CartLine extends StatelessWidget {
+  const _CartLine({required this.line});
+  final CartItem line;
+  @override
+  Widget build(BuildContext context) {
+    final cart = CustomerScope.of(context).cart;
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: AppTheme.surface,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: SizedBox(
+                  width: 72,
+                  height: 72,
+                  child: FoodPhoto(asset: line.item.imageAsset),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      line.item.name,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      cart.money(line.totalMinor),
+                      style: const TextStyle(
+                        color: AppTheme.gold,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (line.optionDescription.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(line.optionDescription),
+          ],
+          if (line.notes.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text('Note: ${line.notes}'),
+          ],
+          const SizedBox(height: 12),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 8,
+            children: [
+              QuantityStepper(
+                quantity: line.quantity,
+                onDecrease: () => cart.setQuantity(line.id, line.quantity - 1),
+                onIncrease: line.quantity < CartController.maxQuantity
+                    ? () => cart.setQuantity(line.id, line.quantity + 1)
+                    : null,
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    onPressed: () =>
+                        openFood(context, line.item, editingId: line.id),
+                    tooltip: 'Edit ${line.item.name}',
+                    icon: const Icon(Icons.edit_outlined),
+                  ),
+                  IconButton(
+                    onPressed: () => cart.remove(line.id),
+                    tooltip: 'Remove ${line.item.name}',
+                    icon: const Icon(Icons.delete_outline_rounded),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CartSummary extends StatelessWidget {
+  const _CartSummary({required this.cart});
+  final CartController cart;
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(24),
+    decoration: BoxDecoration(
+      color: AppTheme.surface,
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: AppTheme.gold.withValues(alpha: 0.2)),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionHeading('A delicious choice'),
+        _amount('Subtotal', cart.subtotalMinor),
+        const SizedBox(height: 12),
+        _amount('Estimated charges', cart.chargesMinor),
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 12),
+          child: Divider(),
+        ),
+        _amount('Estimated total', cart.totalMinor),
+        const SizedBox(height: 18),
+        const Text(
+          'Local estimates only. Your cart has not been submitted as an order.',
+        ),
+        const SizedBox(height: 24),
+        FilledButton(
+          onPressed: () async {
+            final tables = TableScope.of(context);
+            await tables.refresh();
+            if (!context.mounted) return;
+            final ready =
+                tables.verified &&
+                tables.session!.restaurantId ==
+                    CustomerScope.of(context).catalogue!.restaurant.id;
+            await showDialog<void>(
+              context: context,
+              builder: (context) => AlertDialog(
+                title: Text(
+                  ready
+                      ? 'Table verified · Phase 5 preview'
+                      : 'Table session required',
+                ),
+                content: SingleChildScrollView(
+                  child: Text(
+                    '${ready ? 'Your table session is valid for this restaurant.' : 'A valid table session for this restaurant is required before checkout. Connect using Scan QR.'} Real order submission is not implemented yet (Phase 5). Your cart has been kept. No order has been sent.',
+                  ),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: const Text('Back to cart'),
+                  ),
+                ],
+              ),
+            );
+          },
+          child: const Text(
+            'Continue to checkout',
+            textAlign: TextAlign.center,
+          ),
+        ),
+      ],
+    ),
+  );
+  Widget _amount(String title, int value) => Wrap(
+    alignment: WrapAlignment.spaceBetween,
+    spacing: 16,
+    runSpacing: 8,
+    children: [
+      Text(title),
+      Text(
+        cart.money(value),
+        style: const TextStyle(
+          color: AppTheme.cream,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    ],
+  );
+}

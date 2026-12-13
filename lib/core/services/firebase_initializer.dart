@@ -1,0 +1,59 @@
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
+
+import '../../firebase_options.dart';
+import '../config/firebase_environment.dart';
+import '../config/web_emulator_setup.dart'
+    if (dart.library.js_interop) '../config/web_emulator_setup_web.dart';
+
+class FirebaseServices {
+  const FirebaseServices(this.auth, this.firestore, this.functions);
+  final FirebaseAuth auth;
+  final FirebaseFirestore firestore;
+  final FirebaseFunctions functions;
+}
+
+FirebaseServices? _services;
+
+Future<FirebaseServices> initializeFirebase() async {
+  if (_services != null) return _services!;
+  const environment = FirebaseEnvironment.configured;
+  environment.validate();
+  final production = DefaultFirebaseOptions.currentPlatform;
+  final name = environment.isEmulator
+      ? 'smart-restaurant-development'
+      : '[DEFAULT]';
+  final options = environment.isEmulator
+      ? FirebaseOptions(
+          apiKey: 'demo-api-key',
+          appId: production.appId,
+          messagingSenderId: production.messagingSenderId,
+          projectId: FirebaseEnvironment.demoProjectId,
+          authDomain: '${FirebaseEnvironment.demoProjectId}.firebaseapp.com',
+          storageBucket: '${FirebaseEnvironment.demoProjectId}.appspot.com',
+        )
+      : production;
+  if (environment.isEmulator) {
+    await prepareWebEmulators(options, name, environment.host);
+  }
+  final existing = Firebase.apps.where((app) => app.name == name);
+  final app = existing.isNotEmpty
+      ? existing.first
+      : await Firebase.initializeApp(name: name, options: options);
+  final auth = FirebaseAuth.instanceFor(app: app);
+  final firestore = FirebaseFirestore.instanceFor(app: app);
+  final functions = FirebaseFunctions.instanceFor(
+    app: app,
+    region: 'us-central1',
+  );
+  // No repository, auth listener, query or write exists before these connections.
+  if (environment.isEmulator) {
+    await auth.useAuthEmulator(environment.host, 9099);
+    firestore.settings = const Settings(persistenceEnabled: false);
+    firestore.useFirestoreEmulator(environment.host, 8085);
+    functions.useFunctionsEmulator(environment.host, 5002);
+  }
+  return _services = FirebaseServices(auth, firestore, functions);
+}

@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "952792544626",
+    "project_id": "smart-restaurant-cfc8a",
+    "storage_bucket": "smart-restaurant-cfc8a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:952792544626:android:45221f477ca2edfaf919eb",
+        "android_client_info": {
+          "package_name": "com.atiq.smart_restaurant"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCb5gF7stPb-blBXbVrENtZAOcG_6e5qs8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:952792544626:android:d2d1bf532cc5fc99f919eb",
+        "android_client_info": {
+          "package_name": "com.smartrestaurant.smart_restaurant"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCb5gF7stPb-blBXbVrENtZAOcG_6e5qs8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

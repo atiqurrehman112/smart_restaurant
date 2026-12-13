@@ -1,0 +1,60 @@
+{
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "smart-restaurant-cfc8a",
+          "appId": "1:952792544626:android:d2d1bf532cc5fc99f919eb",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "smart-restaurant-cfc8a",
+          "configurations": {
+            "android": "1:952792544626:android:d2d1bf532cc5fc99f919eb",
+            "web": "1:952792544626:web:824c61984d749c63f919eb"
+          }
+        }
+      }
+    }
+  },
+  "storage": {
+    "rules": "storage.rules"
+  },
+  "emulators": {
+    "singleProjectMode": true,
+    "firestore": {
+      "host": "127.0.0.1",
+      "port": 8085
+    },
+    "ui": {
+      "port": 4000,
+      "host": "127.0.0.1",
+      "enabled": true
+    },
+    "storage": {
+      "host": "127.0.0.1",
+      "port": 9199
+    },
+    "auth": {
+      "host": "127.0.0.1",
+      "port": 9099
+    },
+    "functions": {
+      "host": "127.0.0.1",
+      "port": 5002
+    }
+  },
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "default",
+      "runtime": "nodejs22"
+    }
+  ]
+}

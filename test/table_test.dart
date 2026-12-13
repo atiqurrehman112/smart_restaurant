@@ -1,0 +1,283 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:smart_restaurant/features/auth/auth_controller.dart';
+import 'package:smart_restaurant/features/auth/models/auth_account.dart';
+import 'package:smart_restaurant/features/catalog/data/local_menu_repository.dart';
+import 'package:smart_restaurant/features/customer/customer_controller.dart';
+import 'package:smart_restaurant/features/tables/models/table_models.dart';
+import 'package:smart_restaurant/features/tables/pending_qr_store.dart';
+import 'package:smart_restaurant/features/tables/qr_codec.dart';
+import 'package:smart_restaurant/features/tables/scan_table_page.dart';
+import 'package:smart_restaurant/features/tables/table_session_controller.dart';
+import 'package:smart_restaurant/features/tables/table_editor_dialog.dart';
+
+import 'helpers/fake_auth_repository.dart';
+import 'helpers/fake_table_repository.dart';
+import 'helpers/test_app.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final reference = 'A' * 43;
+  const codec = TableQrCodec('https://restaurant.example');
+  test('versioned QR links round-trip only on the configured origin and exact route', () {
+    expect(codec.parse(codec.link(reference)), reference);
+    expect(TableQrCodec.fromRoute('/table/v1/$reference'), reference);
+    for (final link in [
+      'javascript:alert(1)',
+      'https://evil.example/#/table/v1/$reference',
+      'https://restaurant.example.evil/#/table/v1/$reference',
+      'https://someone@restaurant.example/#/table/v1/$reference',
+      'https://restaurant.example/?redirect=evil#/table/v1/$reference',
+      'https://restaurant.example/#/table/v2/$reference',
+      'https://restaurant.example/#/table/v1/$reference/extra',
+      'https://restaurant.example/table/v1/$reference',
+      'https://restaurant.example/#/table/v1/short',
+      'x' * 1025,
+    ]) {
+      expect(() => codec.parse(link), throwsFormatException);
+    }
+  });
+  test('development base must be explicit; production requires HTTPS', () {
+    expect(const TableQrCodec('').configured, false);
+    expect(const TableQrCodec('http://localhost:5001').configured, false);
+    const local = TableQrCodec('http://localhost:5001', development: true);
+    expect(local.localOnly, true);
+    expect(local.parse(local.link(reference)), reference);
+    expect(
+      const TableQrCodec('https://restaurant.example/sub').link(reference),
+      'https://restaurant.example/sub/#/table/v1/$reference',
+    );
+  });
+
+  late FakeAuthRepository authRepo;
+  late AuthController auth;
+  late CustomerController customer;
+  late TableSessionController tables;
+  late FakeTableRepository repo;
+  Future<void> start(WidgetTester tester, {String? pending}) async {
+    authRepo = FakeAuthRepository(
+      account: const AuthAccount(uid: 'guest', isAnonymous: true),
+    );
+    auth = AuthController(authRepo);
+    customer = CustomerController(auth, LocalMenuRepository());
+    repo = FakeTableRepository();
+    tables = TableSessionController(
+      auth: auth,
+      customer: customer,
+      codec: codec,
+      store: MemoryPendingQrStore(),
+      repository: repo,
+      initialReference: pending,
+    );
+    addTearDown(() async {
+      tables.dispose();
+      customer.dispose();
+      auth.dispose();
+      await authRepo.close();
+    });
+    await tester.pump();
+    await tester.pump();
+  }
+
+  TableSessionResult active({
+    String uid = 'guest',
+    String restaurant = 'smart-restaurant-sample',
+    String id = 'session-one',
+  }) => TableSessionResult(
+    status: TableSessionStatus.active,
+    serverNow: 1000,
+    session: DiningSession(
+      sessionId: id,
+      uid: uid,
+      restaurantId: restaurant,
+      restaurantName: 'Smart Restaurant Demo',
+      tableId: 'table-01',
+      tableLabel: 'Table 01',
+      expiresAt: DateTime.fromMillisecondsSinceEpoch(7201000),
+    ),
+  );
+
+  testWidgets(
+    'pending QR survives guest login and is consumed only after server success',
+    (tester) async {
+      await start(tester, pending: reference);
+      expect(customer.tab, CustomerTab.scan);
+      expect(tables.pendingReference, reference);
+      repo.result = active();
+      await tables.connectPending();
+      expect(tables.verified, true);
+      expect(tables.pendingReference, null);
+    },
+  );
+  testWidgets(
+    'invalid links never call the backend and duplicate in-flight scans are ignored',
+    (tester) async {
+      await start(tester);
+      expect(await tables.connectLink('https://evil.example'), false);
+      expect(repo.connects, 0);
+      repo.pending = Completer<TableSessionResult>();
+      final first = tables.connectLink(codec.link(reference));
+      expect(await tables.connectLink(codec.link(reference)), false);
+      expect(repo.connects, 1);
+      repo.pending!.complete(active());
+      await first;
+      expect(tables.verified, true);
+    },
+  );
+  testWidgets(
+    'switching passes a session ID only after explicit confirmation',
+    (tester) async {
+      await start(tester);
+      repo.error = TableOperationException(
+        'Confirm switch',
+        switchRequired: active(),
+      );
+      await tables.connectLink(codec.link(reference));
+      expect(tables.switchRequired, isNotNull);
+      expect(repo.replaced, null);
+      repo.error = null;
+      repo.result = active(id: 'session-two');
+      await tables.connectPending(replace: true);
+      expect(repo.replaced, 'session-one');
+      expect(tables.session!.sessionId, 'session-two');
+    },
+  );
+  testWidgets(
+    'restored metadata is trusted only after backend validation and other owners are rejected',
+    (tester) async {
+      await start(tester);
+      repo.result = active(uid: 'other');
+      await tables.refresh();
+      expect(tables.verified, false);
+      expect(tables.status, TableSessionStatus.unavailable);
+      for (final state in [
+        TableSessionStatus.expired,
+        TableSessionStatus.revoked,
+        TableSessionStatus.inactive,
+      ]) {
+        repo.result = TableSessionResult(
+          status: state,
+          serverNow: 1,
+          session: active().session,
+        );
+        await tables.refresh();
+        expect(tables.verified, false);
+      }
+    },
+  );
+  testWidgets(
+    'logout clears session and cart; stale responses cannot restore private state',
+    (tester) async {
+      await start(tester);
+      repo.result = active();
+      await tables.refresh();
+      repo.pending = Completer<TableSessionResult>();
+      final response = tables.refresh();
+      authRepo.emit(null);
+      await tester.pump();
+      repo.pending!.complete(active());
+      await response;
+      expect(tables.session, null);
+      expect(tables.verified, false);
+      expect(customer.cart.quantity, 0);
+    },
+  );
+  testWidgets(
+    'ending or expiring a session preserves local cart; connecting another restaurant clears it',
+    (tester) async {
+      await start(tester);
+      final item = customer.catalogue!.items.firstWhere(
+        (i) => i.available && i.sizes.isEmpty,
+      );
+      customer.cart.save(itemId: item.id, quantity: 2);
+      repo.result = active();
+      await tables.refresh();
+      await tables.endSession();
+      expect(customer.cart.quantity, 2);
+      repo.result = active(restaurant: 'different');
+      await tables.connectLink(codec.link(reference));
+      expect(customer.cart.quantity, 0);
+    },
+  );
+  for (final width in [360.0, 1440.0]) {
+    testWidgets(
+      'guest scanner and admin tables fit ${width.toInt()}px without starting a camera',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = Size(width, 1000);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
+        final guest = FakeAuthRepository(
+          account: const AuthAccount(uid: 'guest', isAnonymous: true),
+        );
+        addTearDown(guest.close);
+        await tester.pumpWidget(
+          testApp(initialize: () async {}, repository: guest),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('nav-scan')));
+        await tester.pumpAndSettle();
+        expect(find.text('Connect to your table'), findsOneWidget);
+        expect(find.byType(MobileScanner), findsNothing);
+        expect(find.widgetWithText(TextField, 'Table QR link'), findsOneWidget);
+        expect(tester.takeException(), null);
+        guest.emit(
+          const AuthAccount(
+            uid: 'admin',
+            emailVerified: true,
+            claims: {
+              'role': 'admin',
+              'restaurantId': 'local',
+              'email_verified': true,
+            },
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Table Management'), findsOneWidget);
+        expect(tester.takeException(), null);
+      },
+    );
+  }
+  testWidgets('table editor validates labels and capacity on a narrow screen', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 640);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: TableEditorDialog())),
+    );
+    await tester.tap(find.text('Save table'));
+    await tester.pump();
+    expect(find.text('Enter a table label.'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField).first, 'Table 13');
+    await tester.enterText(find.byType(TextFormField).last, '21');
+    await tester.tap(find.text('Save table'));
+    await tester.pump();
+    expect(find.text('Use a whole number from 1 to 20.'), findsOneWidget);
+    expect(tester.takeException(), null);
+  });
+  testWidgets(
+    'permission denied and unavailable states explain the camera-independent fallback',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: CameraFallback(
+              message: cameraMessage(MobileScannerErrorCode.permissionDenied),
+            ),
+          ),
+        ),
+      );
+      expect(find.textContaining('paste a table link'), findsOneWidget);
+      expect(
+        cameraMessage(MobileScannerErrorCode.unsupported),
+        contains('HTTPS or localhost'),
+      );
+    },
+  );
+}

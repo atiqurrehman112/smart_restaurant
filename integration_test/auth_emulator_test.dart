@@ -1,0 +1,303 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:smart_restaurant/app.dart';
+import 'package:smart_restaurant/features/customer/customer_scope.dart';
+import 'package:smart_restaurant/core/config/firebase_environment.dart';
+import 'package:smart_restaurant/core/services/firebase_initializer.dart';
+import 'package:smart_restaurant/features/auth/data/firebase_auth_repository.dart';
+import 'package:smart_restaurant/features/tables/data/firebase_table_repository.dart';
+import 'package:smart_restaurant/features/tables/qr_codec.dart';
+import 'package:smart_restaurant/features/tables/models/table_models.dart';
+
+// Android-only. Email actions come from the local emulator, never a real inbox.
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets(
+    'Android Firebase adapter: guest, linking, profile, verification, login and reset',
+    (tester) async {
+      const environment = FirebaseEnvironment.configured;
+      expect(
+        environment.isEmulator,
+        isTrue,
+        reason: 'Explicit emulator configuration is mandatory.',
+      );
+      final services = await initializeFirebase();
+      final repository = FirebaseAuthRepository(
+        services.auth,
+        services.firestore,
+      );
+      await repository.signOut();
+      await repository.signInGuest();
+      final guest = (await repository.currentAccount())!;
+      expect(guest.isAnonymous, isTrue);
+      await repository.ensureProfile(guest);
+      final reference = services.firestore.collection('users').doc(guest.uid);
+      final before = (await reference.get(
+        const GetOptions(source: Source.server),
+      )).data()!;
+
+      final email =
+          'android-${DateTime.now().microsecondsSinceEpoch}@example.test';
+      const password = 'Android-local-test-123';
+      final registration = await repository.register(
+        'Android Integration Guest',
+        email,
+        password,
+      );
+      expect(registration.verificationSent, isTrue);
+      expect(registration.profileSaved, isTrue);
+      final linked = (await repository.currentAccount())!;
+      expect(linked.uid, guest.uid);
+      expect(linked.isAnonymous, isFalse);
+      expect(linked.emailVerified, isFalse);
+      expect(linked.claims['role'], isNull);
+      final after = (await reference.get(
+        const GetOptions(source: Source.server),
+      )).data()!;
+      expect(after['createdAt'], before['createdAt']);
+      expect(after['email'], email);
+      await expectLater(
+        reference.update({
+          'role': 'admin',
+          'updatedAt': FieldValue.serverTimestamp(),
+        }),
+        throwsA(isA<FirebaseException>()),
+      );
+      await expectLater(
+        services.firestore.collection('users').doc('someone-else').get(),
+        throwsA(isA<FirebaseException>()),
+      );
+
+      final verifyCode = await _emailCode(
+        environment.host,
+        email,
+        'VERIFY_EMAIL',
+      );
+      await services.auth.applyActionCode(verifyCode);
+      final verified = (await repository.currentAccount(refresh: true))!;
+      expect(verified.emailVerified, isTrue);
+      expect(verified.hasAccess, isTrue);
+      await repository.signOut();
+      await repository.signIn(email, password);
+      expect((await repository.currentAccount())!.uid, guest.uid);
+      await repository.resetPassword(email);
+      final resetCode = await _emailCode(
+        environment.host,
+        email,
+        'PASSWORD_RESET',
+      );
+      await services.auth.confirmPasswordReset(
+        code: resetCode,
+        newPassword: '$password-changed',
+      );
+      await repository.signOut();
+      await repository.signIn(email, '$password-changed');
+      expect((await repository.currentAccount())!.uid, guest.uid);
+      await repository.signOut();
+    },
+  );
+  testWidgets(
+    'Android customer menu, customized cart, checkout placeholder and logout',
+    (tester) async {
+      final services = await initializeFirebase();
+      await services.auth.signOut();
+      await tester.pumpWidget(
+        SmartRestaurantApp(
+          initialize: () async {
+            await initializeFirebase();
+          },
+          createAuth: () =>
+              FirebaseAuthRepository(services.auth, services.firestore),
+          createTables: () => FirebaseTableRepository(services.functions),
+        ),
+      );
+      await _waitFor(tester, find.text('Get Started'));
+      await _tapOn(tester, find.text('Get Started'));
+      await _waitFor(tester, find.text('Continue as Guest'));
+      await _tapOn(tester, find.text('Continue as Guest'));
+      await _waitFor(tester, find.text('Customer Home'));
+      final state = CustomerScope.of(
+        tester.element(find.text('Customer Home')),
+      );
+      await _tapOn(tester, find.byKey(const ValueKey('nav-menu')));
+      await _tapOn(tester, find.byTooltip('View Signature Smash Burger'));
+      await _tapOn(tester, find.text('Single · Included'));
+      await _tapOn(tester, find.byTooltip('Increase quantity'));
+      await tester.ensureVisible(find.byType(TextField));
+      await tester.enterText(find.byType(TextField), 'Android cart note');
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await _tapOn(tester, find.text('Add to cart · PKR 1,700'));
+      await _tapOn(tester, find.byKey(const ValueKey('nav-cart')));
+      expect(find.text('Note: Android cart note'), findsOneWidget);
+      expect(state.cart.totalMinor, 170000);
+      await _tapOn(tester, find.text('Continue to checkout'));
+      await _waitFor(tester, find.text('Table session required'));
+      expect(find.textContaining('No order has been sent.'), findsOneWidget);
+      await _tapOn(tester, find.text('Back to cart'));
+      await _tapOn(tester, find.byKey(const ValueKey('nav-profile')));
+      await _tapOn(tester, find.text('Log out'));
+      await _waitFor(tester, find.text('Get Started'));
+      expect(state.cart.items, isEmpty);
+      expect(services.auth.currentUser, isNull);
+    },
+  );
+  testWidgets(
+    'Android trusted QR connection, restore, end session and scanner fallback',
+    (tester) async {
+      const environment = FirebaseEnvironment.configured;
+      expect(environment.isEmulator, true);
+      final services = await initializeFirebase();
+      await tester.pumpWidget(const SizedBox.shrink());
+      await services.auth.signOut();
+      final email =
+          'android-table-admin-${DateTime.now().microsecondsSinceEpoch}@example.test';
+      final credentials = await services.auth.createUserWithEmailAndPassword(
+        email: email,
+        password: 'Local-test-only-724!',
+      );
+      final client = HttpClient();
+      try {
+        // Privileged test fixture API exists only on the local Auth emulator.
+        final request = await client.postUrl(
+          Uri.parse(
+            'http://${environment.host}:9099/identitytoolkit.googleapis.com/v1/projects/${FirebaseEnvironment.demoProjectId}/accounts:update',
+          ),
+        );
+        request.headers.set('Authorization', 'Bearer owner');
+        request.headers.contentType = ContentType.json;
+        request.write(
+          jsonEncode({
+            'localId': credentials.user!.uid,
+            'emailVerified': true,
+            'customAttributes': jsonEncode({
+              'role': 'admin',
+              'restaurantId': 'smart-restaurant-sample',
+            }),
+          }),
+        );
+        final response = await request.close();
+        await response.drain<void>();
+        expect(response.statusCode, 200);
+      } finally {
+        client.close(force: true);
+      }
+      await services.auth.currentUser!.reload();
+      await services.auth.currentUser!.getIdToken(true);
+      final claims = (await services.auth.currentUser!.getIdTokenResult(true))
+          .claims!;
+      expect(claims['role'], 'admin');
+      expect(claims['email_verified'], true);
+      final tables = FirebaseTableRepository(services.functions);
+      late GeneratedTableQr qr;
+      try {
+        qr = await tables.rotateQr('table-11');
+      } on TableOperationException catch (error) {
+        fail('${error.code}: ${error.message}');
+      }
+      const codec = TableQrCodec(
+        TableQrCodec.configuredBase,
+        development: true,
+      );
+      final link = codec.link(qr.reference);
+      await services.auth.signOut();
+      await services.auth.signInAnonymously();
+      final uid = services.auth.currentUser!.uid;
+      await tester.pumpWidget(
+        SmartRestaurantApp(
+          initialize: () async {},
+          createAuth: () =>
+              FirebaseAuthRepository(services.auth, services.firestore),
+          createTables: () => FirebaseTableRepository(services.functions),
+        ),
+      );
+      await _waitFor(tester, find.text('Customer Home'));
+      await _tapOn(tester, find.byKey(const ValueKey('nav-scan')));
+      await _waitFor(tester, find.text('Connect to your table'));
+      await tester.enterText(find.byType(TextField), 'https://evil.example/');
+      await _tapOn(tester, find.text('Validate table link'));
+      await _waitFor(tester, find.textContaining('Invalid QR link.'));
+      await tester.enterText(find.byType(TextField), link);
+      await _tapOn(tester, find.text('Validate table link'));
+      await _waitFor(tester, find.text('Active table session'));
+      expect((await tables.validateSession()).session!.uid == uid, true);
+      expect((await tables.validateSession()).session!.tableId, 'table-11');
+      await _tapOn(tester, find.text('End Session'));
+      await _waitFor(tester, find.text('Session: disconnected'));
+      // The test runner may pregrant CAMERA through adb. Otherwise this section
+      // is skipped: native permission dialogs cannot be tapped by Flutter tests.
+      const testCamera = bool.fromEnvironment('TEST_ANDROID_CAMERA');
+      if (testCamera) {
+        for (var attempt = 0; attempt < 2; attempt++) {
+          await _waitFor(
+            tester,
+            find.byWidgetPredicate(
+              (widget) => widget is OutlinedButton && widget.onPressed != null,
+            ),
+          );
+          await _tapOn(tester, find.text('Start camera'));
+          await _waitFor(tester, find.byType(MobileScanner));
+          final camera = tester
+              .widget<MobileScanner>(find.byType(MobileScanner))
+              .controller!;
+          for (var i = 0; i < 100 && !camera.value.isRunning; i++) {
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+          expect(camera.value.hasCameraPermission, true);
+          expect(camera.value.isRunning, true);
+          await _tapOn(tester, find.text('Stop camera'));
+          expect(find.byType(MobileScanner), findsNothing);
+        }
+      }
+      await _tapOn(tester, find.byKey(const ValueKey('nav-profile')));
+      await _tapOn(tester, find.text('Log out'));
+      await _waitFor(tester, find.text('Get Started').first);
+      expect(services.auth.currentUser, isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+}
+
+Future<void> _waitFor(WidgetTester tester, Finder finder) async {
+  for (var attempt = 0; attempt < 200 && finder.evaluate().isEmpty; attempt++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+  await tester.pumpAndSettle();
+  expect(finder, findsOneWidget);
+}
+
+Future<void> _tapOn(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder);
+  await tester.pump(const Duration(milliseconds: 400));
+}
+
+Future<String> _emailCode(String host, String email, String type) async {
+  final client = HttpClient();
+  try {
+    final request = await client.getUrl(
+      Uri.parse(
+        'http://$host:9099/emulator/v1/projects/${FirebaseEnvironment.demoProjectId}/oobCodes',
+      ),
+    );
+    final response = await request.close();
+    final body = jsonDecode(
+      await response.transform(utf8.decoder).join(),
+    ) as Map<String, dynamic>;
+    final codes = body['oobCodes'] as List<dynamic>;
+    return codes.cast<Map<String, dynamic>>().lastWhere(
+          (code) => code['email'] == email && code['requestType'] == type,
+        )['oobCode']
+        as String;
+  } finally {
+    client.close(force: true);
+  }
+}

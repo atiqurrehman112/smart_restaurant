@@ -1,0 +1,190 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/theme/app_theme.dart';
+import '../../shared/widgets/brand_mark.dart';
+import '../cart/cart_page.dart';
+import '../tables/scan_table_page.dart';
+import '../catalog/screens/menu_page.dart';
+import 'customer_controller.dart';
+import 'customer_scope.dart';
+import 'screens/customer_home_page.dart';
+import 'screens/customer_profile_page.dart';
+import 'widgets/customer_widgets.dart';
+
+class CustomerShell extends StatelessWidget {
+  const CustomerShell({super.key});
+  static const labels = ['Home', 'Menu', 'Scan QR', 'Cart', 'Profile'];
+  static const icons = [
+    Icons.home_outlined,
+    Icons.restaurant_menu_rounded,
+    Icons.qr_code_2_rounded,
+    Icons.shopping_bag_outlined,
+    Icons.person_outline_rounded,
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final state = CustomerScope.of(context);
+    final wide = MediaQuery.sizeOf(context).width >= 1000;
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          children: [
+            Container(
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(
+                    color: AppTheme.gold.withValues(alpha: 0.12),
+                  ),
+                ),
+              ),
+              padding: EdgeInsets.symmetric(
+                horizontal: wide ? 36 : 20,
+                vertical: 14,
+              ),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1280),
+                  child: Row(
+                    children: [
+                      const BrandMark(size: 38),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          'Smart Restaurant',
+                          style: Theme.of(context).textTheme.titleLarge
+                              ?.copyWith(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                      if (wide)
+                        for (final tab in CustomerTab.values)
+                          Padding(
+                            padding: const EdgeInsets.only(left: 6),
+                            child: TextButton.icon(
+                              key: ValueKey('nav-${tab.name}'),
+                              onPressed: () => state.selectTab(tab),
+                              style: TextButton.styleFrom(
+                                foregroundColor: state.tab == tab
+                                    ? AppTheme.gold
+                                    : AppTheme.muted,
+                                backgroundColor: state.tab == tab
+                                    ? AppTheme.gold.withValues(alpha: 0.08)
+                                    : null,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 18,
+                                ),
+                              ),
+                              icon: _icon(tab, state.cart.quantity),
+                              label: Text(labels[tab.index]),
+                            ),
+                          ),
+                      if (!wide)
+                        IconButton(
+                          tooltip: 'Open profile',
+                          onPressed: () => state.selectTab(CustomerTab.profile),
+                          icon: const Icon(Icons.person_outline_rounded),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                key: PageStorageKey(state.tab),
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: EdgeInsets.fromLTRB(
+                  wide ? 36 : 20,
+                  wide ? 32 : 24,
+                  wide ? 36 : 20,
+                  40,
+                ),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1280),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if ([
+                          CustomerTab.home,
+                          CustomerTab.menu,
+                          CustomerTab.cart,
+                        ].contains(state.tab))
+                          const TableSessionBanner(),
+                        AnimatedSwitcher(
+                          duration: MediaQuery.disableAnimationsOf(context)
+                              ? Duration.zero
+                              : const Duration(milliseconds: 180),
+                          child: KeyedSubtree(
+                            key: ValueKey(state.tab),
+                            child: _page(state),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      bottomNavigationBar: wide
+          ? null
+          : NavigationBar(
+              selectedIndex: state.tab.index,
+              labelBehavior:
+                  NavigationDestinationLabelBehavior.onlyShowSelected,
+              onDestinationSelected: (index) =>
+                  state.selectTab(CustomerTab.values[index]),
+              destinations: [
+                for (final tab in CustomerTab.values)
+                  NavigationDestination(
+                    key: ValueKey('nav-${tab.name}'),
+                    icon: _icon(tab, state.cart.quantity),
+                    label: labels[tab.index],
+                  ),
+              ],
+            ),
+    );
+  }
+
+  Widget _icon(CustomerTab tab, int quantity) => tab == CustomerTab.cart
+      ? Badge(
+          isLabelVisible: quantity > 0,
+          label: Text('$quantity'),
+          child: Icon(icons[tab.index], size: 21),
+        )
+      : Icon(icons[tab.index], size: 21);
+
+  Widget _page(CustomerController state) {
+    if (state.tab == CustomerTab.profile) return const CustomerProfilePage();
+    if (state.tab == CustomerTab.scan) {
+      return const ScanTablePage();
+    }
+    if (state.loading) {
+      return const Padding(
+        padding: EdgeInsets.all(64),
+        child: Center(
+          child: CircularProgressIndicator(semanticsLabel: 'Loading menu'),
+        ),
+      );
+    }
+    if (state.failed || state.catalogue == null) {
+      return CustomerMessage(
+        title: 'Unable to load the menu',
+        message: 'Please try again. Your account and cart have been kept.',
+        action: 'Retry menu',
+        onAction: state.load,
+      );
+    }
+    return switch (state.tab) {
+      CustomerTab.home => const CustomerHomePage(),
+      CustomerTab.menu => const MenuPage(),
+      CustomerTab.cart => const CartPage(),
+      _ => const SizedBox.shrink(),
+    };
+  }
+}

@@ -1,0 +1,67 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function owner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+    function validProfile(data, uid) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && data.uid == uid
+        && data.displayName is string
+        && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.displayName.matches('.*\\S.*')
+        && data.email == request.auth.token.get('email', null)
+        && (data.email == null || (data.email is string && data.email.size() <= 254))
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+    match /users/{uid} {
+      // Unverified and anonymous identities may maintain only this own profile.
+      // Profile recovery remains available before email verification.
+      allow get: if owner(uid);
+      allow list, delete: if false;
+      allow create: if owner(uid)
+        && validProfile(request.resource.data, uid)
+        && request.resource.data.createdAt == request.time;
+      allow update: if owner(uid)
+        && validProfile(request.resource.data, uid)
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['displayName', 'email', 'updatedAt']);
+    }
+    function assignedAdmin(restaurantId) {
+      return request.auth != null && request.auth.token.get('role', '') == 'admin'
+        && request.auth.token.get('email_verified', false) == true
+        && request.auth.token.get('restaurantId', '') == restaurantId;
+    }
+    function diningCustomer(uid) {
+      return owner(uid) && request.auth.token.get('role', 'customer') == 'customer'
+        && (request.auth.token.get('email_verified', false) == true
+          || request.auth.token.firebase.sign_in_provider == 'anonymous');
+    }
+    match /restaurants/{id} {
+      allow get: if request.auth != null && (resource.data.active == true || assignedAdmin(id));
+      allow list, write: if false;
+    }
+    match /tables/{id} {
+      allow read: if assignedAdmin(resource.data.restaurantId);
+      allow write: if false;
+    }
+    match /tableSessions/{uid} {
+      // Reading metadata is not authorization. Sensitive operations must validate
+      // server time, status and current restaurant/table versions in the backend.
+      allow get: if diningCustomer(uid) || assignedAdmin(resource.data.restaurantId);
+      allow list: if assignedAdmin(resource.data.restaurantId);
+      allow write: if false;
+    }
+    match /tableQrReferences/{id} { allow read, write: if false; }
+    match /auditLogs/{id} {
+      allow read: if assignedAdmin(resource.data.restaurantId);
+      allow write: if false;
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
