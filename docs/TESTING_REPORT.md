@@ -1,8 +1,21 @@
-# Local candidate validation · 14 December 2026
+# Local candidate validation · 14–15 December 2026
 
 **Version 1.0.0-rc.1+9** on Windows 11 with Flutter 3.50, Dart 3.14, Chrome and Android API 37. Baseline b90ce2c. All results below concern emulator builds. No production deployment, billing change, FCM registration or production test account was requested or performed.
 
-## Results
+## Physical Android validation · 15 December 2026
+
+**Passed overall, as reported by the user.** Smart Restaurant 1.0.0-rc.1+9
+worked on a physical RMX3830 running Android 15 (API 35, ARM64) connected
+through USB ADB reverse to the local Firebase Emulator Suite. The user also
+confirmed that all previous final manual application tests passed.
+
+The report supplied no per-feature checklist. Physical printed QR decoding,
+torch and camera switching, permission denial and recovery, gallery export,
+notification audio, assistive technology, LAN access and interruption recovery
+on this handset remain individually unconfirmed. No additional automated test
+count or production-network observation is attributed to this manual result.
+
+## Automated and emulator results · 14 December 2026
 
 | Check | Observed result |
 | --- | --- |
@@ -45,7 +58,7 @@ restaurant order and payment records remain intact.
 
 The customer journey was covered across connected scenarios. The browser and Android suites exercised registration/linking, verification, QR connection, custom order, waiter acceptance, preparation, ready, serving, confirmed payment, completion and private history. The dedicated hospitality fixture created five paid completions through real calls and then linked the guest. Native hospitality placed another order, processed it, reviewed it, redeemed five of six stamps and fulfilled once without altering the receipt. Separate customer, admin, waiter and kitchen contexts verified delivery boundaries. These were separate sessions and fixtures, not a single physical-device walkthrough.
 
-The Chrome network guards reported **zero production Firebase API attempts**. Browser checks intercept production service URLs. SDK CDN traffic is different from production project API calls. Native tests check the demo Firebase project and local service addresses. Neither OS-wide packet capture nor physical-device networking was performed. Browser listener disposal can cancel outstanding WebChannel fetches. No rendering exceptions were reported in passing QR and four-role checks.
+The Chrome network guards reported **zero production Firebase API attempts**. Browser checks intercept production service URLs. SDK CDN traffic is different from production project API calls. Native tests check the demo Firebase project and local service addresses. These automated runs used virtual devices without OS-wide packet capture. Browser listener disposal can cancel outstanding WebChannel fetches. No rendering exceptions were reported in passing QR and four-role checks.
 
 **Recovery observations.** The first debug QR run displayed the table connection error before generation and timed out waiting for Table 01 while other tests were running. The next run passed without bypassing the error guard. The exact initial service failure was not established. A separate release browser test explicitly interrupted the local connectTableSession POST and required an unavailable state followed by a successful pending-invitation retry. Other offline, duplicate and ambiguous operations were covered by emulator concurrency tests and controlled widget/repository failures. No live emulator was shut down to simulate an outage.
 
@@ -139,4 +152,4 @@ After it finishes run the hospitality cleanup dry run and cleanup again. Only ow
 - QR scanner and connection, printable tables, order history, tracking, notifications, assistance, reviews and rewards retain expiry and role boundaries. Event timestamps consistently show seconds without raw subsecond output. Status and empty states use the shared theme.
 - Admin overview, analytics, settings, menu/table/staff management, waiter and kitchen use clearer sidebar icons, selection, keyboard handling, order indicators and payment confirmation layouts. Tests include 320, 360, 390, 768, 900, 1280 and 1440 widths across the suite. Individual screens have different test matrices. No claim of exhaustive screen-by-size coverage.
 - Sources changed in lib/core, lib/features, lib/shared, android/app/src/main/res, web, assets/images, pubspec.yaml, firestore.rules, functions, test, integration_test, tools and project guides. The commit file list is the exact manifest. Firebase registration, Storage rules and dependency versions are preserved.
-- Physical scanning, phone-based USB/LAN routing, real permission prompts, gallery integration, device sound, assistive technology and production infrastructure remain pending. See the [device procedure and future checklist](DEPLOYMENT_GUIDE.md).
+- USB reverse was validated on one physical phone. See the [device procedure and production plan](DEPLOYMENT_GUIDE.md) for repeatable checks and the separate signed-release pilot.

@@ -3,6 +3,14 @@
 Flutter / Material 3 restaurant application for Android and responsive web.
 **Phase 9 · Local release candidate 1.0.0-rc.1+9** for Android and responsive web.
 
+**Physical Android validation passed.** On 15 December 2026 the user confirmed
+that this version worked on an RMX3830 running Android 15 (API 35, ARM64)
+over USB ADB reverse with local Firebase emulators. The user also reported
+that all earlier final manual application tests passed. This is an overall
+result for one phone. The [testing report](docs/TESTING_REPORT.md) separates
+it from individual checks that were not reported. The [production rollout
+plan](docs/DEPLOYMENT_GUIDE.md#production-rollout-plan) awaits approval.
+
 Use [Demo setup](docs/DEMO_GUIDE.md) for installation, seeding, staff accounts and
 the presentation walkthrough. The release uses demo-smart-restaurant. It has no
 production deployment, external push, gateway or release signing approval.

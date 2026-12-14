@@ -42,7 +42,13 @@ Wait for boot value 1, package service found and a framework package path before
 
 Use emulator-5556 in the commands only when that device passes the same checks. The prior Phase 8 incident included system-process/AppOps errors. Phase 9 did not reproduce the missing package service. A single successful run cannot establish the original root cause or long-term AVD health.
 
-## Physical phone procedure — pending
+## Physical Android validation and repeat procedure
+
+On 15 December 2026 the user confirmed that version 1.0.0-rc.1+9 worked on
+RMX3830, Android 15 (API 35, ARM64), through USB ADB reverse to local Firebase
+emulators. The user also reported all earlier final manual tests passed.
+The instructions below are for repeat testing. Individual checks were not
+reported separately. See [the evidence and limitations](TESTING_REPORT.md).
 
 Prefer a trusted USB cable and a dedicated test phone. Enable developer options and USB debugging, verify the computer's fingerprint on the phone and select its exact serial. Use only demo accounts. A normal emulator APK points at 10.0.2.2, which does not address the PC from a real phone. Build a separate debug variant with Android loopback and forward only the required ports. FlutterFire automatic hostname remapping is disabled for these explicit endpoints.
 
@@ -64,13 +70,132 @@ For a managed private LAN, the Android build accepts e.g. `--dart-define=ANDROID
 
 On the phone confirm the demo banner, sign-up, verification, guest linking, permission denial and retry, physical printed-code recognition, paste fallback, invitation routing, torch and camera switching where supported. Test background/return, PNG export and gallery permissions, menu customization, table verification, checkout, tracking, notification sounds after user interaction, assistance, paid review eligibility and reward fulfilment with separate staff profiles. Check rotation and expiry. Test disconnect/reconnect without duplicate orders. When finished remove only forwards created here with `& $adb -s $phone reverse --remove tcp:9099` and repeat for the other forwarded ports. Revoke test USB trust.
 
-## Future production checklist — separate approval required
+## Production rollout plan
 
-- [ ] Review Firebase billing and quotas for Functions, budgets, least-privilege IAM and incident alerts. Enable only approved Auth providers, authorized domains and email action URLs. Replace emulator-only staff onboarding with a reviewed private process.
-- [ ] Validate Firestore rules, composite indexes, backend region, Functions Node runtime and secrets on a separate staging project. Verify staff revocation, concurrency, long-lived traffic, rate limits and recovery. Keep Storage closed until a reviewed policy is necessary. Review App Check enforcement by platform.
-- [ ] Define privacy notices, consent, private feedback handling, retention for profiles, order notes, QR references, sessions, immutable financial records and audit logs. Approve backup and restoration tests.
-- [ ] Obtain an approved HTTPS domain. Compile with explicit production environment and that exact QR base only after review. Merge a Hosting configuration with public directory build/web, an SPA fallback to /index.html and appropriate HTML/bootstrap cache controls. Preserve FlutterFire and emulator mappings. Verify staging routing, invitation fragments, permissions, reload and rollback. Only after separate authorization select the intended project explicitly, release reviewed rules, indexes and Functions, then publish Hosting. Never publish this demo build.
-- [ ] Android currently uses debug signing even in the Gradle release block. Under separate authorization create or obtain a protected upload key, store credentials outside version control, read them from secure Gradle properties, configure release signing with no debug fallback and verify certificate fingerprints. Keep the existing application ID. Validate the signed bundle on physical devices and an internal track before broader rollout.
-- [ ] Production FCM is disabled. Treat it as separate opt-in work requiring token lifecycle, background handling, user permissions, privacy and delivery testing. Keep manual payments separate from gateway work.
+**Planning only.** The user must approve billing separately before any billing
+change and approve the target, release and deployment window before any
+production changes. No live action is authorized by this guide. Never publish
+the current emulator artifacts. Record who approved each step and when.
 
-Further guidance is available in [Flutter Android signing](https://docs.flutter.dev/deployment/android), [Android Debug Bridge](https://developer.android.com/tools/adb), [Firebase Hosting setup](https://firebase.google.com/docs/hosting/quickstart), [Functions setup](https://firebase.google.com/docs/functions/get-started) and [App Check](https://firebase.google.com/docs/app-check).
+### 1. Confirm scope and cost controls
+
+Confirm ownership of the existing Firebase project `smart-restaurant-cfc8a`,
+Android package `com.smartrestaurant.smart_restaurant`, registered web app,
+restaurant, DNS zone and support mailbox. Inventory existing providers,
+database region, live rules, indexes, data and billing status before changing
+anything. Keep the current generated registrations. Define a rollback owner
+and an approved staging environment isolated from live data.
+
+Deploying [Cloud Functions requires Blaze](https://firebase.google.com/docs/functions/get-started).
+If an upgrade is required, obtain approval for the billing account and monthly
+budget before linking it. Estimate Firestore listener reads, writes, Functions
+invocations, build artifacts and Hosting transfer. Configure [budget alerts](https://firebase.google.com/docs/projects/billing/avoid-surprise-bills)
+at 50%, 80% and 100% or agreed thresholds. Alerts alone do not stop spending.
+Review instance limits, quotas and an escalation procedure for unexpected usage.
+
+### 2. Prepare production access and data
+
+Assign least-privilege IAM roles and require strong authentication for project
+operators. Separate deployer and runtime permissions. Store server secrets in
+a managed secret store. Keep signing material and service account keys out of
+Flutter, Git and web assets. Approve privacy notices, retention, backups and
+a restore drill covering orders, payments, feedback and immutable ledgers.
+
+Before rollout, replace or explicitly configure the catalogue default
+`smart-restaurant-sample` for the approved restaurant ID. Prepare reviewed
+restaurant, timezone, currency, menu, table and reward records through a
+trusted production process. Never import emulator records or run demo seeds
+against production. Design and test a private owner bootstrap and staff
+invitation process. The current invitation callable is emulator-only. Require
+verified identities, matching role/restaurant/version claims and active
+membership. Check revocation with an old token before accepting live orders.
+
+### 3. Configure authentication and real email
+
+Enable Email/Password and Anonymous Authentication for guest dining. Restrict
+authorized domains and action redirects to reviewed origins. Configure the
+sender, support address, language, verification and reset templates. The app
+already calls [sendEmailVerification](https://firebase.google.com/docs/auth/flutter/manage-users).
+Use a controlled real mailbox in approved staging. Register, confirm access
+remains restricted, open the received link, reload the identity and refresh
+the token or sign in again. Verify access and profile recovery. Test expired
+and reused links, resend limits, password reset, guest linking with unchanged
+UID and the existing-email collision path. Repeat with an approved pilot
+account after release. Never log action codes or use emulator verification
+shortcuts for live accounts.
+
+### 4. Validate and release the backend
+
+Run the isolated test suite first. Review Firestore and Storage rules,
+composite indexes, the Node.js 22 runtime and the client/server region
+`us-central1`. Keep Storage deny-all. Check cross-user and restaurant denial,
+disabled staff, server repricing, idempotency, payment and reward races.
+Plan [App Check](https://firebase.google.com/docs/app-check/flutter/default-providers)
+for Android and web, integrate and test both clients, monitor valid traffic
+and then enforce on supported services and callable endpoints in stages.
+
+Rehearse in staging. After production approval, explicitly select the verified
+project for every release operation. Create required indexes and wait for
+readiness. Apply reviewed compatible rules and Functions before exposing new
+clients. Verify access-denial probes, logs, rate limits and a controlled
+transaction. Keep previous compatible rules and Functions revisions available.
+
+### 5. Set up HTTPS Hosting and table invitations
+
+Choose one permanent customer URL, for example `https://order.example.com`
+as a placeholder. Configure [Firebase Hosting](https://firebase.google.com/docs/hosting/quickstart)
+in firebase.json while preserving existing FlutterFire and emulator entries.
+Serve only `build/web`, use an SPA fallback to `/index.html` and revalidate
+HTML and bootstrap files on reload. Verify [domain ownership, DNS and TLS](https://firebase.google.com/docs/hosting/custom-domain).
+Confirm that redirects preserve the invitation fragment. Restrict Auth action
+links to the final approved domain.
+
+Both builds and the admin QR generator must agree on the same HTTPS origin
+and path. The format is `https://order.example.com/#/table/v1/<43-character-reference>`.
+Only use real generated references for authorized tables. Test direct opening,
+guest sign-in, paste, camera scanning, table identity, expiry and revocation
+before printing a batch. Do not rotate occupied tables during the cutover.
+Regeneration invalidates old invitations and sessions.
+
+### 6. Configure Android release signing and build
+
+The current Gradle release block uses the debug key. After separate key
+approval, obtain or create a protected upload keystore, back it up securely
+and configure Play App Signing. Follow [Flutter release signing](https://docs.flutter.dev/deployment/android)
+to load private properties in android/app/build.gradle.kts, assign the
+release signing configuration and fail if credentials are missing. Verify
+upload and Play app-signing fingerprints separately. Register the appropriate
+app-signing fingerprints for Firebase services that require them. Keep the
+package ID unchanged and choose an unused version code above the published
+one. Test on a dedicated device to avoid replacing a differently signed app.
+
+Only after these prerequisites and approvals, build from a reviewed tag in
+a separate release workspace. Replace the example domain first. These build
+commands overwrite local outputs and do not publish anything.
+
+```powershell
+$base = 'https://order.example.com'
+if ($base -eq 'https://order.example.com') { throw 'Set the approved HTTPS origin first.' }
+flutter build web --release --no-web-resources-cdn --dart-define=FIREBASE_ENV=production --dart-define=QR_WEB_BASE_URL=$base
+flutter build appbundle --release --dart-define=FIREBASE_ENV=production --dart-define=QR_WEB_BASE_URL=$base
+```
+
+Verify artifact hashes, release signature, version, project IDs and the absence
+of emulator routing. Use a Play internal track to validate the installed
+Play-signed app over a normal network without USB forwarding.
+
+### 7. Pilot, monitor and roll back
+
+After explicit go-live approval publish only the verified Hosting bundle and
+limit Android distribution to the pilot group. Check real email delivery,
+HTTPS table links, camera permission recovery, a full authorized dining
+workflow, notification privacy, assistance, reviews and stamp accounting.
+Verify the previous manual results again on the signed build. Monitor errors,
+duplicate submissions, payment reconciliation, latency and spend before
+gradually widening access.
+
+If a critical check fails, pause ordering and Android rollout, restore the
+last compatible Hosting and backend revisions and reconcile outstanding
+transactions. Android fixes require a higher version code. Preserve live
+receipts, orders and ledgers. Production FCM, online payments and new Storage
+access remain outside this rollout.

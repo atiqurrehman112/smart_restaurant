@@ -8,6 +8,15 @@
 - Phase 9 is a local release candidate. Stop after local validation and the
   authorized GitHub backup. Preserve Phases 1–8 including bounded QR layout,
   concurrent session refresh, private feedback, assistance and atomic loyalty.
+- On 15 December 2026 the user confirmed overall physical validation of
+  1.0.0-rc.1+9 on RMX3830, Android 15 (API 35, ARM64), via USB ADB reverse
+  to local Firebase emulators. Earlier final manual application tests also
+  passed per the user. Preserve this separately from automated totals. Do not
+  infer individual camera, audio, gallery, LAN or production checks. Older
+  phase notes describe evidence available at each checkpoint.
+- The production rollout plan in docs/DEPLOYMENT_GUIDE.md is documentation
+  only. GitHub backup authorization excludes billing, signing key creation,
+  production writes, deployment and FCM. Obtain explicit approval first.
 - Read docs/TESTING_REPORT.md and docs/DEPLOYMENT_GUIDE.md before release work.
   Keep version/build metadata in pubspec.yaml. Regenerate launcher and web marks
   from the original Android vector with tools/render_brand.ps1.
