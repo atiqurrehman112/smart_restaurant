@@ -1,5 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart';
+import 'package:smart_restaurant/core/services/backend.dart';
 
 import '../../core/config/firebase_environment.dart';
 
@@ -19,7 +19,7 @@ abstract class StaffRepository {
 class FirebaseStaffRepository implements StaffRepository {
   FirebaseStaffRepository(this.firestore, this.functions);
   final FirebaseFirestore firestore;
-  final FirebaseFunctions functions;
+  final Backend functions;
   @override
   bool get developmentInvitations => FirebaseEnvironment.configured.isEmulator;
   Stream<List<Record>> _records(Query<Record> query) =>
@@ -39,14 +39,8 @@ class FirebaseStaffRepository implements StaffRepository {
       .map((doc) => doc.metadata.isFromCache ? null : doc.data());
   Future<Record> _call(String name, Record data) async {
     try {
-      final response = await functions
-          .httpsCallable(
-            name,
-            options: HttpsCallableOptions(timeout: const Duration(seconds: 30)),
-          )
-          .call(data);
-      return Record.from(response.data as Map);
-    } on FirebaseFunctionsException catch (error) {
+      return await functions.call(name, data);
+    } on BackendFailure catch (error) {
       throw StaffFailure(switch (error.code) {
         'permission-denied' || 'unauthenticated' => 'Staff access is unavailable. Sign in again or contact your administrator.',
         'invalid-argument' =>

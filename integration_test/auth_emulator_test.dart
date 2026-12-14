@@ -321,7 +321,7 @@ void main() {
 
       addTearDown(endOwnDiningFixture);
       expect(
-        services.functions.app.options.projectId,
+        services.firestore.app.options.projectId,
         FirebaseEnvironment.demoProjectId,
       );
       final menuRepository = FirestoreMenuRepository(services.firestore);

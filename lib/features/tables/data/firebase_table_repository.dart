@@ -1,27 +1,21 @@
 import 'dart:convert';
 import 'dart:math';
 
-import 'package:cloud_functions/cloud_functions.dart';
+import 'package:smart_restaurant/core/services/backend.dart';
 
 import '../models/table_models.dart';
 import 'table_repository.dart';
 
 class FirebaseTableRepository implements TableRepository {
   FirebaseTableRepository(this._functions);
-  final FirebaseFunctions _functions;
+  final Backend _functions;
   Future<Map<String, dynamic>> _call(
     String name, [
     Map<String, dynamic> data = const {},
   ]) async {
     try {
-      final result = await _functions
-          .httpsCallable(
-            name,
-            options: HttpsCallableOptions(timeout: const Duration(seconds: 20)),
-          )
-          .call(data);
-      return Map<String, dynamic>.from(result.data as Map);
-    } on FirebaseFunctionsException catch (error) {
+      return await _functions.call(name, data);
+    } on BackendFailure catch (error) {
       final details = error.details;
       if (details is Map &&
           details['reason'] == 'switch-required' &&
@@ -43,7 +37,7 @@ class FirebaseTableRepository implements TableRepository {
         'failed-precondition' => 'The table is inactive or the session changed. Refresh and try again.',
         'resource-exhausted' =>
           'Too many table requests. Wait a minute and try again.',
-        _ => 'Unable to verify tables. Check your connection and local Functions service, then retry.',
+        _ => 'Unable to verify tables. The server may be starting. Check your connection and retry.',
       }, code: error.code);
     }
   }

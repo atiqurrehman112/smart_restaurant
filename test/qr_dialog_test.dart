@@ -65,6 +65,12 @@ void main() {
         await tester.tap(generate);
         await tester.pumpAndSettle();
         expect(tables.rotations, 0);
+        final edit = find.widgetWithText(
+          TextButton,
+          'Edit Table 01',
+          skipOffstage: false,
+        );
+        expect(tester.widget<TextButton>(edit).onPressed, isNull);
         await tester.tap(find.text('Confirm'));
         await tester.pumpAndSettle();
         expect(find.text('Printable table invitation'), findsOneWidget);
@@ -83,6 +89,7 @@ void main() {
         await tester.tap(find.text('Close'));
         await tester.pumpAndSettle();
         expect(find.text('Printable table invitation'), findsNothing);
+        expect(find.text('Edit table'), findsNothing);
       },
     );
   }

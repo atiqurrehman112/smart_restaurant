@@ -1,5 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart';
+import 'package:smart_restaurant/core/services/backend.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import 'order_models.dart';
@@ -8,20 +8,14 @@ import 'order_repository.dart';
 class FirebaseOrderRepository implements OrderRepository {
   FirebaseOrderRepository(this.firestore, this.functions);
   final FirebaseFirestore firestore;
-  final FirebaseFunctions functions;
+  final Backend functions;
   Future<Map<String, dynamic>> _call(
     String name,
     Map<String, dynamic> data,
   ) async {
     try {
-      final result = await functions
-          .httpsCallable(
-            name,
-            options: HttpsCallableOptions(timeout: const Duration(seconds: 20)),
-          )
-          .call(data);
-      return Map<String, dynamic>.from(result.data as Map);
-    } on FirebaseFunctionsException catch (error) {
+      return await functions.call(name, data);
+    } on BackendFailure catch (error) {
       final reason = error.details is Map
           ? (error.details as Map)['reason'] as String?
           : null;

@@ -83,3 +83,6 @@ storage_export/
 database_export/
 *.pcap
 *.pcapng
+
+!functions/.env.render.example
+**/firebase-admin.json

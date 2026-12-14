@@ -3,7 +3,7 @@ import '../../shared/display_time.dart';
 import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart';
+import 'package:smart_restaurant/core/services/backend.dart';
 import 'package:material_ui/material_ui.dart';
 
 typedef HospitalityRecord = Map<String, dynamic>;
@@ -34,7 +34,7 @@ abstract class HospitalityRepository {
 class FirebaseHospitalityRepository implements HospitalityRepository {
   FirebaseHospitalityRepository(this.firestore, this.functions);
   final FirebaseFirestore firestore;
-  final FirebaseFunctions functions;
+  final Backend functions;
   @override
   Stream<HospitalityRecord> document(String path) =>
       firestore.doc(path).snapshots(includeMetadataChanges: true).map((doc) {
@@ -68,14 +68,8 @@ class FirebaseHospitalityRepository implements HospitalityRepository {
   @override
   Future<HospitalityRecord> call(String name, HospitalityRecord data) async {
     try {
-      final result = await functions
-          .httpsCallable(
-            name,
-            options: HttpsCallableOptions(timeout: const Duration(seconds: 20)),
-          )
-          .call(data);
-      return Map<String, dynamic>.from(result.data as Map);
-    } on FirebaseFunctionsException catch (e) {
+      return await functions.call(name, data);
+    } on BackendFailure catch (e) {
       throw HospitalityFailure(
         switch (e.code) {
           'failed-precondition' ||

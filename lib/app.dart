@@ -1,3 +1,4 @@
+import 'core/services/backend.dart';
 import 'features/management/staff_repository.dart';
 import 'features/tables/qr_codec.dart';
 
@@ -71,6 +72,33 @@ class SmartRestaurantApp extends StatelessWidget {
       title: 'Smart Restaurant',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.dark,
+      builder: (context, child) => ValueListenableBuilder<VoidCallback?>(
+        valueListenable: slowConnection,
+        child: child,
+        builder: (context, cancel, page) => Stack(
+          fit: StackFit.expand,
+          children: [
+            page!,
+            if (cancel != null)
+              SafeArea(
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: Material(
+                    child: ListTile(
+                      title: const Text(
+                        'Connecting? The server may be starting.',
+                      ),
+                      trailing: TextButton(
+                        onPressed: cancel,
+                        child: const Text('Stop waiting'),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
       initialRoute: initialRoute,
       onGenerateInitialRoutes: (name) => [route(name)],
       onGenerateRoute: (settings) => route(settings.name ?? '/'),

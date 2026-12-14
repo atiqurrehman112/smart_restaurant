@@ -236,7 +236,11 @@ await click('Get Started');await waitText('Welcome back.');
     // Let the dialog and semantics finish the viewport transition before using
     // desktop pointer coordinates (the previous mobile bounds can still exist).
     await pause(700);
-    await click('Download PNG');await waitText('PNG exported to Downloads.');await click('Close');await waitText(`${verb==='Generate'?'Regenerate':'Regenerate'} QR ${label}`);
+    await click('Download PNG');await waitText('PNG exported to Downloads.');await click('Close');
+    // Closing refreshes the table grid. Wait for the final card positions
+    // before sending another physical pointer event.
+    await waitText(`Regenerate QR ${label}`);
+    await pause(1200);
   }
   // Decode the actual exported Flutter bitmap using the real web camera path.
   const {PNG}=await import('pngjs');const bitmap=PNG.sync.read(await readFile(path.join(output,`smart-restaurant-${tableId}.png`)));

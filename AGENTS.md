@@ -5,8 +5,19 @@
 - Workspace: `C:\Projects\smart_restaurant`; Flutter 3.50 / Dart 3.14, Material 3.
 - Targets: Android and responsive web. Preserve the Phase 1 welcome, startup
   loading/error/retry, charcoal/gold theme and bundled heading font/license.
-- Phase 9 is a local release candidate. Stop after local validation and the
-  authorized GitHub backup. Preserve Phases 1–8 including bounded QR layout,
+- Phase 10A is local-only on feature/free-cloud-deployment. Keep main at
+  76bdfc5 pending review. Push validated changes only to the feature branch.
+  Firebase Spark and Render Free supersede the earlier proposed Blaze plan.
+  No deployment, billing, real credentials, fixture imports or cloud invitations.
+- See docs/FREE_CLOUD_DEPLOYMENT.md and docs/API_REFERENCE.md. Keep both
+  adapters on functions/services.js. HTTP must verify revoked/disabled accounts
+  and use only trusted token claims. Never trust CORS as authorization.
+  Preserve transactional state, membership checks and idempotency including
+  successful no-ops. Keep local ports 5050 (demo) and 5051 (tests) on loopback.
+  Run npm run test:http separately after npm run test:security. Use BACKEND=local
+  only with FIREBASE_ENV=emulator. Cloud requires production, render and an
+  explicit HTTPS API_URL. No implicit production or transport fallback.
+- Preserve the Phase 9 release and Phases 1 through 8 including bounded QR layout,
   concurrent session refresh, private feedback, assistance and atomic loyalty.
 - On 15 December 2026 the user confirmed overall physical validation of
   1.0.0-rc.1+9 on RMX3830, Android 15 (API 35, ARM64), via USB ADB reverse
@@ -257,7 +268,7 @@
   app. Configure Auth and Firestore emulator connections before listeners/calls.
 - Hosts: `localhost` on web and `10.0.2.2` on Android emulator. Ports: Auth 9099,
   Firestore 8085 (Windows occupies 8080), Functions 5002, Storage 9199, UI 4000.
-  Customer web remains 5001. Connect Functions before any calls, with no fallback.
+  Customer web remains 5001. Connect the selected transport before any calls, with no fallback.
 - Never fall back to production when emulators are unavailable. Native HTTP is
   allowed only in the Android debug manifest for local emulator connections.
 - Preserve `web/firebase_emulator_bootstrap.js` and its conditional Dart bridge:

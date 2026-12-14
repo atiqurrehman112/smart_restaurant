@@ -1,5 +1,19 @@
 # Smart Restaurant
 
+## Phase 10A - Free cloud adaptation (local testing only)
+
+The feature/free-cloud-deployment branch adds an Express API sharing all 26
+operations with the callable emulator. The approved future target is Firebase
+Spark (Auth, Firestore and Hosting) plus one Render Free service. This replaces
+the earlier Blaze rollout proposal. No service has been published.
+See [local commands and rollout](docs/FREE_CLOUD_DEPLOYMENT.md) and
+[operation contracts](docs/API_REFERENCE.md). Run npm run api alongside the
+usual demo suite and add --dart-define=BACKEND=local to test the new path.
+Omit that flag for existing emulator clients. Do not deploy build/web from QA.
+The physical validation below applies to the preserved Phase 9 release.
+
+## Phase 9 baseline
+
 Flutter / Material 3 restaurant application for Android and responsive web.
 **Phase 9 · Local release candidate 1.0.0-rc.1+9** for Android and responsive web.
 

@@ -36,11 +36,17 @@ export function createProcessingService(db, { clock = Date.now } = {}) {
       const now = clock(); const at = Timestamp.fromMillis(now);
       const paymentRef = db.doc(`restaurantPayments/${order.id}`);
       const paymentDoc = payment || data.to === 'completed' ? await tx.get(paymentRef) : null;
+      // Even the losing side of a race must bind its key to this intent.
+      const remember = () => tx.create(retry, { uid: user.uid, fingerprint, orderId: order.id, createdAt: stamp() });
       if (payment && paymentDoc.exists) {
         if (paymentDoc.data().method !== data.method) fail('failed-precondition', 'Payment was already confirmed using another method.');
+        remember();
         return { applied: false, orderId: order.id, status: order.status };
       }
-      if (!payment && order.status === data.to) return { applied: false, orderId: order.id, status: order.status };
+      if (!payment && order.status === data.to) {
+        remember();
+        return { applied: false, orderId: order.id, status: order.status };
+      }
       if (payment ? order.status !== 'served' || order.paymentStatus !== 'unpaid' : order.status !== data.from) fail('failed-precondition', 'The order changed or is not eligible. Refresh before acting.');
       if (!payment && data.to === 'cancelled' && order.paymentStatus !== 'unpaid') fail('failed-precondition', 'Only eligible unpaid orders may be cancelled.');
       if (!payment && data.to === 'completed' && (order.paymentStatus !== 'paid' || !paymentDoc.exists || paymentDoc.data().amountMinor !== order.totalMinor || paymentDoc.data().currency !== order.currency)) fail('failed-precondition', 'Serve the order and confirm its authoritative payment first.');
@@ -59,7 +65,7 @@ export function createProcessingService(db, { clock = Date.now } = {}) {
         staffUid: user.uid, role: user.role, reason, createdAt: stamp() };
       tx.create(ref.collection('statusHistory').doc(payment ? 'payment' : `transition-${data.to}`), history);
       tx.create(db.collection('auditLogs').doc(), { ...history, actorUid: user.uid, restaurantId: order.restaurantId, orderId: order.id, action: payment ? 'order.paid' : 'order.transition' });
-      tx.create(retry, { uid: user.uid, fingerprint, orderId: order.id, createdAt: stamp() });
+      remember();
       metrics.write();
       earn();
       return { applied: true, orderId: order.id, status: payment ? order.status : data.to };

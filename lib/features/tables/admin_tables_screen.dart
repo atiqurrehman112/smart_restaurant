@@ -108,6 +108,8 @@ class _AdminTablesScreenState extends State<AdminTablesScreen> {
   }
 
   Future<void> _edit([RestaurantTable? table]) async {
+    // A second pointer event can land behind the closing confirmation.
+    if (_busy || _qrFlow) return;
     final values = await showDialog<TableEditValues>(
       context: context,
       useRootNavigator: false,
@@ -335,7 +337,7 @@ class _AdminTablesScreenState extends State<AdminTablesScreen> {
                                         spacing: 8,
                                         children: [
                                           TextButton(
-                                            onPressed: _busy
+                                            onPressed: _busy || _qrFlow
                                                 ? null
                                                 : () => _edit(table),
                                             child: Text('Edit ${table.label}'),

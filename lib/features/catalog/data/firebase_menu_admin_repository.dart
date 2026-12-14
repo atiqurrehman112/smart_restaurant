@@ -1,5 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart';
+import 'package:smart_restaurant/core/services/backend.dart';
 
 import 'menu_admin_repository.dart';
 import 'menu_codec.dart';
@@ -7,7 +7,7 @@ import 'menu_codec.dart';
 class FirebaseMenuAdminRepository implements MenuAdminRepository {
   FirebaseMenuAdminRepository(this.firestore, this.functions);
   final FirebaseFirestore firestore;
-  final FirebaseFunctions functions;
+  final Backend functions;
   @override
   Future<AdminMenu> load(String restaurantId) async {
     final root = firestore.collection('restaurants').doc(restaurantId);
@@ -35,7 +35,7 @@ class FirebaseMenuAdminRepository implements MenuAdminRepository {
   }
 
   Future<void> _save(String name, Map<String, dynamic> data) async {
-    await functions.httpsCallable(name).call(data);
+    await functions.call(name, data);
   }
 
   @override

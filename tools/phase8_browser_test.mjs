@@ -20,7 +20,7 @@ const server = http.createServer(async (request,response) => {
   try { response.writeHead(200,{'Content-Type':mime[path.extname(file)]??'application/octet-stream'}).end(await readFile(file)); }
   catch { response.writeHead(404).end(); }
 });
-await new Promise(r=>server.listen(0,'127.0.0.1',r));
+await new Promise(r=>server.listen(process.env.QA_HTTP === '1' ? 5004 : 0,'127.0.0.1',r));
 const origin=`http://localhost:${server.address().port}`;
 const browser=spawn(process.env.CHROME_PATH??'C:/Program Files/Google/Chrome/Application/chrome.exe',[
   '--headless=new','--disable-gpu','--no-first-run','--remote-debugging-port=0',`--user-data-dir=${profile}`,'about:blank',
@@ -46,7 +46,7 @@ async function endOwnFixtureSession() {
     if(user.uid!==${JSON.stringify(fixture.accounts.customer.uid)})throw Error('Only this QA-owned customer session may be ended');
     const token=await user.getIdToken();
     const call=async(name,data)=>{
-      const response=await fetch('http://localhost:5002/demo-smart-restaurant/us-central1/'+name,{
+      const response=await fetch('${process.env.QA_HTTP === '1' ? 'http://localhost:5050/v1/' : 'http://localhost:5002/demo-smart-restaurant/us-central1/'}'+name,{
         method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({data}),signal:AbortSignal.timeout(10000)});
       if(!response.ok)throw Error('Local session cleanup failed');return (await response.json()).result;
     };

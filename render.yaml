@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: smart-restaurant-api
+    runtime: node
+    plan: free
+    autoDeployTrigger: off
+    rootDir: functions
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: API_MODE
+        value: render
+      - key: GCLOUD_PROJECT
+        value: smart-restaurant-cfc8a
+      - key: WEB_ORIGINS
+        sync: false
+      - key: GOOGLE_APPLICATION_CREDENTIALS
+        value: /etc/secrets/firebase-admin.json

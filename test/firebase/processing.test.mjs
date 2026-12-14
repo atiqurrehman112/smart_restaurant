@@ -6,7 +6,8 @@ import { getFirestore as adminFirestore, Timestamp } from 'firebase-admin/firest
 import { getAuth as adminAuth } from 'firebase-admin/auth';
 import { initializeApp, deleteApp } from 'firebase/app';
 import { getAuth, connectAuthEmulator, signInAnonymously, signInWithEmailAndPassword, linkWithCredential, EmailAuthProvider } from 'firebase/auth';
-import { getFunctions, connectFunctionsEmulator, httpsCallable } from 'firebase/functions';
+import { invoke } from './invoke.mjs';
+import { getFunctions, connectFunctionsEmulator } from 'firebase/functions';
 import { getFirestore, connectFirestoreEmulator, getDoc, getDocs, doc, collection, query, where, orderBy, limit, updateDoc, setDoc, onSnapshot } from 'firebase/firestore';
 if (process.env.FIRESTORE_EMULATOR_HOST !== '127.0.0.1:8086' || process.env.FIREBASE_AUTH_EMULATOR_HOST !== '127.0.0.1:9098') throw Error('Use isolated emulators only.');
 const projectId = 'demo-smart-restaurant-tests';
@@ -30,7 +31,7 @@ async function client(role, restaurantId, verified = true) {
     await db.doc(`staffMembers/${user.uid}`).set({ uid: user.uid, role, restaurantId, active: true, protected: role === 'admin', version: 1, displayName: 'Test staff', email });
     await signInWithEmailAndPassword(auth, email, password);
   } else await signInAnonymously(auth);
-  return { auth, fs, uid: auth.currentUser.uid, call: async (name, data = {}) => (await httpsCallable(functions, name)(data)).data };
+  return { auth, fs, uid: auth.currentUser.uid, call: async (name, data = {}) => invoke(functions, name, data) };
 }
 const denied = (promise, code) => assert.rejects(promise, e => code ? e.code === `functions/${code}` : e.code === 'permission-denied');
 async function fixture() {
@@ -111,6 +112,13 @@ test('concurrent accepts and duplicate requests create one history event; keys b
   assert.equal((await db.collection(`orders/${f.order.id}/statusHistory`).get()).size,2);
   await denied(f.admin.call('transitionOrder',{...data,from:'accepted',to:'preparing'}),'already-exists');
 });
+test('already applied transitions reserve the retry key', async () => {
+  const f=await placed();
+  await transition(f.waiter,f.order,'pending','accepted');
+  const data={orderId:f.order.id,from:'pending',to:'accepted',requestId:randomUUID()};
+  assert.equal((await f.admin.call('transitionOrder',data)).applied,false);
+  await denied(f.admin.call('transitionOrder',{...data,from:'accepted',to:'preparing'}),'already-exists');
+});
 test('payment confirmation uses authoritative amounts, rejects arbitrary values and prevents duplicates', async () => {
   const f=await placed(); await served(f);
   await denied(pay(f,f.order,{amountMinor:1}),'invalid-argument');
@@ -118,6 +126,9 @@ test('payment confirmation uses authoritative amounts, rejects arbitrary values 
   await Promise.all([pay(f,f.order),pay(f,f.order)]);
   assert.equal((await db.collection('restaurantPayments').where('orderId','==',f.order.id).get()).size,1);
   assert.equal((await db.collection(`orders/${f.order.id}/statusHistory`).where('event','==','payment_confirmed').get()).size,1);
+  const requestId=randomUUID();
+  assert.equal((await pay(f,f.order,{requestId})).applied,false);
+  await denied(pay(f,f.order,{requestId,method:'card_counter'}),'already-exists');
   await denied(pay(f,f.order,{method:'card_counter'}),'failed-precondition');
   await denied(transition(f.admin,f.order,'accepted','cancelled',{reason:'No refund workflow'}),'failed-precondition');
 });

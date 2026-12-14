@@ -10,7 +10,9 @@
     "qr:generate": "node tools/generate_table_qr.mjs",
     "seed:operations": "node tools/seed_operations.mjs",
     "seed:menu": "dart run tools/export_sample_menu.dart && node tools/seed_menu.mjs",
-    "seed:hospitality": "node tools/seed_hospitality.mjs"
+    "seed:hospitality": "node tools/seed_hospitality.mjs",
+    "test:http": "firebase --config firebase.test.json emulators:exec --project demo-smart-restaurant-tests --only auth,firestore,storage \"node tools/test_http.mjs\"",
+    "api": "node functions/server.js --local"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^6.0.0",

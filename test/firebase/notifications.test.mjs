@@ -6,7 +6,8 @@ import { getFirestore as adminFirestore, Timestamp } from 'firebase-admin/firest
 import { getAuth as adminAuth } from 'firebase-admin/auth';
 import { initializeApp, deleteApp } from 'firebase/app';
 import { getAuth, connectAuthEmulator, signInAnonymously, signInWithEmailAndPassword, linkWithCredential, EmailAuthProvider } from 'firebase/auth';
-import { getFunctions, connectFunctionsEmulator, httpsCallable } from 'firebase/functions';
+import { invoke } from './invoke.mjs';
+import { getFunctions, connectFunctionsEmulator } from 'firebase/functions';
 import { getFirestore, connectFirestoreEmulator, getDoc, getDocs, doc, collection, query, where, orderBy, limit, updateDoc, setDoc, onSnapshot, serverTimestamp } from 'firebase/firestore';
 if (process.env.FIRESTORE_EMULATOR_HOST !== '127.0.0.1:8086' || process.env.FIREBASE_AUTH_EMULATOR_HOST !== '127.0.0.1:9098') throw Error('Use isolated emulators only.');
 const projectId = 'demo-smart-restaurant-tests';
@@ -30,7 +31,7 @@ async function client(role, restaurantId, verified = true) {
     await db.doc(`staffMembers/${user.uid}`).set({ uid: user.uid, role, restaurantId, active: true, protected: role === 'admin', version: 1, displayName: 'Test staff', email });
     await signInWithEmailAndPassword(auth, email, password);
   } else await signInAnonymously(auth);
-  return { auth, fs, uid: auth.currentUser.uid, call: async (name, data = {}) => (await httpsCallable(functions, name)(data)).data };
+  return { auth, fs, uid: auth.currentUser.uid, call: async (name, data = {}) => invoke(functions, name, data) };
 }
 const denied = (promise, code) => assert.rejects(promise, e => code ? e.code === `functions/${code}` : e.code === 'permission-denied');
 async function fixture() {

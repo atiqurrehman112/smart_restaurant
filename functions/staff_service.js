@@ -29,7 +29,7 @@ export function createStaffService(db) {
   }
   function emulatorOnly() {
     const pair = { 'demo-smart-restaurant': ['127.0.0.1:9099', '127.0.0.1:8085'], 'demo-smart-restaurant-tests': ['127.0.0.1:9098', '127.0.0.1:8086'] }[process.env.GCLOUD_PROJECT];
-    if (process.env.FUNCTIONS_EMULATOR !== 'true' || !pair || process.env.FIREBASE_AUTH_EMULATOR_HOST !== pair[0] || process.env.FIRESTORE_EMULATOR_HOST !== pair[1]) fail('failed-precondition', 'Development invitations are emulator-only. Production onboarding is not enabled.');
+    if ((process.env.FUNCTIONS_EMULATOR !== 'true' && process.env.API_MODE !== 'local') || !pair || process.env.FIREBASE_AUTH_EMULATOR_HOST !== pair[0] || process.env.FIRESTORE_EMULATOR_HOST !== pair[1]) fail('failed-precondition', 'Development invitations are emulator-only. Production onboarding is not enabled.');
   }
   return {
     async inviteRestaurantStaff(auth, data) {

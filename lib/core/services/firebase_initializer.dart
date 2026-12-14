@@ -8,11 +8,13 @@ import '../config/firebase_environment.dart';
 import '../config/web_emulator_setup.dart'
     if (dart.library.js_interop) '../config/web_emulator_setup_web.dart';
 
+import 'backend.dart';
+
 class FirebaseServices {
   const FirebaseServices(this.auth, this.firestore, this.functions);
   final FirebaseAuth auth;
   final FirebaseFirestore firestore;
-  final FirebaseFunctions functions;
+  final Backend functions;
 }
 
 FirebaseServices? _services;
@@ -21,6 +23,7 @@ Future<FirebaseServices> initializeFirebase() async {
   if (_services != null) return _services!;
   const environment = FirebaseEnvironment.configured;
   environment.validate();
+  final endpoint = backendEndpoint(environment);
   final production = DefaultFirebaseOptions.currentPlatform;
   final name = environment.isEmulator
       ? 'smart-restaurant-development'
@@ -44,10 +47,9 @@ Future<FirebaseServices> initializeFirebase() async {
       : await Firebase.initializeApp(name: name, options: options);
   final auth = FirebaseAuth.instanceFor(app: app);
   final firestore = FirebaseFirestore.instanceFor(app: app);
-  final functions = FirebaseFunctions.instanceFor(
-    app: app,
-    region: 'us-central1',
-  );
+  final functions = endpoint == null
+      ? FirebaseFunctions.instanceFor(app: app, region: 'us-central1')
+      : null;
   // No repository, auth listener, query or write exists before these connections.
   if (environment.isEmulator) {
     // Keep USB reverse-port forwarding on 127.0.0.1, even on Android.
@@ -62,11 +64,21 @@ Future<FirebaseServices> initializeFirebase() async {
       8085,
       automaticHostMapping: false,
     );
-    functions.useFunctionsEmulator(
+    functions?.useFunctionsEmulator(
       environment.host,
       5002,
       automaticHostMapping: false,
     );
   }
-  return _services = FirebaseServices(auth, firestore, functions);
+  return _services = FirebaseServices(
+    auth,
+    firestore,
+    endpoint == null
+        ? CallableBackend(functions!)
+        : HttpBackend(
+            endpoint,
+            () => auth.currentUser?.uid,
+            (refresh) async => auth.currentUser?.getIdToken(refresh),
+          ),
+  );
 }

@@ -1,14 +1,8 @@
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
-import { createTableService } from './table_service.js';
-import { createMenuService } from './menu_service.js';
-import { createOrderService } from './order_service.js';
-import { createProcessingService } from './processing_service.js';
-import { createStaffService } from './staff_service.js';
 import { checkAuthAccount } from './staff_security.js';
-import { createHospitalityService } from './hospitality_service.js';
-import { createLoyaltyService } from './loyalty_service.js';
+import { createServices } from './services.js';
 
 // Emulator execution fails closed if either dependency points outside loopback.
 if (process.env.FUNCTIONS_EMULATOR === 'true') {
@@ -26,10 +20,7 @@ if (process.env.FUNCTIONS_EMULATOR === 'true') {
   }
 }
 initializeApp();
-const service = { ...createTableService(getFirestore(), { durationMinutes: Number(process.env.TABLE_SESSION_MINUTES ?? 120) }),
-  ...createMenuService(getFirestore()), ...createOrderService(getFirestore()),
-  ...createProcessingService(getFirestore()), ...createStaffService(getFirestore()),
-  ...createHospitalityService(getFirestore()), ...createLoyaltyService(getFirestore()) };
+const service = createServices(getFirestore());
 const callable = name => onCall({ region: 'us-central1', maxInstances: 5, timeoutSeconds: 30 }, async request => {
   try { await checkAuthAccount(request.auth); return await service[name](request.auth, request.data); }
   catch (error) {

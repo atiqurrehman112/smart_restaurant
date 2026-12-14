@@ -6,7 +6,8 @@ import { getAuth as adminAuth } from 'firebase-admin/auth';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { initializeApp, deleteApp } from 'firebase/app';
 import { getAuth, connectAuthEmulator, signInAnonymously, signInWithEmailAndPassword, linkWithCredential, EmailAuthProvider } from 'firebase/auth';
-import { getFunctions, connectFunctionsEmulator, httpsCallable } from 'firebase/functions';
+import { invoke } from './invoke.mjs';
+import { getFunctions, connectFunctionsEmulator } from 'firebase/functions';
 
 const projectId = 'demo-smart-restaurant-tests';
 if (process.env.FIRESTORE_EMULATOR_HOST !== '127.0.0.1:8086' || process.env.FIREBASE_AUTH_EMULATOR_HOST !== '127.0.0.1:9098') throw Error('Isolated local emulators required.');
@@ -34,7 +35,7 @@ async function client({ role, restaurantId = rid, verified = true } = {}) {
     await db.doc(`staffMembers/${user.uid}`).set({ uid: user.uid, role, restaurantId, active: true, protected: role === 'admin', version: 1, displayName: 'Test staff', email });
     await signInWithEmailAndPassword(auth, email, password);
   } else await signInAnonymously(auth);
-  return { auth, uid: auth.currentUser.uid, call: async (name, data = {}) => (await httpsCallable(functions, name)(data)).data };
+  return { auth, uid: auth.currentUser.uid, call: async (name, data = {}) => invoke(functions, name, data) };
 }
 async function table(owner = manager) {
   const { tableId } = await owner.call('createRestaurantTable', { label: 'Test table', capacity: 4, active: true });
