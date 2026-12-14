@@ -24,7 +24,14 @@ export async function membership(tx, db, user) {
 }
 
 export async function checkAuthAccount(auth) {
-  if (!['admin', 'waiter', 'kitchen'].includes(auth?.token?.role)) return;
-  const account = await getAuth().getUser(auth.uid);
-  if (account.disabled) fail('permission-denied', 'This staff account is disabled.');
+  if (!auth?.uid) return; // Each callable rejects missing authentication.
+  // A still-valid ID token may outlive the account. Check customers as well
+  // as staff before any mutation, including payment-linked rewards.
+  try {
+    const account = await getAuth().getUser(auth.uid);
+    if (account.disabled) fail('permission-denied', 'This account is disabled.');
+  } catch (error) {
+    if (error.code === 'auth/user-not-found') fail('unauthenticated', 'Sign in again.');
+    throw error;
+  }
 }

@@ -1,0 +1,29 @@
+# Smart Restaurant user guide
+
+## At the table
+
+1. Choose **Get Started**. Register with a name and email, open the verification link and sign in again. Forgot password sends a reset link. For a short visit choose **Continue as Guest**. Guests should link an email in Profile before signing out if they want to keep access.
+2. Open **Scan QR**. Start the camera when ready or paste the complete invitation. Confirm the restaurant and table shown after validation. Switching tables takes confirmation. The same invitation does not extend an existing session.
+3. Search the menu, filter a category, choose an available dish, size and extras, and enter preparation notes. Edit quantities in Cart. You can keep browsing without a table.
+4. In checkout check the table, instructions, subtotal, charges and final PKR amount. Confirm revised pricing before placing the order. Pay at the counter. If the connection drops, check the previous outcome or retry the same request. Do not start a second order to recover a missing response.
+5. Follow **Track Order** from Home or open **Order history** under Profile. The timeline shows recorded changes and any rejection or cancellation reason. Refresh a disconnected table before making a new request. A cached screen cannot authorize checkout.
+6. For service, open **Waiter assistance** from Home, the active session or tracking. Choose waiter, water, bill or other. Cancel only while requested. Acknowledged means staff recorded the request. It gives no arrival time.
+7. Open the bell to read recent notices or mark all read. The unread badge covers the latest 50 events. Sounds default off and may be blocked by browser or device settings. Banners and sound preferences last for this signed-in session. There is no background push.
+8. After completion and confirmed payment, verified customers can rate their own order once. The overall score is required. Comments and food, service, cleanliness and ambience scores are optional. Only the customer and assigned management can read feedback.
+9. Under **Loyalty rewards**, check the current policy, stamp ledger and redemption history. The demo defaults to one stamp per qualifying paid completion and five for a mint drink. A linked account retains its guest stamps. Confirm redemption while seated with a verified account. Staff deliver it separately. The charge on an existing order never changes.
+
+## Staff workstations
+
+| Role | Daily work |
+| --- | --- |
+| Waiter | Filter Orders by table, accept pending tickets, mark ready food served, acknowledge and resolve assistance, and confirm fulfilment only after handing over a reward. |
+| Kitchen | Follow Accepted, Preparing and Ready. Start preparation and mark ready when appropriate. The kitchen sees dishes, quantities and preparation instructions without payment/customer details. |
+| Admin | Monitor occupancy, activity, pending orders, confirmed sales and preparation data. Manage dishes, prices, availability, tables, QR codes and staff access. Review private feedback, configure rewards and record counter payments. |
+
+Staff need verified sign-in and current active membership. The desktop menu collapses to icons. On small screens use the navigation drawer. Use separate browser profiles to keep staff sessions independent.
+
+**Table Management** shows active sessions. Generate an invitation, copy the link or download the PNG before closing. Regenerating invalidates the previous QR and current sessions. Deactivating also invalidates access. Share printed codes only with the intended restaurant. A copied code can be reused until revoked.
+
+**Menu Management** uses bundled image previews. Archive a dish or category to retire it. Check the selected reward item before changing availability. In Settings the restaurant timezone becomes fixed after ordering begins.
+
+**Counter payment** requires a served ticket. Check the order number and actual amount received. Record cash, counter card or another manual method with a note, then complete the paid ticket. Check live status before retrying an uncertain payment. No gateway, automatic charge or refund occurs.

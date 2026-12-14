@@ -20,11 +20,46 @@ abstract final class AppTheme {
           surface: surface,
           onSurface: cream,
           onSurfaceVariant: muted,
+          surfaceContainerLow: surface,
+          surfaceContainer: const Color(0xFF262721),
+          surfaceContainerHigh: const Color(0xFF30312B),
+          outline: const Color(0xFF928974),
+          outlineVariant: const Color(0xFF49483E),
         );
     final base = ThemeData(useMaterial3: true, colorScheme: colors);
 
     return base.copyWith(
       scaffoldBackgroundColor: charcoal,
+      cardTheme: CardThemeData(
+        elevation: 0,
+        color: surface,
+        margin: const EdgeInsets.symmetric(vertical: 7),
+        shape: RoundedRectangleBorder(
+          side: BorderSide(color: colors.outlineVariant),
+          borderRadius: BorderRadius.circular(18),
+        ),
+      ),
+      dividerTheme: DividerThemeData(color: colors.outlineVariant, space: 26),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: surface,
+        indicatorColor: gold.withValues(alpha: .16),
+        iconTheme: WidgetStateProperty.resolveWith(
+          (states) => IconThemeData(
+            color: states.contains(WidgetState.selected) ? gold : muted,
+          ),
+        ),
+        labelTextStyle: const WidgetStatePropertyAll(
+          TextStyle(color: gold, fontSize: 12, fontWeight: FontWeight.w600),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+      ),
       inputDecorationTheme: InputDecorationThemeData(
         filled: true,
         fillColor: charcoal,
@@ -35,7 +70,7 @@ abstract final class AppTheme {
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: gold.withValues(alpha: 0.22)),
+          borderSide: BorderSide(color: colors.outline),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
@@ -43,6 +78,15 @@ abstract final class AppTheme {
         ),
       ),
       textTheme: base.textTheme.copyWith(
+        titleLarge: base.textTheme.titleLarge?.copyWith(
+          color: cream,
+          fontWeight: FontWeight.w600,
+          letterSpacing: -.35,
+        ),
+        titleMedium: base.textTheme.titleMedium?.copyWith(
+          color: cream,
+          fontWeight: FontWeight.w600,
+        ),
         displayLarge: const TextStyle(
           fontFamily: 'DMSerifDisplay',
           fontWeight: FontWeight.w400,
@@ -83,6 +127,7 @@ abstract final class AppTheme {
         backgroundColor: charcoal,
         foregroundColor: cream,
         elevation: 0,
+        scrolledUnderElevation: 0,
         centerTitle: false,
       ),
       progressIndicatorTheme: const ProgressIndicatorThemeData(color: gold),

@@ -1,0 +1,142 @@
+# Local candidate validation · 14 December 2026
+
+**Version 1.0.0-rc.1+9** on Windows 11 with Flutter 3.50, Dart 3.14, Chrome and Android API 37. Baseline b90ce2c. All results below concern emulator builds. No production deployment, billing change, FCM registration or production test account was requested or performed.
+
+## Results
+
+| Check | Observed result |
+| --- | --- |
+| dart format lib test integration_test | 117 Dart files, final formatting clean |
+| flutter analyze | No issues |
+| flutter test | 161 passed, 0 failed, 0 skipped. Previous 152 plus nine release cases. Includes the bounded QR dialog, double confirmation, mouse interaction, session refresh race, checkout failure and retry tests. |
+| npm run test:security | 87 passed, 0 failed, 0 skipped on isolated Auth, Firestore, Functions and Storage. Previous 83 plus four hardening cases. |
+| node --test test/*.test.mjs | Five passed, 0 failed, 0 skipped. Icon sizes/artwork, splash resource references, fixture collisions and changed helper membership. |
+| Android integration | Five core tests plus one hospitality test passed, 0 failed, 0 skipped on emulator-5554. Both optional camera and browser QR flags enabled. |
+| Chrome web_smoke_test | Passed guest persistence, menu, cart, camera denial, synthetic QR video, bad links, forced connection interruption/reconnect, pending invitation, order, linking, verification, protected staff workflow, analytics and history. |
+| Chrome phase7_browser_test | Four independent contexts passed actual tracking, notification receipts, payment visibility and kitchen isolation. |
+| Chrome phase8_browser_test | Four contexts passed assistance, private feedback, management summaries, redemption, fulfilment, notice navigation and logout. |
+| Chrome qr_dialog_browser_test | Passed real debug generate/regenerate, rapid duplicate Confirm, pointer movement, resized dialog, copy, PNG export and real scanner decoding of a synthetic video. The retained invitation also connected Android to that table. |
+| Demo setup | Table, menu and loyalty seeds reran without a reset. Dedicated QA table setup was repeated. |
+| Dependency checks | npm audit reported zero known findings in root and functions lockfiles. flutter pub outdated reported no current advisory flags among returned packages. No new runtime packages. No independent Gradle transitive vulnerability scan. |
+| Web | Release JavaScript bundle built with local CanvasKit and normal icon tree shaking. Version metadata verified. |
+| Android | Normal debug APK rebuilt after tests. AAPT confirmed com.smartrestaurant.smart_restaurant, versionCode 9, label Smart Restaurant and adaptive icon. APK v2 signature verified. ADB install -r and cold activity start succeeded. |
+
+### Final verification
+
+The 159-test checkpoint preceded two additional regressions for logout during
+menu listener teardown and a waiter filter whose last ticket leaves the queue.
+The full run reached 161. Before backup, the following subset passed again
+with 17 Flutter tests and five Node checks. These reruns are included in the
+totals above. Formatting reported zero changes and analysis found no issues.
+
+```powershell
+dart format --output=none --set-exit-if-changed lib test integration_test
+flutter analyze
+flutter test test/release_test.dart test/qr_dialog_test.dart -r expanded
+node --test test/*.test.mjs
+```
+
+The final APK matched the recorded SHA-256 and passed signature verification.
+The web version and launcher images matched the candidate. The final Chrome
+hospitality fixture passed its ownership dry run and was removed. Sample
+restaurant order and payment records remain intact.
+
+### What the results mean
+
+The customer journey was covered across connected scenarios. The browser and Android suites exercised registration/linking, verification, QR connection, custom order, waiter acceptance, preparation, ready, serving, confirmed payment, completion and private history. The dedicated hospitality fixture created five paid completions through real calls and then linked the guest. Native hospitality placed another order, processed it, reviewed it, redeemed five of six stamps and fulfilled once without altering the receipt. Separate customer, admin, waiter and kitchen contexts verified delivery boundaries. These were separate sessions and fixtures, not a single physical-device walkthrough.
+
+The Chrome network guards reported **zero production Firebase API attempts**. Browser checks intercept production service URLs. SDK CDN traffic is different from production project API calls. Native tests check the demo Firebase project and local service addresses. Neither OS-wide packet capture nor physical-device networking was performed. Browser listener disposal can cancel outstanding WebChannel fetches. No rendering exceptions were reported in passing QR and four-role checks.
+
+**Recovery observations.** The first debug QR run displayed the table connection error before generation and timed out waiting for Table 01 while other tests were running. The next run passed without bypassing the error guard. The exact initial service failure was not established. A separate release browser test explicitly interrupted the local connectTableSession POST and required an unavailable state followed by a successful pending-invitation retry. Other offline, duplicate and ambiguous operations were covered by emulator concurrency tests and controlled widget/repository failures. No live emulator was shut down to simulate an outage.
+
+The first Android resource link failed to find the previous launch_background resource after consolidating splash variants. A dedicated restaurant_splash resource fixed the build. Two test lint findings were corrected. The original emulator reported boot complete, package service found and the same system_server PID 708 at sampled checks. No matching AppOps/system-server crash was observed in sampled crash logs. The previous missing package service was not reproduced. No AVD was wiped or removed. ADB reported a 9,789 ms cold activity launch on this loaded emulator, a single measurement rather than a startup benchmark.
+
+### Measurements
+
+| Artifact | Before | Candidate |
+| --- | ---: | ---: |
+| Local web directory, bytes | 46,191,363 | 44,567,937 |
+| main.dart.js, bytes | 3,588,634 | 3,595,171 |
+| Material icon font, bytes | 1,645,184 | 12,724 |
+
+The full output is 1,623,426 bytes smaller (about 3.5%). The comparison uses the prior local build on disk and the final build. Icon subsetting accounts for most of the reduction. The local directory includes alternate renderer assets and is not a page transfer measurement. Normal Android debug output is 211,191,426 bytes and contains three ABIs, Flutter debug libraries and camera dependencies. No Android size improvement is claimed. APK SHA-256 for this build is `64811BEE1B9D3E83D1DDC7FBFE28C8EA63D221FF28FA9D385DAC79F2F85E8BE2`.
+
+Dart image cache width hints now use 216 pixels for 72 logical-pixel cart thumbnails, 720 for cards and 1000 for featured/detail views. Menu filtering runs once per menu build. Changed category snapshots clear stale selection. A listener generation check stops a delayed retry from reopening after logout. No measured heap, frame-time or device battery claims.
+
+## Reproduce validation
+
+From the project root, use [the environment and Java setup](DEMO_GUIDE.md). Run isolated tests in a terminal without development emulator host variables. Do not edit rules or Functions while they run.
+
+```powershell
+dart format lib test integration_test
+flutter analyze
+flutter test
+node --test test/*.test.mjs
+npm run test:security
+npm audit
+npm --prefix functions audit
+flutter pub outdated --json
+git diff --check
+```
+
+Start the interactive emulators and seed the demo. In the QA terminal set the exact two local host variables from the demo guide. Use a quiet demo dataset. These older scenarios create auditable orders/receipts and staff identities in the sample restaurant. Menu editor checks temporarily change and restore the standard Signature Smash Burger price. Use the default PKR 850 menu and avoid concurrent human edits. Do not run price-editing scenarios together. Dedicated QA tables are retained with the tickets referencing them.
+
+```powershell
+flutter build web --no-web-resources-cdn --dart-define=FIREBASE_ENV=emulator --dart-define=QR_WEB_BASE_URL=http://localhost:5001
+node tools/prepare_table_smoke.mjs
+node tools/phase7_browser_test.mjs
+node tools/web_smoke_test.mjs
+node tools/prepare_hospitality_smoke.mjs
+node tools/phase8_browser_test.mjs
+node tools/cleanup_hospitality_smoke.mjs --dry-run
+node tools/cleanup_hospitality_smoke.mjs
+```
+
+For the debug QR regression start a separate terminal with the following server. Stop this test server with q when done.
+
+```powershell
+flutter run -d web-server --web-hostname=localhost --web-port=5004 --no-web-resources-cdn --dart-define=FIREBASE_ENV=emulator --dart-define=QR_WEB_BASE_URL=http://localhost:5001
+```
+
+In the QA terminal, prepare one browser invitation. Continue only if the browser test passes. Use an emulator with the app camera permission granted for the optional native camera check. Run the matching injection below from another terminal **after the APK installs**. Never print the private files.
+
+```powershell
+node tools/prepare_qa_tables.mjs
+$env:QR_KEEP_FIXTURE='1'
+node tools/qr_dialog_browser_test.mjs
+Remove-Item Env:QR_KEEP_FIXTURE
+flutter test integration_test/auth_emulator_test.dart -d emulator-5554 --dart-define=FIREBASE_ENV=emulator --dart-define=QR_WEB_BASE_URL=http://localhost:5001 --dart-define=TEST_BROWSER_QR=true --dart-define=TEST_ANDROID_CAMERA=true
+```
+
+```powershell
+$adb = 'C:\Android\Sdk\platform-tools\adb.exe'
+& $adb -s emulator-5554 shell run-as com.smartrestaurant.smart_restaurant mkdir -p files
+Get-Content build/qr-fix-qa/android-invitation.json -Raw | & $adb -s emulator-5554 shell "run-as com.smartrestaurant.smart_restaurant sh -c 'cat > files/qr_validation_fixture.pending && mv files/qr_validation_fixture.pending files/qr_validation_fixture.json'"
+```
+
+After the five tests, clean the owned QR fixture and create a **fresh** owned restaurant for the sixth. Do not inject a preparation journal. Wait for the completed ready fixture.
+
+```powershell
+node tools/qa_table_cleanup.mjs --manifest build/qr-fix-qa/run.json --dry-run
+node tools/qa_table_cleanup.mjs --manifest build/qr-fix-qa/run.json
+node tools/prepare_hospitality_smoke.mjs
+flutter test integration_test/hospitality_emulator_test.dart -d emulator-5554 --dart-define=FIREBASE_ENV=emulator --dart-define=QR_WEB_BASE_URL=http://localhost:5001
+```
+
+In the other terminal inject immediately after installation. The hospitality test waits up to 15 seconds from startup.
+
+```powershell
+& $adb -s emulator-5554 shell run-as com.smartrestaurant.smart_restaurant mkdir -p files
+Get-Content build/phase8-qa/fixture.json -Raw | & $adb -s emulator-5554 shell "run-as com.smartrestaurant.smart_restaurant sh -c 'cat > files/hospitality_fixture.pending && mv files/hospitality_fixture.pending files/hospitality_fixture.json'"
+```
+
+After it finishes run the hospitality cleanup dry run and cleanup again. Only ownership-verified QA records may be removed. Rebuild the normal APK per [build instructions](DEPLOYMENT_GUIDE.md).
+
+## Screen audit and change map
+
+- Welcome, startup, login, signup, verification and password recovery share the new mark, stronger field outlines and responsive form padding. Login supports Done. Existing scroll, reduced-motion and validation controls remain.
+- Home, menu, categories, dish details, cart and checkout retain scoped navigation. Narrow headers and keyboard space, image decode hints, catalogue labels, profile guidance and offline behavior were reviewed. Checkout, confirmation and tracking retain server totals and safe retries.
+- QR scanner and connection, printable tables, order history, tracking, notifications, assistance, reviews and rewards retain expiry and role boundaries. Event timestamps consistently show seconds without raw subsecond output. Status and empty states use the shared theme.
+- Admin overview, analytics, settings, menu/table/staff management, waiter and kitchen use clearer sidebar icons, selection, keyboard handling, order indicators and payment confirmation layouts. Tests include 320, 360, 390, 768, 900, 1280 and 1440 widths across the suite. Individual screens have different test matrices. No claim of exhaustive screen-by-size coverage.
+- Sources changed in lib/core, lib/features, lib/shared, android/app/src/main/res, web, assets/images, pubspec.yaml, firestore.rules, functions, test, integration_test, tools and project guides. The commit file list is the exact manifest. Firebase registration, Storage rules and dependency versions are preserved.
+- Physical scanning, phone-based USB/LAN routing, real permission prompts, gallery integration, device sound, assistive technology and production infrastructure remain pending. See the [device procedure and future checklist](DEPLOYMENT_GUIDE.md).

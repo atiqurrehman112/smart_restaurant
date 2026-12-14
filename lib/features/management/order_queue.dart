@@ -1,3 +1,4 @@
+import '../../shared/display_time.dart';
 import 'staff_membership_gate.dart';
 
 import 'dart:async';
@@ -66,6 +67,9 @@ class _OrderQueueState extends State<OrderQueue> {
       final all = snapshot.data!;
       final tables = all.map((o) => o['tableLabel'] as String).toSet().toList()
         ..sort();
+      // Keep a disappearing table selectable so the displayed filter always
+      // matches the queue, even when its last live order just completed.
+      if (_table != 'all' && !tables.contains(_table)) tables.add(_table);
       final visible = all
           .where(
             (o) =>
@@ -126,7 +130,10 @@ class _OrderQueueState extends State<OrderQueue> {
                   onSelected: (v) => setState(() => _status = v ?? 'all'),
                 ),
               DropdownMenu<String>(
-                initialSelection: tables.contains(_table) ? _table : 'all',
+                initialSelection: _table,
+                width: (MediaQuery.sizeOf(context).width - 56)
+                    .clamp(120, 260)
+                    .toDouble(),
                 label: const Text('Table filter'),
                 dropdownMenuEntries: [
                   const DropdownMenuEntry(value: 'all', label: 'All tables'),
@@ -184,11 +191,6 @@ class _OrderQueueState extends State<OrderQueue> {
             for (final order in visible)
               WorkOrderCard(order: order, role: widget.role),
           ],
-          if (widget.role == 'waiter')
-            const Padding(
-              padding: EdgeInsets.all(20),
-              child: Text('Waiter assistance requests · Phase 8 placeholder.'),
-            ),
         ],
       );
     },
@@ -257,7 +259,18 @@ class WorkOrderCard extends StatelessWidget {
                 ),
                 Chip(
                   avatar: Icon(
-                    delayed ? Icons.warning_amber_rounded : Icons.circle,
+                    delayed
+                        ? Icons.warning_amber_rounded
+                        : switch (order['status']) {
+                            'ready' ||
+                            'completed' => Icons.check_circle_outline,
+                            'rejected' || 'cancelled' => Icons.cancel_outlined,
+                            'preparing' => Icons.soup_kitchen_outlined,
+                            _ => Icons.schedule,
+                          },
+                    color: delayed
+                        ? Theme.of(context).colorScheme.error
+                        : Theme.of(context).colorScheme.primary,
                     size: 16,
                   ),
                   label: Text(
@@ -266,9 +279,7 @@ class WorkOrderCard extends StatelessWidget {
                 ),
               ],
             ),
-            Text(
-              'Submitted ${recordTime(order['createdAt'])?.toLocal() ?? 'Awaiting server timestamp'}',
-            ),
+            Text('Submitted ${displayTime(recordTime(order['createdAt']))}'),
             if (elapsed != null) Text('$elapsed min since submission'),
             if (preparationElapsed != null)
               Text(
@@ -305,7 +316,10 @@ class WorkOrderCard extends StatelessWidget {
                 },
               ),
             if ((order['instructions'] as String).isNotEmpty)
-              Text('Instructions: ${order['instructions']}'),
+              Text(
+                'Instructions: ${order['instructions']}',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
             if (actions)
               Wrap(
                 spacing: 12,
@@ -383,7 +397,7 @@ class OrderTimeline extends StatelessWidget {
                       '${e['previousStatus'] ?? 'created'} → ${e['status']}',
                     ),
                     subtitle: Text(
-                      '${e['event'] ?? 'order_created'} · ${e['role'] ?? e['actorType']}\n${recordTime(e['createdAt'])?.toLocal()}\n${e['reason'] ?? ''}',
+                      '${e['event'] ?? 'order_created'} · ${e['role'] ?? e['actorType']}\n${displayTime(recordTime(e['createdAt']))}\n${e['reason'] ?? ''}',
                     ),
                   ),
               ],

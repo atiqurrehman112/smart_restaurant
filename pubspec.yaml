@@ -1,7 +1,7 @@
 name: smart_restaurant
-description: "QR-based restaurant system. Phase 7: live order tracking and secure in-app notifications."
+description: "Smart Restaurant for dine-in ordering, table service and restaurant operations."
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.0.0-rc.1+9
 
 environment:
   sdk: ^3.14.0
@@ -32,6 +32,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/fonts/OFL.txt
+    - assets/images/restaurant-mark.png
     - assets/images/food/
   fonts:
     - family: DMSerifDisplay

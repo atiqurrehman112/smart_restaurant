@@ -17,16 +17,19 @@ class AuthFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final slim = MediaQuery.sizeOf(context).width < 400;
     return Scaffold(
       appBar: AppBar(title: const Text('Smart Restaurant')),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 24, 24, 40),
+            padding: slim
+                ? const EdgeInsets.fromLTRB(12, 12, 12, 24)
+                : const EdgeInsets.fromLTRB(24, 24, 24, 40),
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             child: Container(
               constraints: const BoxConstraints(maxWidth: 460),
-              padding: const EdgeInsets.all(24),
+              padding: EdgeInsets.all(slim ? 18 : 28),
               decoration: BoxDecoration(
                 color: AppTheme.surface,
                 borderRadius: BorderRadius.circular(24),

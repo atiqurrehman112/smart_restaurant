@@ -30,6 +30,15 @@ export async function seedTables(db) {
 export async function localManager(db) {
   // This helper cannot run until localDatabase has checked both demo endpoints.
   const uid = 'local-table-helper';
-  await db.doc(`staffMembers/${uid}`).set({ uid, role: 'admin', restaurantId: demoRestaurantId, active: true, protected: true, version: 1 });
+  await db.runTransaction(async tx => {
+    const ref = db.doc(`staffMembers/${uid}`);
+    const record = (await tx.get(ref)).data();
+    if (!record) {
+      tx.create(ref, { uid, role: 'admin', restaurantId: demoRestaurantId, active: true, protected: true, version: 1 });
+    } else if (record.uid !== uid || record.active !== true || record.protected !== true ||
+        record.version !== 1 || record.role !== 'admin' || record.restaurantId !== demoRestaurantId) {
+      throw Error('Local helper membership changed. Existing access was preserved.');
+    }
+  });
   return { uid, token: { role: 'admin', restaurantId: demoRestaurantId, email_verified: true, staffVersion: 1 } };
 }

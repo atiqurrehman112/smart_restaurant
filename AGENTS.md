@@ -5,9 +5,27 @@
 - Workspace: `C:\Projects\smart_restaurant`; Flutter 3.50 / Dart 3.14, Material 3.
 - Targets: Android and responsive web. Preserve the Phase 1 welcome, startup
   loading/error/retry, charcoal/gold theme and bundled heading font/license.
-- Current approved work is Phase 8: waiter assistance, private reviews and
-  secure stamp loyalty. Stop after Phase 8. Preserve all Phase 1–7 features and the
-  bounded QR dialog fix.
+- Phase 9 is a local release candidate. Stop after local validation and the
+  authorized GitHub backup. Preserve Phases 1–8 including bounded QR layout,
+  concurrent session refresh, private feedback, assistance and atomic loyalty.
+- Read docs/TESTING_REPORT.md and docs/DEPLOYMENT_GUIDE.md before release work.
+  Keep version/build metadata in pubspec.yaml. Regenerate launcher and web marks
+  from the original Android vector with tools/render_brand.ps1.
+- Retain explicit demo endpoints. ANDROID_EMULATOR_HOST is Android-only, restricted
+  to private IPv4 or USB reverse loopback. Keep automatic mapping off and Firebase
+  emulator listeners on PC loopback. Never expose them publicly. Do not wipe or
+  delete AVDs. Check package service and boot state before installing.
+- Preserve restaurant metadata isolation, closed policy denial, staff/order list
+  bounds, disabled account checks, active reward category validation and immutable
+  records. Never log a full browser page on failure or commit private QA captures.
+- Use node tools/prepare_qa_tables.mjs before native tests. Rotate only marked
+  qa-browser / qa-android tables for regression fixtures. Protect current demo
+  invitations, staff access and payment history. Run node --test test/*.test.mjs
+  for branding and fixture guards. See docs/TESTING_REPORT.md for the Phase 9
+  baseline of 161 Flutter, 87 Firebase, six native and five Node tests.
+- Prefer normal icon subsetting. Use the historical workaround only if needed.
+  Rebuild the normal debug APK after integration tests. Keep physical tests,
+  production signing, deployment, billing and external messaging separate.
 - Preserve Phase 2 authentication, verification/recovery, linking, roles and rules.
 - Preserve Table/Menu Management, authorized operational transitions and manual
   payments. No external push delivery, online payments or production deployment.
@@ -181,8 +199,8 @@
   staff sign in again for version claims. CLI bootstrap requires both exact local
   Auth and Firestore endpoints. Runtime lists: orders/queues/staff 100, history 20.
 - Preserve customer -> waiter -> kitchen -> served -> payment -> completed coverage
-  and live customer status compatibility. Assistance, reviews, loyalty, inventory
-  and gateways remain deferred. All protected client order writes stay denied.
+  and live customer status compatibility. Inventory and gateways remain deferred.
+  All protected client order writes stay denied.
 
 ## Phase 7 tracking and notifications
 

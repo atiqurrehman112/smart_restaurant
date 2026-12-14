@@ -48,6 +48,7 @@ Future<void> confirmOrderAction(
   if (repository == null) return;
   await showDialog<void>(
     context: context,
+    barrierDismissible: false,
     useRootNavigator: false,
     builder: (_) => StaffMembershipGate(
       child: _ActionDialog(
@@ -133,6 +134,8 @@ class _ActionDialogState extends State<_ActionDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
+    insetPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+    scrollable: true,
     title: Text(
       widget.payment
           ? 'Confirm restaurant payment'
@@ -156,6 +159,7 @@ class _ActionDialogState extends State<_ActionDialog> {
                 'Record money actually received at the counter. This does not process a card or collect an online payment. The backend uses the authoritative order amount.',
               ),
               DropdownButtonFormField<String>(
+                isExpanded: true,
                 initialValue: _method,
                 decoration: const InputDecoration(
                   labelText: 'Received payment method',
@@ -183,9 +187,17 @@ class _ActionDialogState extends State<_ActionDialog> {
               decoration: const InputDecoration(
                 labelText: 'Reason / payment note',
                 helperText: 'Required for rejection, cancellation and other payment methods.',
+                helperMaxLines: 5,
               ),
             ),
-            if (_error != null) Text(_error!),
+            if (_error != null)
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  _error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
             if (_busy) const LinearProgressIndicator(),
           ],
         ),

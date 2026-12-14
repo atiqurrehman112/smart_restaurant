@@ -18,10 +18,12 @@ class BrandMark extends StatelessWidget {
           borderRadius: BorderRadius.circular(size * 0.3),
           border: Border.all(color: AppTheme.gold.withValues(alpha: 0.4)),
         ),
-        child: Icon(
-          Icons.restaurant_menu_rounded,
-          color: AppTheme.gold,
-          size: size * 0.55,
+        child: Padding(
+          padding: EdgeInsets.all(size * .08),
+          child: Image.asset(
+            'assets/images/restaurant-mark.png',
+            fit: BoxFit.contain,
+          ),
         ),
       ),
     );

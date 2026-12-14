@@ -1,3 +1,5 @@
+import '../../shared/display_time.dart';
+
 import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -16,7 +18,7 @@ String requestLabel(String type) => switch (type) {
   _ => 'Other assistance',
 };
 String recordTime(dynamic value) => value is Timestamp
-    ? '${value.toDate().toLocal()}'
+    ? displayTime(value.toDate())
     : 'Waiting for server timestamp';
 
 abstract class HospitalityRepository {

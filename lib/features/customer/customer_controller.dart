@@ -27,6 +27,7 @@ class CustomerController extends ChangeNotifier {
   String? categoryId;
   bool _disposed = false;
   String? _owner;
+  int _generation = 0;
   StreamSubscription<MenuCatalogue>? _menuSubscription;
   bool get offline => catalogue?.fromCache ?? false;
 
@@ -43,6 +44,7 @@ class CustomerController extends ChangeNotifier {
         : null;
     if (uid != _owner) {
       if (repository is LiveMenuRepository) {
+        _generation++;
         _menuSubscription?.cancel();
         _menuSubscription = null;
         catalogue = null;
@@ -64,18 +66,25 @@ class CustomerController extends ChangeNotifier {
     failed = false;
     notifyListeners();
     if (repository is LiveMenuRepository) {
+      final generation = ++_generation;
       await _menuSubscription?.cancel();
+      // Logout or another sign-in may complete while listener teardown waits.
+      if (_disposed || _owner == null || generation != _generation) return;
       _menuSubscription = (repository as LiveMenuRepository).watch().listen(
         (result) {
-          if (_disposed || _owner == null) return;
+          if (_disposed || generation != _generation) return;
           catalogue = result;
+          if (categoryId != null &&
+              !result.categories.any((c) => c.id == categoryId)) {
+            categoryId = null;
+          }
           loading = false;
           failed = false;
           cart.bind(uid: _owner, catalogue: result);
           notifyListeners();
         },
         onError: (Object error) {
-          if (_disposed) return;
+          if (_disposed || generation != _generation) return;
           loading = false;
           failed = true;
           notifyListeners();
@@ -97,11 +106,13 @@ class CustomerController extends ChangeNotifier {
   }
 
   void selectTab(CustomerTab value) {
+    if (tab == value) return;
     tab = value;
     notifyListeners();
   }
 
   void search(String value) {
+    if (query == value) return;
     query = value;
     notifyListeners();
   }

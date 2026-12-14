@@ -243,6 +243,7 @@ class _AdminMenuPageState extends State<AdminMenuPage> {
                                     borderRadius: BorderRadius.circular(16),
                                     child: Image.asset(
                                       item.imageAsset,
+                                      cacheWidth: 720,
                                       height: 160,
                                       width: double.infinity,
                                       fit: BoxFit.cover,

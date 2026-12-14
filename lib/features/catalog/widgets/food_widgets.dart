@@ -5,16 +5,22 @@ import '../../customer/customer_scope.dart';
 import '../models/menu_models.dart';
 
 class FoodPhoto extends StatelessWidget {
-  const FoodPhoto({super.key, required this.asset, this.fit = BoxFit.cover});
+  const FoodPhoto({
+    super.key,
+    required this.asset,
+    this.fit = BoxFit.cover,
+    this.cacheWidth = 1000,
+  });
   final String asset;
   final BoxFit fit;
+  final int cacheWidth;
   @override
   Widget build(BuildContext context) => Image.asset(
     asset,
     fit: fit,
     width: double.infinity,
     excludeFromSemantics: true,
-    cacheWidth: 1000,
+    cacheWidth: cacheWidth,
     errorBuilder: (context, error, stack) => const ColoredBox(
       color: AppTheme.surface,
       child: Center(
@@ -82,7 +88,7 @@ class FoodCard extends StatelessWidget {
                   aspectRatio: 1.7,
                   child: Opacity(
                     opacity: item.available ? 1 : 0.5,
-                    child: FoodPhoto(asset: item.imageAsset),
+                    child: FoodPhoto(asset: item.imageAsset, cacheWidth: 720),
                   ),
                 ),
                 if (!item.available || item.chefSpecial || item.popular)

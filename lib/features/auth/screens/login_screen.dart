@@ -26,6 +26,12 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final auth = AuthScope.of(context);
+    void submit() {
+      if (auth.busy || !_form.currentState!.validate()) return;
+      FocusScope.of(context).unfocus();
+      auth.signIn(_email.text, _password.text);
+    }
+
     return AuthFrame(
       title: 'Welcome back.',
       description:
@@ -52,6 +58,7 @@ class _LoginScreenState extends State<LoginScreen> {
               const SizedBox(height: 18),
               PasswordField(
                 controller: _password,
+                onSubmit: submit,
                 label: 'Password',
                 enabled: !auth.busy,
                 validator: (text) => text == null || text.isEmpty
@@ -69,14 +76,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
               ),
               const SizedBox(height: 12),
-              SubmitButton(
-                label: 'Log in',
-                onPressed: () {
-                  if (_form.currentState!.validate()) {
-                    auth.signIn(_email.text, _password.text);
-                  }
-                },
-              ),
+              SubmitButton(label: 'Log in', onPressed: submit),
               const SizedBox(height: 14),
               OutlinedButton(
                 onPressed: auth.busy ? null : auth.signInGuest,

@@ -33,6 +33,14 @@ export async function prepareLoyaltyEarn(tx,db,order) {
   };
 }
 
+// Re-read both records in the same transaction as the policy or debit.
+async function eligibleItem(tx, root, item) {
+  if (!item?.available || item.archived || item.restaurantId !== root.id ||
+      !validId(item.categoryId) || item.options.some(option => option.kind === 'size')) return false;
+  const category = (await tx.get(root.collection('menuCategories').doc(item.categoryId))).data();
+  return category?.archived === false && category.restaurantId === root.id;
+}
+
 export function createLoyaltyService(db,{clock=Date.now}={}) {
   return {
     async saveLoyaltySettings(auth,data) {
@@ -47,7 +55,7 @@ export function createLoyaltyService(db,{clock=Date.now}={}) {
         const root=db.doc(`restaurants/${user.restaurantId}`),ref=root.collection('loyaltySettings').doc('current');
         const [old,itemDoc]=await tx.getAll(ref,root.collection('menuItems').doc(value.menuItemId));
         const item=itemDoc.data();
-        if(value.enabled && (!item || item.restaurantId!==user.restaurantId || item.archived || !item.available || item.options.some(o=>o.kind==='size')))fail('failed-precondition','Choose an available item with no required size. Extras are not included.');
+        if (value.enabled && !await eligibleItem(tx,root,item)) fail('failed-precondition','Choose an available item in an active category with no required size. Extras are not included.');
         tx.set(ref,{...value,version:(old.data()?.version??0)+1,updatedAt:stamp()});
         tx.create(db.collection('auditLogs').doc(),{restaurantId:user.restaurantId,actorUid:user.uid,action:'loyalty.settings',createdAt:stamp()});
       });
@@ -77,7 +85,7 @@ export function createLoyaltyService(db,{clock=Date.now}={}) {
         if(!account || account.balance<settings.requiredStamps)fail('failed-precondition','You do not have enough stamps.');
         integer(account.balance,100000000);integer(account.totalSpent,100000000);
         const item=(await tx.get(root.collection('menuItems').doc(settings.menuItemId))).data();
-        if(!item?.available || item.archived || item.restaurantId!==data.restaurantId || item.options.some(o=>o.kind==='size'))fail('failed-precondition','The configured reward item is unavailable. Your stamps are kept.');
+        if (!await eligibleItem(tx,root,item)) fail('failed-precondition','The configured reward item is unavailable. Your stamps are kept.');
         const statsRef=db.doc(`restaurantLoyaltyStats/${data.restaurantId}`),stats={...emptyStats,...(await tx.get(statsRef)).data()};
         const record={id:ref.id,restaurantId:data.restaurantId,restaurantName:dining.restaurant.name,
           tableId:dining.session.tableId,tableLabel:dining.table.label,sessionId:data.sessionId,customerUid:user.uid,

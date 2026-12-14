@@ -50,10 +50,23 @@ Future<FirebaseServices> initializeFirebase() async {
   );
   // No repository, auth listener, query or write exists before these connections.
   if (environment.isEmulator) {
-    await auth.useAuthEmulator(environment.host, 9099);
+    // Keep USB reverse-port forwarding on 127.0.0.1, even on Android.
+    await auth.useAuthEmulator(
+      environment.host,
+      9099,
+      automaticHostMapping: false,
+    );
     firestore.settings = const Settings(persistenceEnabled: false);
-    firestore.useFirestoreEmulator(environment.host, 8085);
-    functions.useFunctionsEmulator(environment.host, 5002);
+    firestore.useFirestoreEmulator(
+      environment.host,
+      8085,
+      automaticHostMapping: false,
+    );
+    functions.useFunctionsEmulator(
+      environment.host,
+      5002,
+      automaticHostMapping: false,
+    );
   }
   return _services = FirebaseServices(auth, firestore, functions);
 }

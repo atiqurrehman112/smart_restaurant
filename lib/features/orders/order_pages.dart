@@ -1,3 +1,5 @@
+import '../../shared/display_time.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../auth/auth_scope.dart';
@@ -110,7 +112,7 @@ class _OrdersListPageState extends State<OrdersListPage> {
         Text(title, style: Theme.of(context).textTheme.headlineSmall),
         Text(
           widget.staff
-              ? 'Read-only · latest 50 pending orders for your restaurant. Processing controls arrive in Phase 6.'
+              ? 'Read-only · latest 50 pending orders for your restaurant. Use the Orders dashboard to manage them.'
               : 'Your latest 50 orders. Guest orders remain yours when you link the same account.',
         ),
         const SizedBox(height: 20),
@@ -152,7 +154,7 @@ class _OrdersListPageState extends State<OrdersListPage> {
                             style: Theme.of(context).textTheme.titleLarge,
                           ),
                           Text(
-                            '${order.restaurantName} · ${order.createdAt.toLocal()}',
+                            '${order.restaurantName} · ${displayTime(order.createdAt)}',
                           ),
                           Text(
                             '${formatMoney(order.totalMinor)} · ${order.status} · ${order.paymentStatus}',

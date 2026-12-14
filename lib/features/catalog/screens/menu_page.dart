@@ -9,6 +9,7 @@ class MenuPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = CustomerScope.of(context);
+    final items = state.filtered;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -20,11 +21,11 @@ class MenuPage extends StatelessWidget {
         const CategorySelector(),
         const SizedBox(height: 26),
         Text(
-          '${state.filtered.length} dishes · Sample menu',
+          '${items.length} ${items.length == 1 ? "dish" : "dishes"} · ${state.catalogue!.restaurant.name}',
           style: Theme.of(context).textTheme.bodySmall,
         ),
         const SizedBox(height: 18),
-        if (state.filtered.isEmpty)
+        if (items.isEmpty)
           CustomerMessage(
             title: 'No dishes found',
             message: 'Try a different search or choose another category.',
@@ -35,7 +36,7 @@ class MenuPage extends StatelessWidget {
             },
           )
         else
-          FoodGrid(items: state.filtered),
+          FoodGrid(items: items),
       ],
     );
   }

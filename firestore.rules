@@ -58,7 +58,8 @@ service cloud.firestore {
       return diningCustomer(order.customerUid) || assignedAdmin(order.restaurantId);
     }
     match /restaurants/{id} {
-      allow get: if request.auth != null && (resource.data.active == true || assignedAdmin(id));
+      allow get: if request.auth != null && ((resource.data.active == true
+        && (diningCustomer(request.auth.uid) || assignedStaff(id))) || assignedAdmin(id));
       allow list, write: if false;
       match /menuCategories/{categoryId} {
         allow read: if menuReader(id) && (resource.data.archived == false || assignedAdmin(id));
@@ -73,7 +74,9 @@ service cloud.firestore {
         allow list, write: if false;
       }
       match /loyaltySettings/{settingsId} {
-        allow get: if settingsId == 'current' && (diningCustomer(request.auth.uid) || assignedAdmin(id));
+        allow get: if settingsId == 'current' && request.auth != null
+          && ((diningCustomer(request.auth.uid) && get(/databases/$(database)/documents/restaurants/$(id)).data.active == true)
+            || assignedAdmin(id));
         allow list, write: if false;
       }
       match /loyaltyAccounts/{uid} {
@@ -99,7 +102,8 @@ service cloud.firestore {
       allow write: if false;
     }
     match /orders/{orderId} {
-      allow read: if orderReader(resource.data);
+      allow get: if orderReader(resource.data);
+      allow list: if request.query.limit <= 100 && orderReader(resource.data);
       allow write: if false;
       match /statusHistory/{eventId} {
         allow read: if orderReader(get(/databases/$(database)/documents/orders/$(orderId)).data);
@@ -107,10 +111,14 @@ service cloud.firestore {
       }
     }
     match /operationalOrders/{id} {
-      allow read: if assignedStaff(resource.data.restaurantId)
+      function queueReader() {
+        return assignedStaff(resource.data.restaurantId)
         && (request.auth.token.role == 'admin'
           || (request.auth.token.role == 'waiter' && resource.data.status in ['pending', 'accepted', 'preparing', 'ready', 'served'])
           || (request.auth.token.role == 'kitchen' && resource.data.status in ['accepted', 'preparing', 'ready']));
+      }
+      allow get: if queueReader();
+      allow list: if request.query.limit <= 100 && queueReader();
       allow write: if false;
     }
     match /staffMembers/{uid} {
@@ -118,7 +126,7 @@ service cloud.firestore {
         || (owner(uid) && request.auth.token.get('email_verified', false) == true
           && request.auth.token.get('role', '') in ['admin', 'waiter', 'kitchen']
           && request.auth.token.get('restaurantId', '') == resource.data.restaurantId);
-      allow list: if assignedAdmin(resource.data.restaurantId);
+      allow list: if request.query.limit <= 100 && assignedAdmin(resource.data.restaurantId);
       allow write: if false;
     }
     match /restaurantPayments/{id} {

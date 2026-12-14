@@ -1,3 +1,5 @@
+import '../../shared/display_time.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
@@ -204,7 +206,7 @@ class _ScanTablePageState extends State<ScanTablePage>
                         '${session.restaurantName} · ${session.tableLabel}',
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
-                      Text('Expires ${session.expiresAt.toLocal()}'),
+                      Text('Expires ${displayTime(session.expiresAt)}'),
                     ],
                     const SizedBox(height: 12),
                     const Text(

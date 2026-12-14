@@ -26,72 +26,82 @@ class CustomerShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = CustomerScope.of(context);
-    final wide = MediaQuery.sizeOf(context).width >= 1000;
+    final size = MediaQuery.sizeOf(context);
+    final textSize = MediaQuery.textScalerOf(context).scale(16);
+    final wide = size.width >= 1000 && textSize <= 19;
+    final compact = size.width < 410 || textSize > 20;
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Scaffold(
       body: SafeArea(
         child: Column(
           children: [
-            Container(
-              decoration: BoxDecoration(
-                border: Border(
-                  bottom: BorderSide(
-                    color: AppTheme.gold.withValues(alpha: 0.12),
+            if (!keyboard || size.height > 720)
+              Container(
+                decoration: BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(
+                      color: AppTheme.gold.withValues(alpha: 0.12),
+                    ),
                   ),
                 ),
-              ),
-              padding: EdgeInsets.symmetric(
-                horizontal: wide ? 36 : 20,
-                vertical: 14,
-              ),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1280),
-                  child: Row(
-                    children: [
-                      const BrandMark(size: 38),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          'Smart Restaurant',
-                          style: Theme.of(context).textTheme.titleLarge
-                              ?.copyWith(fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                      if (wide)
-                        for (final tab in CustomerTab.values)
-                          Padding(
-                            padding: const EdgeInsets.only(left: 6),
-                            child: TextButton.icon(
-                              key: ValueKey('nav-${tab.name}'),
-                              onPressed: () => state.selectTab(tab),
-                              style: TextButton.styleFrom(
-                                foregroundColor: state.tab == tab
-                                    ? AppTheme.gold
-                                    : AppTheme.muted,
-                                backgroundColor: state.tab == tab
-                                    ? AppTheme.gold.withValues(alpha: 0.08)
-                                    : null,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 18,
-                                ),
-                              ),
-                              icon: _icon(tab, state.cart.quantity),
-                              label: Text(labels[tab.index]),
-                            ),
+                padding: EdgeInsets.symmetric(
+                  horizontal: wide
+                      ? 36
+                      : compact
+                      ? 12
+                      : 20,
+                  vertical: compact ? 8 : 14,
+                ),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1280),
+                    child: Row(
+                      children: [
+                        const BrandMark(size: 38),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            'Smart Restaurant',
+                            style: Theme.of(context).textTheme.headlineMedium
+                                ?.copyWith(fontSize: compact ? 19 : 24),
                           ),
-                      if (!wide)
-                        IconButton(
-                          tooltip: 'Open profile',
-                          onPressed: () => state.selectTab(CustomerTab.profile),
-                          icon: const Icon(Icons.person_outline_rounded),
                         ),
-                      const NotificationBell(),
-                    ],
+                        if (wide)
+                          for (final tab in CustomerTab.values)
+                            Padding(
+                              padding: const EdgeInsets.only(left: 6),
+                              child: TextButton.icon(
+                                key: ValueKey('nav-${tab.name}'),
+                                onPressed: () => state.selectTab(tab),
+                                style: TextButton.styleFrom(
+                                  foregroundColor: state.tab == tab
+                                      ? AppTheme.gold
+                                      : AppTheme.muted,
+                                  backgroundColor: state.tab == tab
+                                      ? AppTheme.gold.withValues(alpha: 0.08)
+                                      : null,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 18,
+                                  ),
+                                ),
+                                icon: _icon(tab, state.cart.quantity),
+                                label: Text(labels[tab.index]),
+                              ),
+                            ),
+                        if (!wide && !compact)
+                          IconButton(
+                            tooltip: 'Open profile',
+                            onPressed: () =>
+                                state.selectTab(CustomerTab.profile),
+                            icon: const Icon(Icons.person_outline_rounded),
+                          ),
+                        const NotificationBell(),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
             Expanded(
               child: SingleChildScrollView(
                 key: PageStorageKey(state.tab),
@@ -148,7 +158,7 @@ class CustomerShell extends StatelessWidget {
           ],
         ),
       ),
-      bottomNavigationBar: wide
+      bottomNavigationBar: wide || keyboard
           ? null
           : NavigationBar(
               selectedIndex: state.tab.index,

@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { before, after, beforeEach, test } from 'node:test';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { doc, setDoc, getDoc, updateDoc, deleteDoc, getDocs, collection, serverTimestamp, Timestamp } from 'firebase/firestore';
+import { doc, setDoc, getDoc, updateDoc, deleteDoc, getDocs, collection, query, where, limit, serverTimestamp, Timestamp } from 'firebase/firestore';
 import { ref, uploadBytes, getBytes } from 'firebase/storage';
 
 const projectId = 'demo-smart-restaurant-tests';
@@ -152,6 +152,28 @@ async function tableFixtures() {
     })) await setDoc(doc(db, path), value);
   });
 }
+test('restaurant metadata excludes unverified, foreign and stale staff and closed policies', async () => {
+  await tableFixtures();
+  const local = { role: 'admin', restaurantId: 'local', staffVersion: 1 };
+  const admin = user('admin', local).firestore();
+  await assertSucceeds(getDoc(doc(admin, 'restaurants/local')));
+  for (const context of [user('alice', {email_verified:false}), user('admin', {...local,staffVersion:2}),
+    user('staff', {...local,restaurantId:'other'}), user('staff', {role:'unknown'})]) {
+    await assertFails(getDoc(doc(context.firestore(), 'restaurants/local')));
+  }
+  await assertFails(getDoc(doc(user().firestore(), 'restaurants/closed/loyaltySettings/current')));
+  await assertSucceeds(getDoc(doc(user().firestore(), 'restaurants/local/loyaltySettings/current')));
+});
+test('operational lists need both a matching assignment and a bounded query', async () => {
+  await tableFixtures();
+  const admin = user('admin', {role:'admin',restaurantId:'local',staffVersion:1}).firestore();
+  for (const name of ['orders','operationalOrders','staffMembers']) {
+    const scoped = query(collection(admin,name),where('restaurantId','==','local'));
+    await assertFails(getDocs(scoped));
+    await assertFails(getDocs(query(scoped,limit(101))));
+    await assertSucceeds(getDocs(query(scoped,limit(100))));
+  }
+});
 test('customers read active restaurants and only their own session metadata', async () => {
   await tableFixtures(); const db = user().firestore();
   await assertSucceeds(getDoc(doc(db, 'restaurants/local')));

@@ -184,13 +184,10 @@ class _RewardsPageState extends State<RewardsPage> {
                 Text(
                   'One stamp per qualifying completed and confirmed paid order. Minimum order total: ${formatMoney(policy['minimumTotalMinor'] as int? ?? 0)}.',
                 ),
-                const Text(
-                  'Guest orders earn to the same UID from Phase 8 onward. Linking never awards them a second time. Orders predating this policy are not backfilled.',
-                ),
                 if (account.isAnonymous) ...[
                   const SizedBox(height: 16),
                   const Text(
-                    'Link and verify your account to redeem. Your existing stamps stay with your UID.',
+                    'Link and verify this account to redeem. You keep the stamps earned as a guest.',
                   ),
                   OutlinedButton(
                     onPressed: () => Navigator.of(context).pushNamed('/signup'),
@@ -215,7 +212,7 @@ class _RewardsPageState extends State<RewardsPage> {
                 if (_error != null) Text(_error!),
                 if (_confirmedId != null)
                   const Text(
-                    'Reward redemption confirmed. Show the pending reward below to staff. No order price or payment was changed.',
+                    'Reward redemption confirmed. See its current status in Reward history. Your order total is unchanged.',
                   ),
                 const SizedBox(height: 24),
                 Text(

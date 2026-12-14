@@ -1,3 +1,5 @@
+import '../../shared/display_time.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -75,7 +77,11 @@ class ForegroundNotificationBanner extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: Text(
-                '${item.title} · ${item.orderNumber} · ${item.tableLabel}',
+                [
+                  item.title,
+                  item.orderNumber,
+                  item.tableLabel,
+                ].where((part) => part.isNotEmpty).join(' · '),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -211,10 +217,14 @@ class NotificationCenterPage extends StatelessWidget {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            '${item.orderNumber} · ${item.restaurantName} · ${item.tableLabel}',
+                            [
+                              item.orderNumber,
+                              item.restaurantName,
+                              item.tableLabel,
+                            ].where((part) => part.isNotEmpty).join(' · '),
                           ),
                           Text(
-                            '${item.createdAt.toLocal()} · ${batch.isRead(item) ? 'Read' : 'Unread'}',
+                            '${displayTime(item.createdAt)} · ${batch.isRead(item) ? 'Read' : 'Unread'}',
                           ),
                           Wrap(
                             spacing: 12,

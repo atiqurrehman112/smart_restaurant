@@ -52,7 +52,7 @@ class CustomerProfilePage extends StatelessWidget {
                   if (account.isAnonymous) ...[
                     const SizedBox(height: 16),
                     const Text(
-                      'Create a permanent account to keep your identity. Your guest UID will be linked securely. Logging out clears your local cart.',
+                      'Link your account before signing out to keep your orders and stamps. Signing out clears your cart.',
                     ),
                     const SizedBox(height: 18),
                     OutlinedButton(
@@ -77,9 +77,7 @@ class CustomerProfilePage extends StatelessWidget {
             ),
             ListTile(
               title: const Text('Loyalty rewards'),
-              subtitle: const Text(
-                'Your real stamps and complimentary rewards',
-              ),
+              subtitle: const Text('Stamp balance and complimentary rewards'),
               trailing: const Icon(Icons.workspace_premium_outlined),
               onTap: () => Navigator.of(context).pushNamed('/rewards'),
             ),

@@ -1,3 +1,4 @@
+import '../../shared/display_time.dart';
 import '../auth/widgets/staff_access.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -376,7 +377,7 @@ class _AdminTablesScreenState extends State<AdminTablesScreen> {
                           isThreeLine: true,
                           title: Text(session.tableLabel),
                           subtitle: Text(
-                            'Diner ${session.uid}\nExpires ${session.expiresAt.toLocal()}',
+                            'Diner ${session.uid}\nExpires ${displayTime(session.expiresAt)}',
                           ),
                           trailing: IconButton(
                             tooltip: 'Revoke session',

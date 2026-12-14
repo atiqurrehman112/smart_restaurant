@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../shared/widgets/brand_mark.dart';
 import '../auth/auth_scope.dart';
 import '../auth/models/auth_account.dart';
 import '../orders/commerce_scope.dart';
@@ -62,6 +63,9 @@ class _ManagementShellState extends State<ManagementShell> {
     'Staff Management' => Icons.badge_outlined,
     'Analytics' => Icons.bar_chart_rounded,
     'Reviews' => Icons.star_outline_rounded,
+    'Assistance' => Icons.support_agent_rounded,
+    'Loyalty and Rewards' ||
+    'Reward fulfilment' => Icons.workspace_premium_outlined,
     'Settings' => Icons.settings_outlined,
     _ => Icons.more_horiz,
   };
@@ -77,7 +81,9 @@ class _ManagementShellState extends State<ManagementShell> {
 
   @override
   Widget build(BuildContext context) {
-    final wide = MediaQuery.sizeOf(context).width >= 1050;
+    final wide =
+        MediaQuery.sizeOf(context).width >= 1050 &&
+        MediaQuery.textScalerOf(context).scale(16) < 24;
     final account = AuthScope.of(context).account!;
     Widget navigation({bool drawer = false}) => ListView(
       padding: const EdgeInsets.all(12),
@@ -85,9 +91,17 @@ class _ManagementShellState extends State<ManagementShell> {
         if (_extended || drawer)
           Padding(
             padding: const EdgeInsets.all(12),
-            child: Text(
-              'Smart Restaurant',
-              style: Theme.of(context).textTheme.titleLarge,
+            child: Row(
+              children: [
+                const BrandMark(size: 40),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Smart Restaurant',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+              ],
             ),
           ),
         if (!drawer)
@@ -100,6 +114,8 @@ class _ManagementShellState extends State<ManagementShell> {
           if (!_extended && !drawer)
             IconButton(
               tooltip: entry,
+              isSelected: _selected == entry,
+              selectedIcon: Icon(_icon(entry), color: AppTheme.gold),
               onPressed: () => _select(entry),
               icon: Icon(_icon(entry)),
             )
@@ -109,6 +125,10 @@ class _ManagementShellState extends State<ManagementShell> {
               child: ListTile(
                 selected: _selected == entry,
                 selectedColor: AppTheme.gold,
+                selectedTileColor: AppTheme.gold.withValues(alpha: .11),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
                 leading: Icon(_icon(entry)),
                 title: _extended || drawer ? Text(entry) : null,
                 onTap: () {
@@ -130,12 +150,7 @@ class _ManagementShellState extends State<ManagementShell> {
       'Reviews' => const AdminReviewsPage(),
       'Loyalty and Rewards' ||
       'Reward fulfilment' => const LoyaltyManagementPage(),
-      _ => Padding(
-        padding: const EdgeInsets.all(24),
-        child: Text(
-          '$_selected · ${_selected == 'Assistance' ? 'Phase 8' : 'Future phase'} placeholder. This feature is not implemented.',
-        ),
-      ),
+      _ => const Text('Choose a dashboard section.'),
     };
     return Scaffold(
       appBar: AppBar(
@@ -163,6 +178,8 @@ class _ManagementShellState extends State<ManagementShell> {
           if (wide) const VerticalDivider(width: 1),
           Expanded(
             child: SingleChildScrollView(
+              key: PageStorageKey(_selected),
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: EdgeInsets.all(wide ? 32 : 16),
               child: Center(
                 child: ConstrainedBox(
@@ -172,9 +189,31 @@ class _ManagementShellState extends State<ManagementShell> {
                     children: [
                       FutureBuilder<Record>(
                         future: _context,
-                        builder: (context, snapshot) => Text(
-                          'Assigned restaurant · ${snapshot.data?['name'] ?? account.restaurantId}',
-                          style: Theme.of(context).textTheme.labelLarge,
+                        builder: (context, snapshot) => Row(
+                          children: [
+                            const Icon(
+                              Icons.storefront_outlined,
+                              size: 20,
+                              color: AppTheme.gold,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'Assigned restaurant · ${snapshot.data?['name'] ?? account.restaurantId}',
+                                style: Theme.of(context).textTheme.labelLarge,
+                              ),
+                            ),
+                            if (snapshot.hasError)
+                              IconButton(
+                                tooltip: 'Retry restaurant details',
+                                icon: const Icon(Icons.refresh),
+                                onPressed: () => setState(
+                                  () =>
+                                      _context = CommerceScope.of(context).staff
+                                          ?.context(),
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                       const SizedBox(height: 20),
@@ -287,7 +326,7 @@ class _OperationsSettingsPageState extends State<OperationsSettingsPage> {
         ],
       ),
       const Text(
-        'Menu Management contains ordering availability and charge settings. No online payment integration, refunds or loyalty credits are enabled.',
+        'Manage charges and ordering availability in Menu Management. Set the stamp policy in Loyalty and Rewards. Payments are recorded at the counter.',
       ),
     ],
   );

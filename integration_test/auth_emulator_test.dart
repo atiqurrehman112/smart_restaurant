@@ -222,7 +222,7 @@ void main() {
       final tables = FirebaseTableRepository(services.functions);
       late GeneratedTableQr qr;
       try {
-        qr = await tables.rotateQr('table-11');
+        qr = await tables.rotateQr('qa-android');
       } on TableOperationException catch (error) {
         fail('${error.code}: ${error.message}');
       }
@@ -252,7 +252,7 @@ void main() {
       await _tapOn(tester, find.text('Validate table link'));
       await _waitFor(tester, find.text('Active table session'));
       expect((await tables.validateSession()).session!.uid == uid, true);
-      expect((await tables.validateSession()).session!.tableId, 'table-11');
+      expect((await tables.validateSession()).session!.tableId, 'qa-android');
       await _tapOn(tester, find.text('End Session'));
       await _waitFor(tester, find.text('Session: disconnected'));
       // The test runner may pregrant CAMERA through adb. Otherwise this section
@@ -301,7 +301,7 @@ void main() {
       final original = (await adminMenu.load('smart-restaurant-sample')).items
           .firstWhere((i) => i.id == 'burger-smash');
       final qr = await FirebaseTableRepository(services.functions)
-          .rotateQr('table-10');
+          .rotateQr('qa-android');
       await services.auth.signOut();
       await services.auth.signInAnonymously();
       final uid = services.auth.currentUser!.uid;

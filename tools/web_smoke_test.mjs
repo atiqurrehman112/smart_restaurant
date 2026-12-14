@@ -73,8 +73,10 @@ try {
     return result.result.value;
   };
   await command('Network.enable');
+  let interruptConnection = false, interrupted = 0;
   await command('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: output });
   await command('Fetch.enable', { patterns: [
+    { urlPattern: 'http://localhost:5002/demo-smart-restaurant/us-central1/connectTableSession' },
     { urlPattern: 'https://identitytoolkit.googleapis.com/*' },
     { urlPattern: 'https://securetoken.googleapis.com/*' },
     { urlPattern: 'https://firestore.googleapis.com/*' },
@@ -87,6 +89,16 @@ try {
   socket.addEventListener('message', async event => {
     const message = JSON.parse(event.data);
     if (message.method === 'Fetch.requestPaused') {
+      const {request,requestId} = message.params;
+      if (request.url === 'http://localhost:5002/demo-smart-restaurant/us-central1/connectTableSession') {
+        if (interruptConnection && request.method === 'POST') {
+          interrupted++;
+          await command('Fetch.failRequest', {requestId, errorReason:'InternetDisconnected'});
+        } else {
+          await command('Fetch.continueRequest', {requestId});
+        }
+        return;
+      }
       productionRequests++;
       await command('Fetch.failRequest', { requestId: message.params.requestId, errorReason: 'BlockedByClient' });
     }
@@ -110,7 +122,7 @@ try {
     }
   });
   const waitText = async text => {
-    for (let attempt = 0; attempt < 100; attempt++) {
+    for (let attempt = 0; attempt < 300; attempt++) {
       try {
         await evaluate("document.querySelector('flt-semantics-placeholder')?.click()");
         const visible = await evaluate(`(document.body?.innerText ?? '') + '\\n' + [...document.querySelectorAll('[aria-label]')].map(e => e.getAttribute('aria-label')).join('\\n')`);
@@ -119,7 +131,6 @@ try {
       await pause(150);
     }
     await screenshot('failure.png');
-    console.error(await evaluate('document.body.innerText'));
     const diagnostic = await command('Runtime.evaluate', { awaitPromise: true, returnByValue: true, expression: `(async () => {
       const core = await import('https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js');
       const sdk = await import('https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js');
@@ -163,7 +174,6 @@ try {
     }
     if (!position) {
       await screenshot('failure.png');
-      console.error(await evaluate('document.body.innerText'));
       throw Error(`Button not found: ${text}`);
     }
     await mouseClick({x: position.x, y: position.y}); await pause(350);
@@ -241,14 +251,22 @@ try {
   await click('Stop camera');
   await command('Browser.setPermission', { permission: { name: 'camera' }, setting: 'granted', origin });
   await click('Start camera'); await waitText('Active table session');
-  await waitText('Table 12'); await screenshot('table-connected-desktop.png');
+  await waitText('QA Browser'); await screenshot('table-connected-desktop.png');
   await click('Cart'); await waitText('Your cart');
   await click('Continue to checkout'); await waitText('Secure checkout'); await waitText('Place Order');
   await screenshot('checkout-desktop.png'); await click('Back'); await click('Scan QR');
   await click('End Session'); await waitText('Session: disconnected');
   await click('Cart'); await waitText('Note: Browser cart note');
   const tableLink = await readFile(path.join(output, 'table-invitation.url.txt'), 'utf8');
-  await click('Scan QR'); await fill(0, tableLink); await click('Validate table link'); await waitText('Active table session');
+  await click('Scan QR'); await fill(0, tableLink);
+  interruptConnection = true;
+  await click('Validate table link'); await waitText('Session: unavailable');
+  if (interrupted < 1 || (await evaluate('document.body.innerText')).includes('Active table session')) {
+    throw Error('Interrupted table connection must fail closed.');
+  }
+  interruptConnection = false;
+  await click('Connect pending invitation'); await waitText('Active table session');
+  console.log('Interrupted local session connection and verified reconnect: passed');
   await screenshot('table-connected-fallback.png');
   await click('Cart'); await click('Continue to checkout'); await waitText('Secure checkout');
   await waitText('Place Order'); await click('Place Order'); await waitText('Order placed');

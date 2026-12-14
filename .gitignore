@@ -47,6 +47,7 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+/android/.kotlin/
 
 # Widget Preview related
 .widget_preview/
@@ -57,6 +58,9 @@ app.*.map.json
 !.env.example
 *.jks
 *.keystore
+key.properties
+*.jceks
+*.der
 *.pem
 *.p12
 *.pfx

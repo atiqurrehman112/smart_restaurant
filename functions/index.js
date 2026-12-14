@@ -35,7 +35,7 @@ const callable = name => onCall({ region: 'us-central1', maxInstances: 5, timeou
   catch (error) {
     if (error instanceof HttpsError) throw error;
     // Never log the request, QR reference or raw database exceptions.
-    throw new HttpsError('internal', 'The table operation could not be completed.');
+    throw new HttpsError('internal', 'The request could not be confirmed. Check your connection and retry.');
   }
 });
 export const createRestaurantTable = callable('createRestaurantTable');

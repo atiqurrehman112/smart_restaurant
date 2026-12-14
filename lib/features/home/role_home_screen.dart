@@ -23,7 +23,7 @@ class RoleHomeScreen extends StatelessWidget {
     };
     return AuthFrame(
       title: title,
-      description: 'Development placeholder · Phase 2',
+      description: 'Account overview',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -56,9 +56,7 @@ class RoleHomeScreen extends StatelessWidget {
           ],
           const SizedBox(height: 20),
           const OrdersListPage(staff: true, embedded: true),
-          const Text(
-            'Order acceptance, kitchen processing and service controls arrive in Phase 6. Loyalty is not implemented.',
-          ),
+          const Text('Open your dashboard for live order controls.'),
           const SizedBox(height: 24),
           SubmitButton(
             label: 'Log out',

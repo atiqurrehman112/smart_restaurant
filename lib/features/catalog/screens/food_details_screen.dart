@@ -97,7 +97,7 @@ class _FoodDetailsScreenState extends State<FoodDetailsScreen> {
         child: item == null
             ? const CustomerMessage(
                 title: 'Dish not found',
-                message: 'This dish is no longer in the sample menu.',
+                message: 'This dish is no longer on the menu.',
               )
             : SingleChildScrollView(
                 padding: const EdgeInsets.all(24),
@@ -120,7 +120,7 @@ class _FoodDetailsScreenState extends State<FoodDetailsScreen> {
                             ),
                             const SizedBox(height: 10),
                             const Text(
-                              'Illustrative serving suggestion · Sample menu',
+                              'Illustrative serving suggestion',
                               style: TextStyle(
                                 fontSize: 12,
                                 color: AppTheme.muted,

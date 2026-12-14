@@ -129,7 +129,6 @@ try {
       await pause(150);
     }
     await screenshot('failure.png');
-    console.error(await evaluate('document.body.innerText'));
     const diagnostic = await command('Runtime.evaluate', { awaitPromise: true, returnByValue: true, expression: `(async () => {
       const core = await import('https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js');
       const sdk = await import('https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js');
@@ -173,7 +172,6 @@ try {
     }
     if (!position) {
       await screenshot('failure.png');
-      console.error(await evaluate('document.body.innerText'));
       throw Error(`Button not found: ${text}`);
     }
     await mouseClick({x: position.x, y: position.y}); await pause(350);

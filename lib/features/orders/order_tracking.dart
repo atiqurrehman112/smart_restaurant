@@ -1,3 +1,5 @@
+import '../../shared/display_time.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -85,7 +87,7 @@ class OrderProgress extends StatelessWidget {
                               ),
                               Text(
                                 actual?.createdAt != null
-                                    ? '${actual!.createdAt!.toLocal()}'
+                                    ? displayTime(actual!.createdAt!)
                                     : actual != null
                                     ? 'Timestamp not recorded'
                                     : 'Awaiting a confirmed event',
@@ -104,9 +106,7 @@ class OrderProgress extends StatelessWidget {
             for (final payment in events.where(
               (e) => e.event == 'payment_confirmed',
             ))
-              Text(
-                'Payment confirmed · ${payment.createdAt?.toLocal() ?? 'Timestamp not recorded'}',
-              ),
+              Text('Payment confirmed · ${displayTime(payment.createdAt)}'),
           ],
         ),
       ),
@@ -195,7 +195,7 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                   const Text(
                     'Table verified at order submission; this does not extend your dining session.',
                   ),
-                  Text('Submitted ${order.createdAt.toLocal()}'),
+                  Text('Submitted ${displayTime(order.createdAt)}'),
                   const SizedBox(height: 16),
                   Text(
                     'Status: ${order.status} · Payment: ${order.paymentStatus}',

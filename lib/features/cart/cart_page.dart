@@ -96,7 +96,10 @@ class _CartLine extends StatelessWidget {
                 child: SizedBox(
                   width: 72,
                   height: 72,
-                  child: FoodPhoto(asset: line.item.imageAsset),
+                  child: FoodPhoto(
+                    asset: line.item.imageAsset,
+                    cacheWidth: 216,
+                  ),
                 ),
               ),
               const SizedBox(width: 14),

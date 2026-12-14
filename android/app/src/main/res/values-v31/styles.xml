@@ -1,0 +1,7 @@
+<resources>
+    <style name="LaunchTheme" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowSplashScreenBackground">@color/brand_charcoal</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/restaurant_mark</item>
+        <item name="android:windowBackground">@color/brand_charcoal</item>
+    </style>
+</resources>

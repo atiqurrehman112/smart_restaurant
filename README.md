@@ -1,7 +1,60 @@
 # Smart Restaurant
 
 Flutter / Material 3 restaurant application for Android and responsive web.
-**Current phase: Phase 8 — waiter assistance, private reviews and loyalty rewards.**
+**Phase 9 · Local release candidate 1.0.0-rc.1+9** for Android and responsive web.
+
+Use [Demo setup](docs/DEMO_GUIDE.md) for installation, seeding, staff accounts and
+the presentation walkthrough. The release uses demo-smart-restaurant. It has no
+production deployment, external push, gateway or release signing approval.
+
+| Guide | Questions answered |
+| --- | --- |
+| [User guide](docs/USER_GUIDE.md) | How do diners and staff use the application? |
+| [System architecture](docs/SYSTEM_ARCHITECTURE.md) | What runs in Flutter, Functions and Firestore? |
+| [Database schema](docs/DATABASE_SCHEMA.md) | How are accounts, sessions, orders, receipts and rewards related? |
+| [Security](docs/SECURITY.md) | Which operations are authorized, and what changed in the audit? |
+| [Testing report](docs/TESTING_REPORT.md) | Which checks ran, what failed initially and what remains untested? |
+| [Deployment guide](docs/DEPLOYMENT_GUIDE.md) | How do I build locally, diagnose Android, connect a phone and plan a future release? |
+
+### Quick preview
+
+From PowerShell in the project directory, run each long-lived process in a
+separate terminal. Skip an already running service. For a new checkout use
+[the full instructions](docs/DEMO_GUIDE.md) before these commands.
+
+```powershell
+npm run emulators
+```
+
+```powershell
+$env:FIRESTORE_EMULATOR_HOST='127.0.0.1:8085'
+$env:FIREBASE_AUTH_EMULATOR_HOST='127.0.0.1:9099'
+npm run seed:menu
+npm run seed:hospitality
+flutter run -d chrome --web-port=5001 --no-web-resources-cdn --dart-define=FIREBASE_ENV=emulator --dart-define=QR_WEB_BASE_URL=http://localhost:5001
+```
+
+```powershell
+flutter run -d emulator-5554 --dart-define=FIREBASE_ENV=emulator --dart-define=QR_WEB_BASE_URL=http://localhost:5001
+```
+
+### Release changes
+
+The original serving-dome mark is shared by Android launch, Flutter and web.
+Navigation adapts to text size and keyboard space. Cards, timestamps, input
+contrast and order controls use common styling. Live menu retries respect
+logout, category removal clears stale filters and QA QR rotations use their
+own marked tables. Restaurant and policy visibility, list bounds, disabled
+account handling and reward category validation are stricter.
+
+The sections below are **historical development notes**. Use the linked Phase 9
+guides for current commands and results. Earlier emulator, QA, signing and icon
+workarounds apply only to their recorded environments.
+
+The [Phase 9 report](docs/TESTING_REPORT.md) records 161 Flutter tests,
+87 isolated Firebase tests, six Android integrations and five Node checks.
+The local artifacts are `build/web/` and
+`build/app/outputs/flutter-apk/app-debug.apk`. They are excluded from Git.
 
 The Phase 1 welcome, branding, responsive theme, animations and Firebase startup
 loading/error/retry are preserved. Get Started now opens real authentication.
@@ -253,16 +306,8 @@ AVD data was not wiped. If your original device shows the same package-service
 failure, cold boot it through Android Studio before previewing. No Windows security,
 Flutter SDK or global Android SDK configuration was changed.
 
-For an optional equivalent isolated native run (only if you need it), create your
-own uniquely named QA AVD; verify the name/path before eventual deletion:
-
-```powershell
-& C:\Android\Sdk\cmdline-tools\latest\bin\avdmanager.bat create avd --name SmartRestaurantPhase8QA --package 'system-images;android-37.0;google_apis_playstore;x86_64' --device pixel_7 --path 'C:\Projects\smart_restaurant\build\phase8-avd'
-& C:\Android\Sdk\emulator\emulator.exe -avd SmartRestaurantPhase8QA -port 5556 -no-snapshot -no-window -no-boot-anim
-# Use -d emulator-5556 and adb -s emulator-5556 in the existing test/injection commands.
-# After tests, stop only that owned AVD, then:
-& C:\Android\Sdk\cmdline-tools\latest\bin\avdmanager.bat delete avd --name SmartRestaurantPhase8QA
-```
+For non-destructive AVD diagnostics and an optional separate device, see
+[Android recovery](docs/DEPLOYMENT_GUIDE.md#android-diagnostics).
 
 Testing also exposed a checkout timing regression: a periodic table validation
 already in progress could make a second refresh return false immediately and show
@@ -818,7 +863,7 @@ node tools/prepare_table_smoke.mjs
 node tools/web_smoke_test.mjs
 ```
 
-Chrome smoke uses an isolated profile, rotates Table 12's development QR, creates
+Chrome smoke uses an isolated profile, rotates the dedicated QA Browser QR, creates
 local fixtures, places/processes a real emulator order, temporarily edits/restores
 a sample price and adds staff/table records. Use the seeded development dataset.
 Video is synthetic. Production Firebase endpoints are blocked and zero attempted
@@ -1295,7 +1340,7 @@ node tools/prepare_table_smoke.mjs
 node tools/web_smoke_test.mjs
 ```
 
-The preparation rotates only development Table 12 and creates a private QR-link
+The preparation rotates only the dedicated QA Browser table and creates a private QR-link
 file plus Y4M camera fixture under `build/phase4-qa/`. The smoke test feeds those
 pixels through the actual browser scanner, exercises browser permission denial,
 link fallback, restoration, cart preservation and role flows. It creates disposable

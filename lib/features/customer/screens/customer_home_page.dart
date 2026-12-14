@@ -28,9 +28,9 @@ class CustomerHomePage extends StatelessWidget {
               'Customer Home',
               style: Theme.of(context).textTheme.labelSmall,
             ),
-            const Text(
-              'Sample menu',
-              style: TextStyle(color: AppTheme.muted, fontSize: 12),
+            Text(
+              catalogue.restaurant.name,
+              style: const TextStyle(color: AppTheme.muted, fontSize: 12),
             ),
           ],
         ),

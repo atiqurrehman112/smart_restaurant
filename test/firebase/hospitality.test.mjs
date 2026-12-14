@@ -88,6 +88,27 @@ async function complete(f){
 const ask=(f,extra={})=>f.guest.call('createWaiterRequest',{restaurantId:f.rid,sessionId:f.draft.sessionId,type:'water',message:'',key:randomUUID(),...extra});
 const redeem=(f,extra={})=>f.guest.call('redeemLoyaltyReward',{restaurantId:f.rid,sessionId:f.draft.sessionId,configVersion:1,key:randomUUID(),...extra});
 
+test('archived reward categories block policy activation and debits without losing stamps', async () => {
+  const f = await fixture();
+  await loyalty(f,1);
+  await complete(f);
+  await linked(f);
+  await f.admin.call('saveMenuCategory',{id:'burgers',name:'Burgers',sortOrder:0,archived:true});
+  await denied(f.admin.call('saveLoyaltySettings',{enabled:true,requiredStamps:1,minimumTotalMinor:0,
+    rewardName:'Drink',description:'Complimentary drink',menuItemId:'reward-drink'}),'failed-precondition');
+  await denied(redeem(f),'failed-precondition');
+  const account = await f.root.collection('loyaltyAccounts').doc(f.guest.uid).get();
+  assert.equal(account.data().balance,1);
+  assert.equal(account.data().totalSpent,0);
+});
+
+test('an already signed-in customer disabled in Auth cannot use the existing dining session', async () => {
+  const f = await fixture();
+  await adminAuth(server).updateUser(f.guest.uid,{disabled:true});
+  await denied(ask(f),'permission-denied');
+  await denied(quote(f),'permission-denied');
+});
+
 test('assistance requires the owned live session; invalid type/message, expired, rotated and inactive sessions fail',async()=>{
   const f=await fixture(),other=await client();
   await denied(other.call('createWaiterRequest',{restaurantId:f.rid,sessionId:f.draft.sessionId,type:'water',message:'',key:randomUUID()}),'failed-precondition');
