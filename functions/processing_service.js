@@ -4,6 +4,7 @@ import { input, validId, text, fail, stamp, rate } from './commerce_security.js'
 import { staffActor, membership } from './staff_security.js';
 import { operational, prepareMetrics, dayInZone } from './operations_data.js';
 import { writeOrderNotifications } from './order_notifications.js';
+import { prepareLoyaltyEarn } from './loyalty_service.js';
 
 const edges = { pending: ['accepted', 'rejected', 'cancelled'], accepted: ['preparing', 'cancelled'], preparing: ['ready'], ready: ['served'], served: ['completed'] };
 const roleTargets = { admin: ['accepted', 'rejected', 'cancelled', 'preparing', 'ready', 'served', 'completed'], waiter: ['accepted', 'served'], kitchen: ['preparing', 'ready'] };
@@ -45,6 +46,8 @@ export function createProcessingService(db, { clock = Date.now } = {}) {
       if (!payment && data.to === 'completed' && (order.paymentStatus !== 'paid' || !paymentDoc.exists || paymentDoc.data().amountMinor !== order.totalMinor || paymentDoc.data().currency !== order.currency)) fail('failed-precondition', 'Serve the order and confirm its authoritative payment first.');
       const event = payment ? { type: 'paid', order, now } : { type: 'transition', order, from: data.from, to: data.to, now };
       const metrics = await prepareMetrics(tx, db, order.restaurantId, [event]);
+      const earn = !payment && data.to === 'completed'
+        ? await prepareLoyaltyEarn(tx, db, order) : () => {};
       const patch = payment ? { paymentStatus: 'paid', paidAt: at, confirmedPaymentMethod: data.method }
         : { status: data.to, [`${data.to}At`]: at };
       tx.update(ref, { ...patch, updatedAt: stamp() });
@@ -58,6 +61,7 @@ export function createProcessingService(db, { clock = Date.now } = {}) {
       tx.create(db.collection('auditLogs').doc(), { ...history, actorUid: user.uid, restaurantId: order.restaurantId, orderId: order.id, action: payment ? 'order.paid' : 'order.transition' });
       tx.create(retry, { uid: user.uid, fingerprint, orderId: order.id, createdAt: stamp() });
       metrics.write();
+      earn();
       return { applied: true, orderId: order.id, status: payment ? order.status : data.to };
     });
   }

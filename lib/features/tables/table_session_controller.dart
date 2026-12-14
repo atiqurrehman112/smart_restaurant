@@ -46,6 +46,7 @@ class TableSessionController extends ChangeNotifier
   bool _disposed = false;
   int _revision = 0;
   Timer? _timer;
+  Future<bool>? _refreshing;
   int _serverNow = 0;
   final _elapsed = Stopwatch();
   bool get verified =>
@@ -63,6 +64,7 @@ class TableSessionController extends ChangeNotifier
     if (next == _uid) return;
     _uid = next;
     _revision++;
+    _refreshing = null;
     busy = false;
     session = null;
     error = null;
@@ -138,7 +140,20 @@ class TableSessionController extends ChangeNotifier
     return success;
   }
 
-  Future<bool> refresh() => _run((repository) => repository.validateSession());
+  Future<bool> refresh() {
+    // Checkout and assistance must await a periodic validation already in flight.
+    // This shares a live request, never a previously cached authorization result.
+    if (_refreshing != null) return _refreshing!;
+    final request = _run((repository) => repository.validateSession());
+    _refreshing = request;
+    unawaited(
+      request.then((_) {
+        if (identical(_refreshing, request)) _refreshing = null;
+      }),
+    );
+    return request;
+  }
+
   Future<bool> connectLink(String link) async {
     if (busy) return false;
     try {

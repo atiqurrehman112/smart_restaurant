@@ -13,6 +13,7 @@ import 'features/orders/order_repository.dart';
 import 'features/catalog/data/menu_admin_repository.dart';
 import 'features/orders/attempt_store.dart';
 import 'features/notifications/notification_repository.dart';
+import 'features/hospitality/hospitality_repository.dart';
 
 class SmartRestaurantApp extends StatelessWidget {
   const SmartRestaurantApp({
@@ -28,6 +29,7 @@ class SmartRestaurantApp extends StatelessWidget {
     this.createAdminMenu,
     this.createAttempts,
     this.createNotifications,
+    this.createHospitality,
   });
 
   // A callback lets widget tests replace Firebase with a local fake.
@@ -42,6 +44,7 @@ class SmartRestaurantApp extends StatelessWidget {
   final MenuAdminRepository Function()? createAdminMenu;
   final AttemptStore Function()? createAttempts;
   final NotificationRepository Function()? createNotifications;
+  final HospitalityRepository Function()? createHospitality;
 
   @override
   Widget build(BuildContext context) {
@@ -60,6 +63,7 @@ class SmartRestaurantApp extends StatelessWidget {
           createAdminMenu: createAdminMenu,
           createAttempts: createAttempts,
           createNotifications: createNotifications,
+          createHospitality: createHospitality,
         ),
       ),
     );

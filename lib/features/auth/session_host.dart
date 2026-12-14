@@ -3,6 +3,11 @@ import '../notifications/notification_controller.dart';
 import '../notifications/notification_repository.dart';
 import '../notifications/notification_pages.dart';
 import '../orders/operational_order_page.dart';
+import '../hospitality/hospitality_repository.dart';
+import '../hospitality/assistance_page.dart';
+import '../hospitality/review_pages.dart';
+import '../hospitality/rewards_page.dart';
+import '../hospitality/loyalty_management_page.dart';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -61,6 +66,7 @@ class SessionHost extends StatefulWidget {
     this.createAdminMenu,
     this.createAttempts,
     this.createNotifications,
+    this.createHospitality,
   });
   final AuthRepository Function() createRepository;
   final String initialRoute;
@@ -72,6 +78,7 @@ class SessionHost extends StatefulWidget {
   final MenuAdminRepository Function()? createAdminMenu;
   final AttemptStore Function()? createAttempts;
   final NotificationRepository Function()? createNotifications;
+  final HospitalityRepository Function()? createHospitality;
   @override
   State<SessionHost> createState() => _SessionHostState();
 }
@@ -82,11 +89,13 @@ class _SessionHostState extends State<SessionHost> {
   late final TableSessionController _tables;
   late final CheckoutController _checkout;
   late final NotificationController _notifications;
+  late final HospitalityRepository? _hospitality;
   final _navigator = GlobalKey<NavigatorState>();
   @override
   void initState() {
     super.initState();
     _auth = AuthController(widget.createRepository());
+    _hospitality = widget.createHospitality?.call();
     _customer = CustomerController(
       _auth,
       widget.createMenu?.call() ?? LocalMenuRepository(),
@@ -150,6 +159,10 @@ class _SessionHostState extends State<SessionHost> {
       '/incoming-orders' => (const LoginScreen(), AppRole.admin),
       '/order' => (const LoginScreen(), null),
       '/notifications' => (const LoginScreen(), null),
+      '/assistance' ||
+      '/review' ||
+      '/rewards' => (const LoginScreen(), AppRole.customer),
+      '/staff-assistance' || '/staff-loyalty' => (const LoginScreen(), null),
       '/operational-order' => (const LoginScreen(), null),
       '/manage-menu' => (const LoginScreen(), AppRole.admin),
       '/manage-tables' => (const LoginScreen(), AppRole.admin),
@@ -173,6 +186,23 @@ class _SessionHostState extends State<SessionHost> {
                 ? OrderDetailsPage(id: settings.arguments! as String)
                 : const AccessDeniedScreen(),
           '/notifications' => const NotificationCenterPage(),
+          '/assistance' => AssistancePage(
+            requestId: settings.arguments is String
+                ? settings.arguments! as String
+                : null,
+          ),
+          '/review' => ReviewPage(
+            orderId: settings.arguments is String
+                ? settings.arguments! as String
+                : null,
+          ),
+          '/rewards' => RewardsPage(
+            restaurantId: settings.arguments is String
+                ? settings.arguments! as String
+                : null,
+          ),
+          '/staff-assistance' => const AssistancePage(staff: true),
+          '/staff-loyalty' => const LoyaltyManagementPage(embedded: false),
           '/operational-order' =>
             settings.arguments is String
                 ? OperationalOrderPage(id: settings.arguments! as String)
@@ -194,63 +224,67 @@ class _SessionHostState extends State<SessionHost> {
 
   @override
   Widget build(BuildContext context) {
-    return NotificationScope(
-      controller: _notifications,
-      child: AuthScope(
-        controller: _auth,
-        child: CommerceScope(
-          controller: _checkout,
-          child: TableScope(
-            controller: _tables,
-            child: CustomerScope(
-              controller: _customer,
-              child: Column(
-                children: [
-                  if (FirebaseEnvironment.configured.isEmulator)
-                    const Material(
-                      color: AppTheme.surface,
-                      child: SafeArea(
-                        bottom: false,
-                        child: Padding(
-                          padding: EdgeInsets.all(8),
-                          child: Center(
-                            child: Text(
-                              'LOCAL EMULATORS · demo-smart-restaurant',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: AppTheme.gold,
-                                fontSize: 11,
+    return HospitalityScope(
+      repository: _hospitality,
+      child: NotificationScope(
+        controller: _notifications,
+        child: AuthScope(
+          controller: _auth,
+          child: CommerceScope(
+            controller: _checkout,
+            child: TableScope(
+              controller: _tables,
+              child: CustomerScope(
+                controller: _customer,
+                child: Column(
+                  children: [
+                    if (FirebaseEnvironment.configured.isEmulator)
+                      const Material(
+                        color: AppTheme.surface,
+                        child: SafeArea(
+                          bottom: false,
+                          child: Padding(
+                            padding: EdgeInsets.all(8),
+                            child: Center(
+                              child: Text(
+                                'LOCAL EMULATORS · demo-smart-restaurant',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: AppTheme.gold,
+                                  fontSize: 11,
+                                ),
                               ),
                             ),
                           ),
                         ),
                       ),
+                    ForegroundNotificationBanner(
+                      onOpen: (item) {
+                        final account = _auth.account;
+                        if (account?.hasAccess != true) return;
+                        _notifications.dismiss();
+                        _navigator.currentState?.pushNamed(
+                          notificationRoute(account!.role, item),
+                          arguments: item.targetType == 'order'
+                              ? item.orderId
+                              : item.targetType == 'assistance'
+                              ? item.targetId
+                              : item.restaurantId,
+                        );
+                      },
                     ),
-                  ForegroundNotificationBanner(
-                    onOpen: (item) {
-                      final account = _auth.account;
-                      if (account?.hasAccess != true) return;
-                      _notifications.dismiss();
-                      _navigator.currentState?.pushNamed(
-                        account!.role == AppRole.customer ||
-                                account.role == AppRole.admin
-                            ? '/order'
-                            : '/operational-order',
-                        arguments: item.orderId,
-                      );
-                    },
-                  ),
-                  Expanded(
-                    child: Navigator(
-                      key: _navigator,
-                      initialRoute: widget.initialRoute,
-                      onGenerateInitialRoutes: (navigator, name) => [
-                        _route(RouteSettings(name: name)),
-                      ],
-                      onGenerateRoute: _route,
+                    Expanded(
+                      child: Navigator(
+                        key: _navigator,
+                        initialRoute: widget.initialRoute,
+                        onGenerateInitialRoutes: (navigator, name) => [
+                          _route(RouteSettings(name: name)),
+                        ],
+                        onGenerateRoute: _route,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

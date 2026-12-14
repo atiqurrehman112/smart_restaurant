@@ -6,6 +6,18 @@ import '../auth/models/auth_account.dart';
 import 'notification_controller.dart';
 import 'notification_models.dart';
 
+String notificationRoute(AppRole? role, OrderNotification item) =>
+    switch (item.targetType) {
+      'assistance' =>
+        role == AppRole.customer ? '/assistance' : '/staff-assistance',
+      'loyalty' ||
+      'redemption' => role == AppRole.customer ? '/rewards' : '/staff-loyalty',
+      _ =>
+        role == AppRole.customer || role == AppRole.admin
+            ? '/order'
+            : '/operational-order',
+    };
+
 void openNotification(BuildContext context, OrderNotification item) {
   final account = AuthScope.of(context).account;
   if (account?.hasAccess != true) return;
@@ -15,10 +27,12 @@ void openNotification(BuildContext context, OrderNotification item) {
   }
   NotificationScope.of(context).dismiss();
   Navigator.of(context).pushNamed(
-    account.role == AppRole.customer || account.role == AppRole.admin
-        ? '/order'
-        : '/operational-order',
-    arguments: item.orderId,
+    notificationRoute(account.role, item),
+    arguments: item.targetType == 'order'
+        ? item.orderId
+        : item.targetType == 'assistance'
+        ? item.targetId
+        : item.restaurantId,
   );
 }
 
@@ -209,7 +223,7 @@ class NotificationCenterPage extends StatelessWidget {
                               TextButton(
                                 onPressed: () =>
                                     openNotification(context, item),
-                                child: Text('Open ${item.orderNumber}'),
+                                child: Text(item.navigationLabel),
                               ),
                               if (!batch.isRead(item))
                                 TextButton(

@@ -246,6 +246,26 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                     instructions: order.instructions,
                   ),
                   const SizedBox(height: 24),
+                  if (account.role == AppRole.customer)
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 8,
+                      children: [
+                        OutlinedButton(
+                          onPressed: () =>
+                              Navigator.of(context).pushNamed('/assistance'),
+                          child: const Text('Waiter assistance'),
+                        ),
+                        if (order.status == 'completed' &&
+                            order.paymentStatus == 'paid')
+                          OutlinedButton(
+                            onPressed: () =>
+                                Navigator.of(context)
+                                    .pushNamed('/review', arguments: order.id),
+                            child: const Text('Review this order'),
+                          ),
+                      ],
+                    ),
                   if (AuthScope.of(context).account?.role == AppRole.customer)
                     FilledButton(
                       onPressed: () {

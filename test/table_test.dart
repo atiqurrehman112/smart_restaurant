@@ -128,6 +128,26 @@ void main() {
     },
   );
   testWidgets(
+    'checkout validation awaits an existing live refresh instead of rejecting a valid session',
+    (tester) async {
+      await start(tester);
+      repo.pending = Completer<TableSessionResult>();
+      final previous = repo.validations;
+      final periodic = tables.refresh();
+      final checkout = tables.refresh();
+      var completed = false;
+      unawaited(checkout.then((_) => completed = true));
+      await tester.pump();
+      expect(completed, false);
+      expect(tables.busy, true);
+      expect(repo.validations, previous + 1);
+      repo.pending!.complete(active());
+      expect(await periodic, true);
+      expect(await checkout, true);
+      expect(tables.verified, true);
+    },
+  );
+  testWidgets(
     'switching passes a session ID only after explicit confirmation',
     (tester) async {
       await start(tester);

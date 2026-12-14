@@ -228,6 +228,12 @@ class _ScanTablePageState extends State<ScanTablePage>
                           onPressed: () => CustomerScope.of(context).browse(),
                           child: const Text('Explore Menu'),
                         ),
+                        if (tables.verified)
+                          TextButton(
+                            onPressed: () =>
+                                Navigator.of(context).pushNamed('/assistance'),
+                            child: const Text('Waiter assistance'),
+                          ),
                         TextButton(
                           onPressed: tables.busy ? null : tables.refresh,
                           child: const Text('Refresh session'),

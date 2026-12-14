@@ -23,6 +23,14 @@ String eventLabel(String event) => switch (event) {
   'completed' => 'Order completed',
   'rejected' => 'Order rejected',
   'cancelled' => 'Order cancelled',
+  'assistance_requested' => 'Waiter assistance requested',
+  'assistance_acknowledged' => 'Assistance acknowledged',
+  'assistance_resolved' => 'Assistance resolved',
+  'assistance_cancelled' => 'Assistance cancelled',
+  'stamp_earned' => 'Loyalty stamp earned',
+  'reward_unlocked' => 'Reward unlocked',
+  'reward_redeemed' => 'Reward redemption confirmed',
+  'reward_fulfilled' => 'Reward fulfilled',
   _ => 'Order update',
 };
 
@@ -34,11 +42,19 @@ class OrderNotification {
       restaurantId = data['restaurantId'] as String,
       restaurantName = data['restaurantName'] as String,
       tableLabel = data['tableLabel'] as String,
+      targetType = data['targetType'] as String? ?? 'order',
+      targetId = data['targetId'] as String? ?? data['orderId'] as String,
       createdAt = notificationDate(data['createdAt'])!;
   final String id, event, orderId, orderNumber;
   final String restaurantId, restaurantName, tableLabel;
+  final String targetType, targetId;
   final DateTime createdAt;
   String get title => eventLabel(event);
+  String get navigationLabel => switch (targetType) {
+    'assistance' => 'View assistance',
+    'loyalty' || 'redemption' => 'View rewards',
+    _ => 'Open $orderNumber',
+  };
 }
 
 class NotificationBatch {

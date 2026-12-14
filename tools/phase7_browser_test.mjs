@@ -154,9 +154,10 @@ try {
   await action(staff.waiter,'Mark Served');await track('Served');
   await staff.admin.click('Confirm payment');await staff.admin.wait('Confirm restaurant payment');await staff.admin.click('Confirm action');
   await customer.wait('Payment: paid');await action(staff.admin,'Complete Order');await track('Completed');
-  await customer.click('Notifications');await customer.wait('7 unread in your latest');
+  await customer.click('Notifications');await customer.wait('Your notification center');
+  const unread=Number((await customer.text()).match(/(\d+) unread in your latest/)?.[1]);if(unread<7)throw Error('Missing order notifications.');
   for(const label of ['New order submitted','Order accepted','Preparation started','Order ready','Order served','Restaurant payment confirmed','Order completed'])await customer.wait(label);
-  await customer.click('Mark as read');await customer.wait('6 unread in your latest');
+  await customer.click('Mark as read');await customer.wait(`${unread-1} unread in your latest`);
   await customer.click('Mark all as read');await customer.wait('0 unread in your latest');
   await customer.command('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await customer.screenshot('notification-mobile');
   await customer.click(`Open ${number}`);await customer.wait('Completed · current');

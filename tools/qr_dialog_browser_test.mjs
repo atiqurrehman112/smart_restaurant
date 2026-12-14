@@ -118,7 +118,9 @@ try {
     }
   });
   const waitText = async text => {
-    for (let attempt = 0; attempt < 100; attempt++) {
+    // A fresh debug build can need longer to load modules on Windows. Retain
+    // exception/network guards; waiting must never hide a rendering failure.
+    for (let attempt = 0; attempt < 600; attempt++) {
       try {
         await evaluate("document.querySelector('flt-semantics-placeholder')?.click()");
         const visible = await evaluate(`(document.body?.innerText ?? '') + '\\n' + [...document.querySelectorAll('[aria-label]')].map(e => e.getAttribute('aria-label')).join('\\n')`);
@@ -233,6 +235,9 @@ await click('Get Started');await waitText('Welcome back.');
     await command('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await screenshot(`${verb.toLowerCase()}-mobile.png`);
     for(let x=20;x<370;x+=30)await command('Input.dispatchMouseEvent',{type:'mouseMoved',x,y:320});
     await command('Emulation.setDeviceMetricsOverride',{width:1440,height:1100,deviceScaleFactor:1,mobile:false});
+    // Let the dialog and semantics finish the viewport transition before using
+    // desktop pointer coordinates (the previous mobile bounds can still exist).
+    await pause(700);
     await click('Download PNG');await waitText('PNG exported to Downloads.');await click('Close');await waitText(`${verb==='Generate'?'Regenerate':'Regenerate'} QR ${label}`);
   }
   // Decode the actual exported Flutter bitmap using the real web camera path.

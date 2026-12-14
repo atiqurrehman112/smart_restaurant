@@ -5,12 +5,12 @@
 - Workspace: `C:\Projects\smart_restaurant`; Flutter 3.50 / Dart 3.14, Material 3.
 - Targets: Android and responsive web. Preserve the Phase 1 welcome, startup
   loading/error/retry, charcoal/gold theme and bundled heading font/license.
-- Current approved work is Phase 7: live order tracking and real-time in-app
-  notifications. Stop after Phase 7. Preserve all Phase 1–6 features and the
+- Current approved work is Phase 8: waiter assistance, private reviews and
+  secure stamp loyalty. Stop after Phase 8. Preserve all Phase 1–7 features and the
   bounded QR dialog fix.
 - Preserve Phase 2 authentication, verification/recovery, linking, roles and rules.
 - Preserve Table/Menu Management, authorized operational transitions and manual
-  payments. No external push delivery, online payments, assistance or loyalty.
+  payments. No external push delivery, online payments or production deployment.
 - Keep code simple, modular, lightweight and beginner-friendly. Explain important
   changes clearly. Prefer SDK widgets/local state over additional frameworks.
 - Material widgets use `package:material_ui/material_ui.dart` on Flutter 3.50.
@@ -35,8 +35,8 @@
 - Keep auth-gated food details behind the customer role check. Staff must not
   enter the customer experience or load its repository.
 - Checkout and order creation revalidate session versions, availability and canonical
-  integer prices in trusted Functions. Order history is real; rewards and reviews
-  remain placeholders. Payment is at the restaurant, initially unpaid.
+  integer prices in trusted Functions. Order history, private reviews and loyalty
+  use authoritative backend records. Payment is at the restaurant, initially unpaid.
 
 ## QR and table sessions
 
@@ -369,3 +369,88 @@
   Report the commit hash, branch and push/synchronization status.
 - This workflow never authorizes Firebase deployment, billing changes, production
   staff provisioning, force pushes, history rewrites or deletion of user work.
+
+
+## Phase 8 hospitality safeguards
+
+- `lib/features/hospitality/` owns a small repository boundary, typed loyalty
+  balance/policy models and constrained responsive assistance/review/reward pages.
+  Firebase listeners reject cached data for verified balances; offline states offer
+  retry. Dispose page listeners/timers and retain existing auth/role route gates.
+- New assistance requires authenticated customer ownership of a currently valid
+  server-verified table session. Supported types: waiter, water, bill, other;
+  other messages are optional and at most 240 characters. Transactional locks
+  permit one active request per UID/session/type. Retry keys are payload-bound;
+  enforce eight creation calls per UID/minute. Requested -> acknowledged ->
+  resolved; owners alone may cancel requested records. Active assigned admin or
+  waiter may acknowledge/resolve. Existing requests can be closed after a session
+  ends; closing never authorizes a new session. Kitchen receives no assistance.
+- Reviews are immutable and private to the owner and assigned active admin.
+  Verified registered customers may review their own completed, confirmed-paid
+  order once (review ID = order ID). Validate authoritative payment receipt,
+  integer 1-5 overall/optional dimension ratings and at most 1000 comment chars.
+  Never add public publication or staff editing. Transactional aggregates are real
+  all-time statistics; detail filters cover only the newest 100 records.
+- Loyalty is opt-in through restaurant `loyaltySettings/current`; a missing policy
+  earns nothing. The emulator-only seed creates a missing default policy without
+  overwriting existing settings, balances or history. One stamp per qualifying
+  completed/paid order; policy defaults: PKR, minimum zero, five stamps, Mint drink.
+  Earning is in the same order-completion transaction; `earn-{orderId}` is unique.
+  Guests earn to their existing UID. Linking never awards twice; no historical
+  pre-policy backfill. Redemption requires verified registered identity and a
+  valid active session, current policy version, available no-size reward item and
+  sufficient server balance. Debit and immutable ledger/redemption creation are
+  atomic. Retry keys are UID/payload-bound; one pending reward per UID/restaurant
+  also protects fresh-key retries after navigation/restart. Fulfil pending rewards
+  only as assigned active admin/waiter after handing over the item. Never change
+  an original order/payment, edit balances, delete ledgers or add automatic discounts.
+- Keep snapshots of reward name/item/cost/config version. Previously issued rewards
+  remain fulfilable after policy changes. Restaurant loyalty statistics update
+  atomically with earning, redemption and fulfilment. Customer history is bounded
+  to 50 records; management records to 100 and counts are labelled accordingly.
+- New collections: waiterRequests, reviews, restaurantReviewStats,
+  restaurantLoyaltyStats, loyaltyTransactions, rewardRedemptions; nested restaurant
+  loyaltySettings/loyaltyAccounts. Deny every direct client write; private lock,
+  retry and rate metadata stays denied. Preserve active-member checks on every
+  protected callable and database read. Customer reads must be UID scoped.
+- Hospitality notifications commit atomically with domain events and use hashed
+  deterministic recipient/event IDs. Assistance and redemption/fulfilment reach
+  customer plus admin/waiter; stamps/unlocks are customer-only. Kitchen does not
+  receive them. Preserve existing order events and disabled production FCM.
+- `tools/prepare_hospitality_smoke.mjs` creates a wholly owned `qa-phase8-<UUID>`
+  restaurant plus four temporary identities. It earns five stamps through real
+  checkout/payment/completion calls before linking the guest; never seed fake
+  balances/paid orders. Private fixture credentials remain in ignored build/.
+  `cleanup_hospitality_smoke.mjs --dry-run` must prove root run/owner/UID markers,
+  generated identity metadata and restaurant isolation before scoped cleanup.
+  Never delete genuine restaurant data or select QA records by display name.
+
+- On this host Chrome CDN socket failures were observed before the first frame.
+  Use the supported `--no-web-resources-cdn` on web builds/preview/debug server to
+  serve bundled CanvasKit locally. Firebase JS module imports still use their
+  existing SDK CDN; do not claim a fully offline install or alter SDK/security.
+
+- Coalesce concurrent table refresh callers onto the same in-flight live validation
+  future. Clear it on UID change and reject stale asynchronous responses; never
+  turn a cached result into authorization. Checkout/assistance/redeem must not
+  mistake a periodic validation already in progress for an invalid table session.
+- Notification action labels identify the destination: order links use the order
+  number; assistance/reward links name assistance/rewards. A stamp notice may
+  reference an order while opening the wallet, so never label that action as an
+  order-details link. Keep cross-role target checks and listener logout isolation.
+- QA cleanup preflights all bounded paths and uses one <=500-document atomic
+  Firestore batch. Preserve root ownership markers on failure; permit missing
+  already-cleaned Auth users only with root UID/run proof. Never use broad wipes
+  or recursive deletion of unproven restaurant data. Browser pointer actions must
+  await settled responsive layout after changing viewport size.
+- Phase 8 verified (14 December 2026): 152 Flutter tests, 83 isolated Firebase
+  security/Functions tests, six native integrations, complete legacy Chrome smoke,
+  four-role live tracking, new hospitality/notification-navigation/logout smoke,
+  debug QR regression, web build and normal debug APK all passed. Browser checks
+  recorded zero rendering exceptions and zero production Firebase attempts.
+  Native checks assert explicit local endpoints; do not claim exhaustive system
+  network capture. Production FCM remains disabled. No physical-device claims.
+- The existing Android API 37 AVD suffered system-process/package-service failures
+  during reruns. Final native runs passed on an owned fresh QA AVD at port 5556;
+  it was removed through the SDK's named-AVD command afterward. Existing Pixel_7
+  data was preserved. Do not wipe user AVDs or change global SDK/security settings.

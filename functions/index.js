@@ -7,6 +7,8 @@ import { createOrderService } from './order_service.js';
 import { createProcessingService } from './processing_service.js';
 import { createStaffService } from './staff_service.js';
 import { checkAuthAccount } from './staff_security.js';
+import { createHospitalityService } from './hospitality_service.js';
+import { createLoyaltyService } from './loyalty_service.js';
 
 // Emulator execution fails closed if either dependency points outside loopback.
 if (process.env.FUNCTIONS_EMULATOR === 'true') {
@@ -26,7 +28,8 @@ if (process.env.FUNCTIONS_EMULATOR === 'true') {
 initializeApp();
 const service = { ...createTableService(getFirestore(), { durationMinutes: Number(process.env.TABLE_SESSION_MINUTES ?? 120) }),
   ...createMenuService(getFirestore()), ...createOrderService(getFirestore()),
-  ...createProcessingService(getFirestore()), ...createStaffService(getFirestore()) };
+  ...createProcessingService(getFirestore()), ...createStaffService(getFirestore()),
+  ...createHospitalityService(getFirestore()), ...createLoyaltyService(getFirestore()) };
 const callable = name => onCall({ region: 'us-central1', maxInstances: 5, timeoutSeconds: 30 }, async request => {
   try { await checkAuthAccount(request.auth); return await service[name](request.auth, request.data); }
   catch (error) {
@@ -56,3 +59,9 @@ export const getOperationsContext = callable('getOperationsContext');
 export const saveOperationsSettings = callable('saveOperationsSettings');
 export const inviteRestaurantStaff = callable('inviteRestaurantStaff');
 export const setStaffAccess = callable('setStaffAccess');
+export const createWaiterRequest = callable('createWaiterRequest');
+export const updateWaiterRequest = callable('updateWaiterRequest');
+export const submitCustomerReview = callable('submitCustomerReview');
+export const saveLoyaltySettings = callable('saveLoyaltySettings');
+export const redeemLoyaltyReward = callable('redeemLoyaltyReward');
+export const fulfilLoyaltyReward = callable('fulfilLoyaltyReward');

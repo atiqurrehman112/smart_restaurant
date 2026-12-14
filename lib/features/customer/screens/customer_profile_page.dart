@@ -75,31 +75,20 @@ class CustomerProfilePage extends StatelessWidget {
               trailing: const Icon(Icons.receipt_long_outlined),
               onTap: () => Navigator.of(context).pushNamed('/orders'),
             ),
-            for (final feature in ['Loyalty rewards', 'Reviews'])
-              ListTile(
-                contentPadding: const EdgeInsets.symmetric(
-                  vertical: 8,
-                  horizontal: 8,
-                ),
-                title: Text(feature),
-                subtitle: const Text('Coming in a later phase'),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () => showDialog<void>(
-                  context: context,
-                  builder: (context) => AlertDialog(
-                    title: Text(feature),
-                    content: const Text(
-                      'Development placeholder. This feature is not available yet.',
-                    ),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.of(context).pop(),
-                        child: const Text('Close'),
-                      ),
-                    ],
-                  ),
-                ),
+            ListTile(
+              title: const Text('Loyalty rewards'),
+              subtitle: const Text(
+                'Your real stamps and complimentary rewards',
               ),
+              trailing: const Icon(Icons.workspace_premium_outlined),
+              onTap: () => Navigator.of(context).pushNamed('/rewards'),
+            ),
+            ListTile(
+              title: const Text('Reviews'),
+              subtitle: const Text('Private feedback on your eligible orders'),
+              trailing: const Icon(Icons.rate_review_outlined),
+              onTap: () => Navigator.of(context).pushNamed('/review'),
+            ),
             const SizedBox(height: 24),
             const AuthNotice(),
             SubmitButton(

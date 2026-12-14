@@ -9,6 +9,9 @@ import 'order_queue.dart';
 import 'staff_management_page.dart';
 import 'staff_repository.dart';
 import '../notifications/notification_pages.dart';
+import '../hospitality/assistance_page.dart';
+import '../hospitality/admin_reviews_page.dart';
+import '../hospitality/loyalty_management_page.dart';
 
 class ManagementShell extends StatefulWidget {
   const ManagementShell({super.key, required this.role});
@@ -36,13 +39,14 @@ class _ManagementShellState extends State<ManagementShell> {
           'Table Management',
           'Staff Management',
           'Analytics',
+          'Assistance',
           'Reviews',
           'Loyalty and Rewards',
           'Settings',
         ]
       : widget.role == AppRole.kitchen
       ? ['Kitchen']
-      : ['Orders', 'Assistance'];
+      : ['Orders', 'Assistance', 'Reward fulfilment'];
   @override
   void initState() {
     super.initState();
@@ -122,6 +126,10 @@ class _ManagementShellState extends State<ManagementShell> {
       'Kitchen' => OrderQueue(role: widget.role.name, kitchen: true),
       'Staff Management' => const StaffManagementPage(),
       'Settings' => const OperationsSettingsPage(),
+      'Assistance' => const AssistancePage(staff: true, embedded: true),
+      'Reviews' => const AdminReviewsPage(),
+      'Loyalty and Rewards' ||
+      'Reward fulfilment' => const LoyaltyManagementPage(),
       _ => Padding(
         padding: const EdgeInsets.all(24),
         child: Text(

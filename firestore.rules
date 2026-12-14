@@ -72,6 +72,15 @@ service cloud.firestore {
         allow get: if settingsId == 'current' && menuReader(id);
         allow list, write: if false;
       }
+      match /loyaltySettings/{settingsId} {
+        allow get: if settingsId == 'current' && (diningCustomer(request.auth.uid) || assignedAdmin(id));
+        allow list, write: if false;
+      }
+      match /loyaltyAccounts/{uid} {
+        allow get: if diningCustomer(uid) || assignedAdmin(id);
+        allow list: if request.query.limit <= 100 && assignedAdmin(id);
+        allow write: if false;
+      }
     }
     match /tables/{id} {
       allow read: if assignedAdmin(resource.data.restaurantId);
@@ -118,6 +127,34 @@ service cloud.firestore {
     }
     match /restaurantDaily/{id} {
       allow read: if assignedAdmin(resource.data.restaurantId);
+      allow write: if false;
+    }
+    match /waiterRequests/{id} {
+      allow get: if diningCustomer(resource.data.customerUid) || activeStaff(resource.data.restaurantId, ['admin','waiter']);
+      allow list: if request.query.limit <= 100 && (diningCustomer(resource.data.customerUid) || activeStaff(resource.data.restaurantId, ['admin','waiter']));
+      allow write: if false;
+    }
+    match /reviews/{id} {
+      allow get: if diningCustomer(resource.data.customerUid) || assignedAdmin(resource.data.restaurantId);
+      allow list: if request.query.limit <= 100 && (diningCustomer(resource.data.customerUid) || assignedAdmin(resource.data.restaurantId));
+      allow write: if false;
+    }
+    match /restaurantReviewStats/{id} {
+      allow get: if assignedAdmin(id);
+      allow list, write: if false;
+    }
+    match /restaurantLoyaltyStats/{id} {
+      allow get: if assignedAdmin(id);
+      allow list, write: if false;
+    }
+    match /loyaltyTransactions/{id} {
+      allow get: if diningCustomer(resource.data.customerUid) || assignedAdmin(resource.data.restaurantId);
+      allow list: if request.query.limit <= 100 && (diningCustomer(resource.data.customerUid) || assignedAdmin(resource.data.restaurantId));
+      allow write: if false;
+    }
+    match /rewardRedemptions/{id} {
+      allow get: if diningCustomer(resource.data.customerUid) || activeStaff(resource.data.restaurantId, ['admin','waiter']);
+      allow list: if request.query.limit <= 100 && (diningCustomer(resource.data.customerUid) || activeStaff(resource.data.restaurantId, ['admin','waiter']));
       allow write: if false;
     }
     function notificationAccount() {

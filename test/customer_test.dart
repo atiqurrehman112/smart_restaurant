@@ -208,7 +208,7 @@ void main() {
   );
 
   testWidgets(
-    'scanner fallback and profile placeholders preserve guest upgrade',
+    'scanner fallback and functional profile navigation preserve guest upgrade',
     (tester) async {
       await _launch(tester);
       await _nav(tester, 'scan');
@@ -216,8 +216,12 @@ void main() {
       await _nav(tester, 'profile');
       expect(find.text('Guest account · Not linked'), findsOneWidget);
       await _text(tester, 'Loyalty rewards');
-      expect(find.textContaining('Development placeholder.'), findsOneWidget);
-      await _text(tester, 'Close');
+      expect(
+        find.textContaining('Live data unavailable or offline.'),
+        findsOneWidget,
+      );
+      await tester.pageBack();
+      await tester.pumpAndSettle();
       await _text(tester, 'Create a permanent account');
       expect(find.text('Make it your own.'), findsOneWidget);
     },

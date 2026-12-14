@@ -1,7 +1,7 @@
 # Smart Restaurant
 
 Flutter / Material 3 restaurant application for Android and responsive web.
-**Current phase: Phase 7 — live order tracking and real-time in-app notifications.**
+**Current phase: Phase 8 — waiter assistance, private reviews and loyalty rewards.**
 
 The Phase 1 welcome, branding, responsive theme, animations and Firebase startup
 loading/error/retry are preserved. Get Started now opens real authentication.
@@ -11,8 +11,307 @@ trusted restaurant admins can manage tables and printable QR invitations.
 The menu streams from Firestore and checkout creates atomic, idempotent orders.
 Staff now have active memberships, operational queues, a kitchen Kanban display
 and manual counter payment processing. Admins have a responsive overview, staff
-management and trusted daily analytics. Notifications, assistance, reviews,
-loyalty, online payments and inventory remain outside the approved scope.
+management and trusted daily analytics. Live tracking, in-app notifications,
+waiter assistance, private reviews and stamp loyalty are implemented. Online
+payments, inventory, production FCM and deployment remain outside approved scope.
+
+
+## Phase 8: assistance, private feedback and real loyalty
+
+Customer Home, the active table screen and live order tracking now open waiter
+assistance. Customers select Call waiter, Drinking water, Request bill or Other
+(optional 240-character message). Only a currently valid server-verified table
+session can create requests. Live history shows real submission/acknowledgement/
+resolution timestamps. Requested means recorded by the system, not that a waiter
+is approaching. Customers may cancel only their own unacknowledged requests.
+Admin and waiter dashboards provide live assistance queues, table/status filters,
+active counts and acknowledge/resolve controls. Kitchen has no assistance access.
+Existing requests can be closed after dining-session expiry; new creation always
+revalidates expiry, revocation, table/restaurant versions and ownership.
+
+Order tracking offers **Review this order** after completed/paid status. The server
+also verifies the authoritative payment receipt and ownership. Registered verified
+customers submit one immutable overall 1-5 rating, optional food/service/cleanliness/
+ambience ratings and up to 1000 characters of feedback. Feedback is **private** to
+the customer and authorized restaurant administrators, never published. Guest
+upgrade uses the existing same-UID linking flow. Admin Reviews shows transactional
+all-time counts/averages/distributions and filters the newest 100 review details;
+staff cannot rewrite customer text or ratings.
+
+Customer Profile and Home open the live loyalty card, available stamps, reward
+history and immutable ledger. Initial policy is one stamp per completed and
+confirmed-paid qualifying PKR order, minimum zero; five stamps redeem one Mint
+drink, handed over separately. A restaurant without a policy earns nothing. Guests
+can earn while anonymous; same-UID linking retains those stamps and historical
+orders without re-awarding. No pre-policy order backfill occurs. Redemption needs
+a verified registered customer, valid active dining session, explicit confirmation,
+current policy version, available configured no-size item and sufficient balance.
+Extras are not included. One pending reward per customer/restaurant prevents
+navigation/restart retries from spending again. Admin or waiter confirms fulfilment
+only after providing the item. Existing redemption snapshots survive later policy
+changes. Orders, authoritative prices and payment records are never discounted or
+rewritten by this workflow.
+
+Admin Loyalty and Rewards controls enablement, 1-50 stamps required, minimum
+qualifying order total (PKR entered as rupees, stored as integer paisa), reward name,
+description and eligible bundled menu item. All-time earned/spent/issued/pending/
+fulfilled statistics update in the same transactions. No arbitrary balance edits or
+ledger deletions exist. Waiters see only fulfilment, not configuration or balances.
+
+### Phase 8 schema, functions and security
+
+| Path | Purpose / permitted readers |
+| --- | --- |
+| waiterRequests/{id} | UID/session/table snapshots, type/message, status and real timestamps; owner, assigned active admin/waiter |
+| reviews/{orderId} | Order snapshot, overall/optional ratings, private comment and createdAt; owner or assigned admin |
+| restaurantReviewStats/{restaurantId} | All-time rating count/sum/distribution/dimension sums and counts; assigned admin |
+| restaurants/{rid}/loyaltySettings/current | Versioned policy and complimentary item; authenticated customers or assigned admin |
+| restaurants/{rid}/loyaltyAccounts/{uid} | Integer balance, totalEarned, totalSpent; owner or assigned admin |
+| loyaltyTransactions/earn-{orderId} | Immutable +1 earning with balanceAfter and order reference; owner/admin |
+| loyaltyTransactions/redeem-{redemptionId} | Immutable negative debit with balanceAfter; owner/admin |
+| rewardRedemptions/{id} | Pending/fulfilled reward snapshots, UID/table/session, staff fulfilment timestamp; owner/admin/waiter |
+| restaurantLoyaltyStats/{rid} | Transactional all-time loyalty aggregates; assigned admin |
+
+All new direct client writes are denied. Internal `_assistanceActions`,
+`_assistanceLocks`, `_redemptionAttempts` and `_rewardLocks` are backend-only.
+Callables: `createWaiterRequest`, `updateWaiterRequest`, `submitCustomerReview`,
+`saveLoyaltySettings`, `redeemLoyaltyReward`, `fulfilLoyaltyReward`. Existing order
+completion now earns the stamp in its transaction after receipt checks. No trigger
+or non-atomic post-completion side effect is needed. Membership is checked inside
+staff transactions; disabled/stale/cross-restaurant staff are rejected.
+
+Assistance creation is limited to eight calls per UID/minute, review submission to
+ten and reward redemption to twelve. Payload-bound retry maps and per-session/type
+locks prevent duplicate active requests. Ledger IDs and transactional balance
+checks prevent duplicate stamps, negative balances and concurrent reward spending.
+Ambiguous client failures retain the exact payload/key for retry; success is shown
+only after backend confirmation. Lists are bounded (customer 50, assistance and
+management 100); counts explicitly describe the window. Cached snapshots show
+unavailable/offline with retry rather than presenting an unverified balance.
+
+Notifications use existing protected inboxes/read-state. New deterministic events:
+assistance_requested/acknowledged/resolved/cancelled (customer + admin/waiter),
+stamp_earned/reward_unlocked (customer), reward_redeemed/reward_fulfilled (customer +
+admin/waiter). Targets navigate to assistance, rewards or staff fulfilment under
+the existing auth gates. No message text or customer personal identity is copied
+into staff notifications. Production FCM remains disabled.
+
+### Phase 8 emulator startup and preview
+
+In PowerShell, from C:\Projects\smart_restaurant:
+
+```powershell
+$env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr'
+$env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
+npm run emulators
+```
+
+Leave that terminal running. In another terminal (seed only missing setup; do not
+reseed or rotate genuine tables simply to test loyalty):
+
+```powershell
+$env:FIRESTORE_EMULATOR_HOST = '127.0.0.1:8085'
+$env:FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099'
+# Fresh installations only, if tables/menu are absent:
+# npm run seed:tables
+# npm run seed:menu
+npm run seed:hospitality
+flutter run -d chrome --no-web-resources-cdn --web-port=5001 --dart-define=FIREBASE_ENV=emulator --dart-define=QR_WEB_BASE_URL=http://localhost:5001
+```
+
+In a separate terminal:
+
+```powershell
+flutter run -d emulator-5554 --dart-define=FIREBASE_ENV=emulator --dart-define=QR_WEB_BASE_URL=http://localhost:5001
+```
+
+Emulator project remains demo-smart-restaurant, ports Auth9099/Firestore8085/
+Functions5002/Storage9199. Android uses 10.0.2.2 and Web localhost. HTTP QR URLs
+are visibly development-only; configure a reachable approved base for physical
+phones. No production data, rule deployment, billing or FCM registration occurs.
+
+For development staff, choose your own test password (never put it in source):
+
+```powershell
+$env:TEST_STAFF_PASSWORD = Read-Host 'Local test password'
+npm run provision:staff -- --email waiter@example.test --role waiter --restaurant smart-restaurant-sample
+npm run provision:staff -- --email kitchen@example.test --role kitchen --restaurant smart-restaurant-sample
+Remove-Item Env:TEST_STAFF_PASSWORD
+```
+
+The existing provisioner supports admin similarly and refuses production. Existing
+staff memberships and passwords are preserved unless explicitly provisioned.
+
+### Phase 8 manual testing
+
+1. Connect a customer to a real development table QR. Send water assistance twice;
+   verify one active request. A waiter acknowledges then resolves it, and the
+   customer receives actual live changes/notifications. Test own cancellation on a
+   new unacknowledged request, expiry rejection and kitchen access denial.
+2. Complete the existing customer -> waiter -> kitchen -> waiter -> admin payment
+   -> completion workflow. The paid completion earns exactly one stamp if current
+   policy is enabled and the minimum is met; retries do not earn twice.
+3. As a guest, inspect stamps, link/verify the same account and confirm UID/history
+   and balance are retained. Submit a private review of your own paid completed
+   order; inspect the real admin rating summaries. Repeat submission must not
+   create another review. Other customers/waiter/kitchen cannot read it.
+4. After five qualifying completions, confirm one complimentary redemption. Check
+   debit/history, repeat taps/retry and waiter fulfilment; confirm the original
+   order amount/payment is unchanged. Disable/change policy and verify existing
+   pending snapshots remain fulfilable but new redemptions follow current policy.
+5. Check narrow Android/web layouts, offline/retry, logout isolation and existing
+   QR generation, copy and PNG download. No online payment or physical arrival
+   guarantee is implied.
+
+Owned multi-order QA fixtures use a separate UUID restaurant and four temporary
+identities. They earn five stamps through actual Functions workflows before
+linking the guest, never through seeded balances. Credentials stay only in ignored
+build/phase8-qa/fixture.json; do not print or commit it. Never overwrite that file
+with a new run until the previous owned fixture is inspected/cleaned.
+
+```powershell
+node tools/prepare_hospitality_smoke.mjs
+node tools/phase8_browser_test.mjs
+node tools/cleanup_hospitality_smoke.mjs --dry-run
+node tools/cleanup_hospitality_smoke.mjs
+```
+
+The cleanup verifies root UUID/run/owner/UID markers and generated Auth identities
+before deleting only its isolated restaurant and records. It refuses unproven
+ownership and never matches records by human-readable names. Real restaurant data
+is preserved. Old Phase 7 browser tools retain their auditable restaurant orders.
+
+### Phase 8 validation commands and environment notes
+
+```powershell
+dart format lib test integration_test
+flutter analyze
+flutter test
+npm run test:security
+flutter build web --no-web-resources-cdn --no-tree-shake-icons --dart-define=FIREBASE_ENV=emulator --dart-define=QR_WEB_BASE_URL=http://localhost:5001
+flutter test integration_test/auth_emulator_test.dart -d emulator-5554 --dart-define=FIREBASE_ENV=emulator --dart-define=QR_WEB_BASE_URL=http://localhost:5001 --dart-define=TEST_BROWSER_QR=true --dart-define=TEST_ANDROID_CAMERA=true
+flutter test integration_test/hospitality_emulator_test.dart -d emulator-5554 --dart-define=FIREBASE_ENV=emulator --dart-define=QR_WEB_BASE_URL=http://localhost:5001
+flutter build apk --debug --dart-define=FIREBASE_ENV=emulator --dart-define=QR_WEB_BASE_URL=http://localhost:5001
+```
+
+The five-test existing Android command needs a fresh retained browser QR fixture
+and private injection as documented in the QR section below. The separate Phase 8
+Android test needs a **fresh** owned fixture (`prepare_hospitality_smoke.mjs`) and
+the following private injection **after APK installation**, while its test starts:
+
+```powershell
+$qaAdb = 'C:\Android\Sdk\platform-tools\adb.exe'
+& $qaAdb -s emulator-5554 shell run-as com.smartrestaurant.smart_restaurant mkdir -p files
+Get-Content build/phase8-qa/fixture.json -Raw | & $qaAdb -s emulator-5554 shell "run-as com.smartrestaurant.smart_restaurant sh -c 'cat > files/hospitality_fixture.pending && mv files/hospitality_fixture.pending files/hospitality_fixture.json'"
+```
+
+It waits up to 15 seconds for that file, uses the owned restaurant catalogue, places
+an additional real order and verifies six earned stamps, one five-stamp redemption,
+private review, waiter fulfilment and unchanged payment. It deletes its device
+fixture/signs out; run the ownership-checked host cleanup afterward. Prepare a new
+owned fixture for the Chrome run, which consumes its five stamps. Never run menu-
+mutating legacy smoke tools while Android commerce tests are using that menu.
+
+On this host, fresh Chrome profiles intermittently failed to fetch CanvasKit from
+Google's CDN (`ERR_SOCKET_NOT_CONNECTED`). The supported `--no-web-resources-cdn`
+flag bundles those rendering resources locally; no SDK/security modification was
+made. Use it for the independent debug QR server too:
+
+```powershell
+flutter run -d web-server --web-hostname=localhost --web-port=5004 --no-web-resources-cdn --dart-define=FIREBASE_ENV=emulator --dart-define=QR_WEB_BASE_URL=http://localhost:5001
+```
+
+Firebase's existing browser JS SDK imports still need network access; this is not
+a claim of a completely offline-installable application. QR debug smoke now waits
+longer for a fresh Windows debug build while retaining all exception/network guards.
+
+### Phase 8 actual validation and changed files (14 December 2026)
+
+| Check | Actual result |
+| --- | --- |
+| Dart formatting | 115 Dart files formatted; no pending format changes |
+| flutter analyze | No issues found |
+| Flutter unit/widget tests | **152 passed**, preserving all 133 prior tests and adding 19 regressions |
+| Firebase security/Functions suite | **83 passed**, preserving all 72 prior cases plus 11 hospitality scenario groups on isolated 9098/8086/5003/9198 emulators |
+| Android integrations | **6 passed**: existing five adapter/commerce/camera/QR checks plus the new real hospitality workflow |
+| Phase 8 real Chrome | Four simultaneous customer/admin/waiter/kitchen sessions: assistance, private review/admin statistics, five-stamp redemption, waiter fulfilment, recipient isolation, narrow layouts, notification links and logout passed |
+| Existing Chrome regression | Full authentication/menu/cart/QR/order/payment/staff/table/menu/analytics workflow and guest linking passed |
+| Phase 7 four-role Chrome | Live timeline, all role inboxes, read/mark-all and kitchen payment privacy passed |
+| Debug QR regression | Generate/regenerate double-Confirm, sized QR, mouse movement, mobile/desktop resize, copy, PNG export and actual synthetic-video decoding passed; **0 rendering exceptions** |
+| Web build | Passed with --no-web-resources-cdn and the existing --no-tree-shake-icons workaround |
+| Normal Android debug APK | Passed; build/app/outputs/flutter-apk/app-debug.apk (ignored, not the integration-test APK) |
+| Production isolation | **0 attempted production Firebase service requests** in guarded Chrome/Node checks; native checks assert demo project, named app and local service endpoints; no production FCM |
+| QA cleanup | Both completed Phase 8 restaurant fixtures and their four temporary identities were removed after ownership-checked dry runs; genuine restaurant data preserved |
+
+The Android suite first passed on emulator-5554, but later reruns encountered an
+Android system-process/AppOps crash and missing package service unrelated to Flutter.
+Final current-source native reruns passed on a fresh, disposable
+SmartRestaurantPhase8QA AVD on **emulator-5556**, using the already-installed API 37
+image and unchanged local backend endpoints. Its data stayed under ignored build/;
+it was stopped and deleted with Android SDK avdmanager afterward. Pixel_7/user
+AVD data was not wiped. If your original device shows the same package-service
+failure, cold boot it through Android Studio before previewing. No Windows security,
+Flutter SDK or global Android SDK configuration was changed.
+
+For an optional equivalent isolated native run (only if you need it), create your
+own uniquely named QA AVD; verify the name/path before eventual deletion:
+
+```powershell
+& C:\Android\Sdk\cmdline-tools\latest\bin\avdmanager.bat create avd --name SmartRestaurantPhase8QA --package 'system-images;android-37.0;google_apis_playstore;x86_64' --device pixel_7 --path 'C:\Projects\smart_restaurant\build\phase8-avd'
+& C:\Android\Sdk\emulator\emulator.exe -avd SmartRestaurantPhase8QA -port 5556 -no-snapshot -no-window -no-boot-anim
+# Use -d emulator-5556 and adb -s emulator-5556 in the existing test/injection commands.
+# After tests, stop only that owned AVD, then:
+& C:\Android\Sdk\cmdline-tools\latest\bin\avdmanager.bat delete avd --name SmartRestaurantPhase8QA
+```
+
+Testing also exposed a checkout timing regression: a periodic table validation
+already in progress could make a second refresh return false immediately and show
+"Table session required" despite a valid session. TableSessionController now shares
+only an **in-flight live validation request**, clears it on UID changes and still
+rejects stale responses. It never reuses a cached authorization decision. Checkout,
+assistance and redemption continue to revalidate permissions inside backend
+transactions. A widget regression verifies concurrent refresh callers wait for the
+same server result rather than rejecting a valid session.
+
+The QR test now waits for desktop layout/semantics to settle after a mobile resize
+before clicking Download PNG; actual rendering errors remain fatal. Expected
+WebChannel fetch cancellation during listener disposal/logout may appear as
+ERR_ABORTED in browser diagnostics; final rendering exception and production
+attempt counts were zero. Ambiguous reward responses keep the same key/payload;
+retry returns the original redemption without a second debit.
+
+Changed source groups (42 files in this phase):
+
+- New lib/features/hospitality/: repository/scope, balance/policy models, customer
+  assistance, private reviews, rewards, admin review summaries and loyalty management.
+- App/main/session host injection and existing customer home/profile, active table,
+  order tracking, staff navigation and notification destination labels/routing.
+- Shared table-session refresh coalescing, with protected UID lifecycle preserved.
+- functions/hospitality_service.js, loyalty_service.js,
+  hospitality_notifications.js; callable exports and atomic completion integration.
+- firestore.rules and firestore.indexes.json; package.json emulator seed command.
+- New hospitality unit/widget, isolated Firebase and Android integration tests;
+  existing customer/table/notification-aware native/browser regressions updated.
+- tools/seed_hospitality.mjs, prepare_hospitality_smoke.mjs,
+  cleanup_hospitality_smoke.mjs, phase8_browser_test.mjs and QR smoke timing fixes.
+- README.md and AGENTS.md; no new dependencies, production client configuration,
+  food assets, secret files or generated build outputs were introduced.
+
+Cleanup now preflights bounded document paths and deletes at most 500 Firestore
+paths in **one atomic batch**, avoiding partial recursive/BulkWriter deletion.
+Root run/owner/UID markers must be proved before any mutation. Auth identities
+already removed by an interrupted own cleanup are tolerated only with that root
+proof; unknown ownership and oversized fixtures are retained. The private manifest
+is removed only after a confirmed batch. Never run a broad emulator wipe to tidy QA.
+
+Remaining limitations are deliberate: reviews are private and immutable; histories
+show the latest 50 customer or 100 management records; one reward may await
+fulfilment per customer/restaurant; no pre-policy stamp backfill, refunds, balance
+adjustment, checkout discounts, production push or online payments. Physical paper
+QR scans, vendor camera/gallery behavior and audio on physical hardware were not
+retested as part of Phase 8. Firebase browser SDK imports still require network
+access; cached balances never authorize a redemption. No production deployment,
+billing change, production staff creation or live data mutation was performed.
 
 ## Phase 7: tracking and notification center
 

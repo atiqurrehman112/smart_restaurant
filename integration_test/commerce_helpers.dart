@@ -78,6 +78,8 @@ Future<void> staffCall(
     'saveMenuItem',
     'transitionOrder',
     'confirmRestaurantPayment',
+    'updateWaiterRequest',
+    'fulfilLoyaltyReward',
   ].contains(function)) {
     throw StateError('Unsupported local test operation.');
   }
@@ -96,6 +98,39 @@ Future<void> staffCall(
     if (response.statusCode != 200) {
       throw StateError('Local menu mutation failed.');
     }
+  } finally {
+    client.close(force: true);
+  }
+}
+
+Future<String> localFixtureToken(
+  FirebaseServices services,
+  Map<String, dynamic> account,
+) async {
+  requireLocal(services);
+  final client = HttpClient();
+  try {
+    final request = await client.postUrl(
+      Uri.parse(
+        'http://10.0.2.2:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo-api-key',
+      ),
+    );
+    request.headers.contentType = ContentType.json;
+    request.write(
+      jsonEncode({
+        'email': account['email'],
+        'password': account['password'],
+        'returnSecureToken': true,
+      }),
+    );
+    final response = await request.close();
+    final result = jsonDecode(
+      await response.transform(utf8.decoder).join(),
+    ) as Map<String, dynamic>;
+    if (response.statusCode != 200) {
+      throw StateError('Local QA staff authentication failed.');
+    }
+    return result['idToken'] as String;
   } finally {
     client.close(force: true);
   }

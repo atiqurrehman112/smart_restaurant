@@ -49,6 +49,22 @@ class CustomerHomePage extends StatelessWidget {
         const SizedBox(height: 24),
         const ActiveOrdersSection(),
         const SizedBox(height: 16),
+        Wrap(
+          spacing: 12,
+          runSpacing: 8,
+          children: [
+            OutlinedButton.icon(
+              onPressed: () => Navigator.of(context).pushNamed('/assistance'),
+              icon: const Icon(Icons.support_agent),
+              label: const Text('Waiter assistance'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pushNamed('/rewards'),
+              child: const Text('Loyalty rewards'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
         const MenuSearchField(),
         const SizedBox(height: 28),
         if (state.query.trim().isNotEmpty) ...[

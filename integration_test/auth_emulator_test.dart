@@ -513,9 +513,17 @@ void main() {
         ),
       );
       await _waitFor(tester, find.text('Your notification center'));
-      await _waitFor(tester, find.textContaining('7 unread in your latest'));
+      final unreadBefore = notifications.unread;
+      expect(unreadBefore, greaterThanOrEqualTo(7));
+      await _waitFor(
+        tester,
+        find.textContaining('$unreadBefore unread in your latest'),
+      );
       await _tapOn(tester, find.text('Mark as read').first);
-      await _waitFor(tester, find.textContaining('6 unread in your latest'));
+      await _waitFor(
+        tester,
+        find.textContaining('${unreadBefore - 1} unread in your latest'),
+      );
       await _tapOn(tester, find.text('Mark all as read'));
       await _waitFor(tester, find.textContaining('0 unread in your latest'));
       await endOwnDiningFixture();
