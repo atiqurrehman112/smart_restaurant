@@ -1,6 +1,6 @@
-# Phase 10B | Owner runbook for a future free pilot
+# Phase 10C | Owner runbook for a future free pilot
 
-**Planning only.** No cloud read, write, credential issuance, deployment or billing change is approved. All console and cloud commands below are future steps requiring separate approval. Even an owner dry run contacts the selected database or Authentication service. Never substitute a production project for an emulator test. Stop if asked for billing, a payment method, a paid resource or broader permissions.
+**Planning only.** Use the [Vercel Hobby runbook](VERCEL.md) for the selected API host. The user reports providers enabled, rules and 19 indexes deployed and the dedicated account created. Verify existing configuration before proposing any changes. No cloud read, write, credential issuance, deployment or billing change is approved. All console and cloud commands below are future steps requiring separate approval. Even an owner dry run contacts the selected database or Authentication service. Never substitute a production project for an emulator test. Stop if asked for billing, a payment method, a paid resource or broader permissions.
 
 ## 1. Confirm the project and plan
 
@@ -47,7 +47,9 @@ See [Firebase IAM permissions](https://firebase.google.com/docs/projects/iam/per
 
 **Preferred credential path.** Use short-lived credentials with a trusted workload identity issuer if supported. No verified Render Free issuer or federation setup exists for this app. The current Render adapter deliberately accepts only the dedicated service account file. A federated credential needs a reviewed adapter and tests first. If keys are prohibited, stop. Never bypass an organization policy.
 
-**Conditional fallback requiring approval.** If a persistent key is separately approved, open only the dedicated account > Keys > Add key > Create new key > JSON. Use a secure operator workstation outside the repository and synced directories. Transfer it directly to Render > Environment > Secret Files as firebase-admin.json. Keep no loose copies. Never paste it into source, chat, client build defines, logs or normal environment text. Runtime path /etc/secrets/firebase-admin.json. Startup checks service account type, project, exact email smart-restaurant-api@smart-restaurant-cfc8a.iam.gserviceaccount.com and OAuth endpoint, then requests an access token before listening. Rotate on a documented schedule by installing a new secret, restarting, verifying authorized and denied operations, disabling the prior key and deleting it after verification. For suspected disclosure immediately disable the affected key, suspend the service if needed, review logs and replace credentials. Previously issued access tokens may persist until expiry.
+**Vercel credential path.** Follow the Production-only Sensitive JSON instructions in [Vercel setup](VERCEL.md). The secret file and access-token startup probe below apply only to Render.
+
+**Optional Render fallback requiring approval.** If a persistent key is separately approved, open only the dedicated account > Keys > Add key > Create new key > JSON. Use a secure operator workstation outside the repository and synced directories. Transfer it directly to Render > Environment > Secret Files as firebase-admin.json. Keep no loose copies. Never paste it into source, chat, client build defines, logs or normal environment text. Runtime path /etc/secrets/firebase-admin.json. Startup checks service account type, project, exact email smart-restaurant-api@smart-restaurant-cfc8a.iam.gserviceaccount.com and OAuth endpoint, then requests an access token before listening. Rotate on a documented schedule by installing a new secret, restarting, verifying authorized and denied operations, disabling the prior key and deleting it after verification. For suspected disclosure immediately disable the affected key, suspend the service if needed, review logs and replace credentials. Previously issued access tokens may persist until expiry.
 
 For the owner tool use a separate trusted operator session with time-limited access. Prefer impersonated ADC for a separate setup service identity with only the relevant permissions above. The operator needs permission to impersonate that specific identity. In a dedicated workstation profile with no GOOGLE_APPLICATION_CREDENTIALS override, an example after approval follows.
 
@@ -100,7 +102,11 @@ For waiter or kitchen accounts use Admin > Staff Management > Assign verified ac
 
 Auth and Firestore cannot commit together. A partial assignment stays inactive. Check records, wait two minutes for the reservation and retry the identical actor, UID, role and email. Do not change claims concurrently via the console. If identity, claims or membership changed, stop for owner review. Never force-enable a partial record.
 
-## 8. Prepare Render Free
+## 8. Prepare the API
+
+Use [Vercel Hobby](VERCEL.md) and continue with step 9.
+
+### Optional Render Free alternative
 
 After approval, connect the reviewed GitHub branch as one Node web service. Review render.yaml, select **Free**, root functions, Node 22, build npm ci --omit=dev, start npm start, health /health, automatic deployments off. No paid resources. Configure the approved secret file before launch. Use the following non-secret values.
 
@@ -125,12 +131,12 @@ Do not publish a local build. Verify HTTPS and /#/table/v1/<opaque-reference> on
 
 ## 10. Build the approved cloud clients
 
-Use the actual reviewed Render service origin without a trailing slash. Never use a private key as a build define. This example assumes the default web.app site was confirmed.
+Use the verified stable Vercel project origin without a trailing slash. Never use a private key as a build define. This example assumes the default web.app site was confirmed.
 
 ```powershell
 $hostingOrigin = 'https://smart-restaurant-cfc8a.web.app'
-$apiOrigin = Read-Host 'Verified https Render service origin'
-$defines = @('--dart-define=FIREBASE_ENV=production','--dart-define=BACKEND=render',"--dart-define=API_URL=$apiOrigin","--dart-define=QR_WEB_BASE_URL=$hostingOrigin")
+$apiOrigin = Read-Host 'Verified https Vercel production origin'
+$defines = @('--dart-define=FIREBASE_ENV=production','--dart-define=BACKEND=vercel',"--dart-define=API_URL=$apiOrigin","--dart-define=QR_WEB_BASE_URL=$hostingOrigin")
 flutter build web --release @defines
 flutter build apk --debug @defines
 ```
@@ -143,4 +149,4 @@ The APK command is for an approved internal pilot. Android release still uses de
 - Native apps can omit Origin. CORS limits browser reads only. Require verified Admin SDK token checks and active membership. Anonymous customers cannot administer, review or redeem. Revoked sessions and stale staff versions cannot authorize operations. Firestore denies direct writes to protected state. Customer reads additionally check for staff membership, which can add reads to the daily quota.
 - Express limits JSON to 64 KiB and applies a shared 600-request/minute process ceiling before verification, plus persistent per-actor business limits including ten staff assignment attempts per minute. Preflights and health are outside the ceiling. Shared limits can block legitimate customers under load or reset on restart. Account churn, direct Auth/Firestore traffic, network floods and quota exhaustion remain risks. Measure actual reads/writes and stop the pilot before exceeding Spark limits.
 - [App Check for custom backends](https://firebase.google.com/docs/app-check/custom-resource-backend) is possible but currently absent. Review provider quotas, Play Integrity, web attestation and debug isolation first. Add client token attachment, allow the App Check header in CORS and verify tokens server-side before enforcement. Never substitute it for Auth. No paid provider is approved.
-- Roll back to the last reviewed compatible Hosting release and Render commit, or suspend access if none exists. Preserve deny rules, ledgers, audit evidence, order history and credentials isolation. Disable affected staff through the protected workflow. For a compromised first admin use an audited owner recovery process, revoke refresh tokens, disable the Auth identity and make membership inactive through trusted intervention. Do not remove owner markers, erase data, downgrade rules or rerun seeds as a rollback.
+- Roll back to the last reviewed compatible Hosting release and corresponding API deployment, or suspend access if none exists. Preserve deny rules, ledgers, audit evidence, order history and credentials isolation. Disable affected staff through the protected workflow. For a compromised first admin use an audited owner recovery process, revoke refresh tokens, disable the Auth identity and make membership inactive through trusted intervention. Do not remove owner markers, erase data, downgrade rules or rerun seeds as a rollback.

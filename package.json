@@ -14,7 +14,9 @@
     "test:http": "firebase --config firebase.test.json emulators:exec --project demo-smart-restaurant-tests --only auth,firestore,storage \"node tools/test_http.mjs\"",
     "api": "node functions/server.js --local",
     "pretest:security": "dart run tools/export_sample_menu.dart",
-    "pretest:http": "dart run tools/export_sample_menu.dart"
+    "pretest:http": "dart run tools/export_sample_menu.dart",
+    "pretest:vercel": "dart run tools/export_sample_menu.dart",
+    "test:vercel": "firebase --config firebase.test.json emulators:exec --project demo-smart-restaurant-tests --only auth,firestore,storage \"node tools/test_http.mjs --vercel\""
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^6.0.0",

@@ -86,3 +86,5 @@ database_export/
 
 !functions/.env.render.example
 **/firebase-admin.json
+.vercel/
+!functions/.env.vercel.example

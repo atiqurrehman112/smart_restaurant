@@ -1,9 +1,9 @@
-﻿import { fork, spawn } from 'node:child_process';
+import { fork, spawn } from 'node:child_process';
 import { once } from 'node:events';
 
 if (process.env.FIRESTORE_EMULATOR_HOST !== '127.0.0.1:8086' ||
     process.env.FIREBASE_AUTH_EMULATOR_HOST !== '127.0.0.1:9098') throw Error('Isolated suite required.');
-const server = fork('functions/server.js',['--local','--tests']);
+const server = process.argv.includes('--vercel') ? fork('tools/serverless_test.mjs') : fork('functions/server.js',['--local','--tests']);
 try {
   await Promise.race([once(server,'message'),once(server,'exit').then(()=>{throw Error('API stopped');})]);
   const tests = spawn(process.execPath,['--test','--test-concurrency=1','test/firebase/*.test.mjs','test/http/*.test.mjs'],

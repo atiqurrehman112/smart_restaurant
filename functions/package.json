@@ -13,5 +13,9 @@
   },
   "scripts": {
     "start": "node server.js"
+  },
+  "overrides": {
+    "@firebase/database-compat": "2.1.7",
+    "@firebase/database-types": "1.0.22"
   }
 }

@@ -4,6 +4,8 @@ All 26 Firebase exports in functions/index.js and the Express adapter in functio
 
 Send Content-Type application/json, Authorization Bearer followed by a current Firebase ID token, and a single JSON object such as `{"data":{}}`. Keep credentials out of URLs. Success returns HTTP 200 with `{"result":{...}}`. Errors have an error object with status (e.g. FAILED_PRECONDITION), message and optional details such as reason or a session switch challenge. Protocol errors include 400 malformed, 401 invalid token, 403 forbidden, 404 unknown, 409 conflict, 413 oversized, 429 limited, 500 internal and 504 deadline. Express applies a shared process limit of 600 requests per minute before authentication. An interrupted response can mean a committed transaction. Check authoritative state before repeating it.
 
+The [Vercel entry](VERCEL.md) serves the same paths directly, without an /api prefix. Each warm worker has a separate request counter. Persistent limits and transaction checks remain in the services.
+
 ## Reading the inventory
 
 - C means anonymous or verified customer. V requires a verified registered customer. A, W and K mean verified admin, waiter and kitchen with current versioned staffMembers membership in the assigned restaurant. UID is always derived from verified auth. A target UID is never the actor.

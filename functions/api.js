@@ -8,8 +8,7 @@ function reject(res, error) {
   res.status(safe.httpErrorCode.status).json({error: safe.toJSON()});
 }
 
-export function createApi({auth, services, origins, timeoutMs = 30000, cloud = false, maxRequests = 600}) {
-  const app = express();
+export function createApi({app = express(), auth, services, origins, timeoutMs = 30000, cloud = false, maxRequests = 600}) {
   app.disable('x-powered-by');
   app.enable('case sensitive routing');
   app.get('/health', (_, res) => res.json({ok:true}));

@@ -23,6 +23,12 @@ Uri? backendEndpoint(
     if (mode == 'local') return Uri.http('${env.host}:5050', '');
   }
   if (env.name == 'production' &&
+      mode == 'vercel' &&
+      RegExp(r'^https://[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.vercel\.app$')
+          .hasMatch(url)) {
+    return Uri.parse(url);
+  }
+  if (env.name == 'production' &&
       mode == 'render' &&
       RegExp(r'^https://[a-z0-9][a-z0-9-]*\.onrender\.com$').hasMatch(url)) {
     return Uri.parse(url);

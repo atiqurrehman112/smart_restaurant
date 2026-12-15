@@ -22,6 +22,37 @@ void main() {
       expect(() => live.validateHosting(bad), throwsStateError);
     }
   });
+  test('Vercel requires explicit production mode and a bare HTTPS origin', () {
+    const url = 'https://smart-restaurant-demo.vercel.app';
+    expect(backendEndpoint(live, mode: 'vercel', url: url).toString(), url);
+    expect(
+      () => backendEndpoint(dev, mode: 'vercel', url: url),
+      throwsStateError,
+    );
+    expect(
+      () => backendEndpoint(live, mode: 'render', url: url),
+      throwsStateError,
+    );
+    for (final bad in [
+      '',
+      'http://demo.vercel.app',
+      'https://demo.onrender.com',
+      'https://a@b.vercel.app',
+      'https://a.b.vercel.app',
+      'https://abc-.vercel.app',
+      '$url.evil',
+      '$url/',
+      '$url/v1',
+      '$url:443',
+      '$url?x',
+      '$url#x',
+    ]) {
+      expect(
+        () => backendEndpoint(live, mode: 'vercel', url: bad),
+        throwsStateError,
+      );
+    }
+  });
   final base = Uri.parse('http://localhost:5050');
   const success = '{"result":{"saved":true}}';
   final offline = throwsA(

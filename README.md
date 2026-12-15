@@ -1,10 +1,19 @@
 # Smart Restaurant
 
+## Phase 10C - Vercel Hobby backend (local validation)
+
+The [Vercel guide](docs/VERCEL.md) is the current plan for a personal,
+non-commercial demonstration. Firebase Spark provides Auth, Firestore and
+Flutter Hosting. Vercel runs the Express API from functions/app.js.
+Render remains optional. No deployment is authorized. Use [local setup](docs/FREE_CLOUD_DEPLOYMENT.md)
+and run npm run test:vercel separately from the existing HTTP and callable tests.
+The following entries record earlier phases.
+
 ## Phase 10B - Secure provisioning (local validation only)
 
 Use the [operator runbook](docs/PRODUCTION_SETUP.md) for the Spark and Render
 Free setup plan. Cloud commands, including owner dry runs, need separate
-approval. No production setup has been performed. The default restaurant for
+approval. The default restaurant for
 future cloud clients is smart-restaurant. The emulator retains smart-restaurant-sample.
 
 The owner CLI prepares the initial restaurant or first protected administrator.
@@ -17,7 +26,7 @@ See [local validation and preview](docs/FREE_CLOUD_DEPLOYMENT.md) and the
 ## Phase 10A - Free cloud adaptation (local testing only)
 
 The feature/free-cloud-deployment branch adds an Express API sharing all 26
-operations with the callable emulator. The approved future target is Firebase
+operations with the callable emulator. The original target was Firebase
 Spark (Auth, Firestore and Hosting) plus one Render Free service. This replaces
 the earlier Blaze rollout proposal. No service has been published.
 See [local commands and rollout](docs/FREE_CLOUD_DEPLOYMENT.md) and

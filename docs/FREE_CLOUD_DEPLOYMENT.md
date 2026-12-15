@@ -1,6 +1,6 @@
-# Phase 10B · Firebase Spark and Render Free
+# Phase 10C | Firebase Spark and Vercel Hobby
 
-This branch prepares a demonstration architecture. No hosted service has been created or tested. This guide supersedes the Blaze/Functions plan in DEPLOYMENT_GUIDE for this branch. Preserve main at 76bdfc5 pending review.
+See the [current Vercel runbook](VERCEL.md) for project settings, production-only credentials and rollback. Render is an alternate option only. This branch prepares a demonstration architecture. No hosted service has been created or tested. This guide supersedes the Blaze/Functions plan in DEPLOYMENT_GUIDE for this branch. Preserve main at 76bdfc5 pending review.
 
 For the current identity, credential and initialization requirements see
 [Production setup](PRODUCTION_SETUP.md). This branch implements verified
@@ -43,11 +43,12 @@ Express binds 127.0.0.1:5050 with exact browser origins http://localhost:5001 an
 
 ### Regression commands
 
-Use the Java settings above and a clean terminal without demo host variables. Run sequentially. Tests use demo-smart-restaurant-tests, Auth 9098, Firestore 8086, Storage 9198, Functions 5003 or Express 5051. The second command reuses the Firebase scenarios, so counts overlap.
+Use the Java settings above and a clean terminal without demo host variables. Run sequentially. Tests use demo-smart-restaurant-tests, Auth 9098, Firestore 8086, Storage 9198, Functions 5003 or Express 5051. Both HTTP suites reuse the Firebase scenarios, so counts overlap.
 
 ```powershell
 npm run test:security
 npm run test:http
+npm run test:vercel
 node --test test/*.test.mjs
 dart format --output=none --set-exit-if-changed lib test integration_test
 flutter analyze
@@ -84,9 +85,9 @@ The client coalesces identical pending calls per user, refreshes once for explic
 
 Admin bypasses client rules. Preserve backend guards, versioned membership, transactional state checks, QR hashing and idempotency on both paths. Direct Firestore reads still require reviewed rules and indexes. See [security](SECURITY.md). The current stream design keeps bounded menus, order history (50), staff queues (100), role notifications (50) and read lookups in batches up to 30. Login changes dispose private scopes. Track actual read/write volume including reconnects, session validation, rate counters, analytics and notification fan-out. Query limits alone cannot guarantee quota compliance.
 
-## Future rollout only after separate approval
+## Optional Render rollout only after separate approval
 
-1. Confirm Spark in the Firebase console for smart-restaurant-cfc8a. Stop at any billing prompt. Verify the registered web and Android apps, database location, email/password and anonymous sign-in, authorized domains, verification/reset links and real inbox delivery. Review rules and indexes in source control. After approval release only firestore:rules and firestore:indexes, wait for indexes and verify deny cases. No Functions or Storage deploy. Use the owner workflow for smart-restaurant and a single protected administrator. Never import demo records.
+1. Confirm Spark in the Firebase console for smart-restaurant-cfc8a. Stop at any billing prompt. Verify the registered web and Android apps, database location, email/password and anonymous sign-in, authorized domains, verification/reset links and real inbox delivery. Review rules and indexes in source control. The user reports rules and 19 indexes deployed. Verify readiness before proposing any changes. No Functions or Storage deploy. Use the owner workflow for smart-restaurant and a single protected administrator. Never import demo records.
 2. Follow the [IAM mapping and rotation guide](PRODUCTION_SETUP.md). The current adapter requires the exact dedicated service identity and secret path. Short-lived federation needs a trusted issuer and a future adapter change. No credential is needed for emulator testing.
 3. Review render.yaml and functions/.env.render.example. Only after approval connect the existing GitHub repo to one Render Node web service on the reviewed branch, root functions, **Free**, Node 22, build npm ci --omit=dev, start npm start, health /health, automatic deployment off. Set API_MODE=render, GCLOUD_PROJECT=smart-restaurant-cfc8a, GOOGLE_APPLICATION_CREDENTIALS as above and WEB_ORIGINS as exact comma-separated default project Hosting origins without paths, spaces, wildcards or trailing slashes. Do not set emulator variables. Render supplies PORT and the service binds 0.0.0.0. Default TABLE_SESSION_MINUTES is 120. No disks, paid instances or add-ons. Confirm the actual HTTPS onrender.com URL and test CORS, token denial, revocation and all roles before exposing the client.
 4. Verify the exact Hosting domain in the Firebase console, authorize it in Auth and use it in WEB_ORIGINS. Build fresh from reviewed code with the following future-only template after setting both variables to verified origins. The API must be a direct HTTPS onrender.com service. Flutter embeds these public origins at build time. Discard any emulator build before publishing.

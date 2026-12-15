@@ -5,12 +5,17 @@
 - Workspace: `C:\Projects\smart_restaurant`; Flutter 3.50 / Dart 3.14, Material 3.
 - Targets: Android and responsive web. Preserve the Phase 1 welcome, startup
   loading/error/retry, charcoal/gold theme and bundled heading font/license.
-- Phase 10B is local-only on feature/free-cloud-deployment. Keep main at
+- Phase 10C is local-only on feature/free-cloud-deployment. Keep main at
   76bdfc5 pending review. Push validated changes only to the feature branch.
-  Firebase Spark and Render Free supersede the earlier proposed Blaze plan.
+  Firebase Spark and Vercel Hobby are for a non-commercial demo. Render is optional.
+  Follow docs/VERCEL.md. Preserve functions/app.js as the default Express export,
+  server.js as the local/Render listener and index.js as the callable adapter.
+  Never pass production secrets to preview builds. Preserve provenance checks,
+  per-actor Firestore limits and shared services. Run npm run test:vercel
+  separately from the other isolated suites.
   No deployment, billing, real credentials, production writes or fixture imports.
 - Read docs/PRODUCTION_SETUP.md. tools/owner_setup.mjs is owner-operated only.
-  Never expose it through a route, ship it to Render or run it against the cloud
+  Never expose it through a route, ship it to either HTTP host or run it against the cloud
   without separate approval, including dry runs. Tests use --isolated with the
   exact disposable project and endpoints. Do not change membership markers to
   bypass collisions or automatically mark existing accounts verified.
@@ -26,7 +31,7 @@
   Preserve transactional state, membership checks and idempotency including
   successful no-ops. Keep local ports 5050 (demo) and 5051 (tests) on loopback.
   Run npm run test:http separately after npm run test:security. Use BACKEND=local
-  only with FIREBASE_ENV=emulator. Cloud requires production, render and an
+  only with FIREBASE_ENV=emulator. Cloud requires production, vercel or render and an
   explicit HTTPS API_URL. No implicit production or transport fallback.
 - Preserve the Phase 9 release and Phases 1 through 8 including bounded QR layout,
   concurrent session refresh, private feedback, assistance and atomic loyalty.
