@@ -23,8 +23,13 @@ Future<FirebaseServices> initializeFirebase() async {
   if (_services != null) return _services!;
   const environment = FirebaseEnvironment.configured;
   environment.validate();
+  environment.validateHosting(const String.fromEnvironment('QR_WEB_BASE_URL'));
   final endpoint = backendEndpoint(environment);
   final production = DefaultFirebaseOptions.currentPlatform;
+  if (!environment.isEmulator &&
+      production.projectId != 'smart-restaurant-cfc8a') {
+    throw StateError('Unexpected Firebase project.');
+  }
   final name = environment.isEmulator
       ? 'smart-restaurant-development'
       : '[DEFAULT]';
@@ -45,6 +50,9 @@ Future<FirebaseServices> initializeFirebase() async {
   final app = existing.isNotEmpty
       ? existing.first
       : await Firebase.initializeApp(name: name, options: options);
+  if (app.options.projectId != options.projectId) {
+    throw StateError('Firebase environment mismatch.');
+  }
   final auth = FirebaseAuth.instanceFor(app: app);
   final firestore = FirebaseFirestore.instanceFor(app: app);
   final functions = endpoint == null

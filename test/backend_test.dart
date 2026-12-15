@@ -9,6 +9,19 @@ import 'package:smart_restaurant/core/services/backend.dart';
 void main() {
   const dev = FirebaseEnvironment('emulator');
   const live = FirebaseEnvironment('production');
+  test('cloud and demo catalogues stay separate and only verified QR origins are configured', () {
+    expect(dev.restaurantId, 'smart-restaurant-sample');
+    expect(live.restaurantId, 'smart-restaurant');
+    live.validateHosting('https://smart-restaurant-cfc8a.web.app');
+    for (final bad in [
+      '',
+      'http://localhost:5001',
+      'https://unrelated.web.app',
+      'https://smart-restaurant-cfc8a.web.app/path',
+    ]) {
+      expect(() => live.validateHosting(bad), throwsStateError);
+    }
+  });
   final base = Uri.parse('http://localhost:5050');
   const success = '{"result":{"saved":true}}';
   final offline = throwsA(

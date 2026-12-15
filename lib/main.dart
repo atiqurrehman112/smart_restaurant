@@ -1,3 +1,4 @@
+import 'core/config/firebase_environment.dart';
 import 'features/management/staff_repository.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -23,7 +24,10 @@ void main() {
       createAuth: () =>
           FirebaseAuthRepository(services.auth, services.firestore),
       createTables: () => FirebaseTableRepository(services.functions),
-      createMenu: () => FirestoreMenuRepository(services.firestore),
+      createMenu: () => FirestoreMenuRepository(
+        services.firestore,
+        restaurantId: FirebaseEnvironment.configured.restaurantId,
+      ),
       createOrders: () =>
           FirebaseOrderRepository(services.firestore, services.functions),
       createNotifications: () =>

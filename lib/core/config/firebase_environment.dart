@@ -9,6 +9,22 @@ class FirebaseEnvironment {
   );
   static const demoProjectId = 'demo-smart-restaurant';
 
+  String get restaurantId => switch (name) {
+    'production' => 'smart-restaurant',
+    'emulator' => 'smart-restaurant-sample',
+    _ => throw StateError('Unknown Firebase environment.'),
+  };
+
+  void validateHosting(String origin) {
+    if (!isEmulator &&
+        !const {
+          'https://smart-restaurant-cfc8a.web.app',
+          'https://smart-restaurant-cfc8a.firebaseapp.com',
+        }.contains(origin)) {
+      throw StateError('Configure the verified Hosting origin.');
+    }
+  }
+
   final String name;
   final String androidHost;
   bool get isEmulator => name == 'emulator';

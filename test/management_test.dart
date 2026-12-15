@@ -238,6 +238,26 @@ void main() {
             }
             await tester.tap(find.text('Staff Management').first);
             await tester.pumpAndSettle();
+            await tester.ensureVisible(find.text('Assign verified account'));
+            await tester.tap(find.text('Assign verified account'));
+            await tester.pumpAndSettle();
+            expect(find.text('Firebase UID'), findsOneWidget);
+            await tester.ensureVisible(find.text('Confirm assignment'));
+            await tester.tap(find.text('Confirm assignment'));
+            await tester.pumpAndSettle();
+            expect(find.text('Enter a valid UID.'), findsOneWidget);
+            await tester.enterText(
+              find.byType(TextFormField).first,
+              'employee01',
+            );
+            await tester.enterText(
+              find.byType(TextFormField).last,
+              'staff@example.test',
+            );
+            await tester.ensureVisible(find.text('Confirm assignment'));
+            await tester.tap(find.text('Confirm assignment'));
+            await tester.pumpAndSettle();
+            expect(repo.calls, contains('inviteRestaurantStaff'));
             await tester.ensureVisible(find.text('Create development staff'));
             await tester.tap(find.text('Create development staff'));
             await tester.pumpAndSettle();

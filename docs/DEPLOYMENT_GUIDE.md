@@ -72,6 +72,8 @@ On the phone confirm the demo banner, sign-up, verification, guest linking, perm
 
 ## Production rollout plan
 
+**Historical Phase 9 proposal.** Do not follow the Blaze or Functions deployment steps below on the free-cloud branch. Use [Phase 10B production setup](PRODUCTION_SETUP.md) and the existing Android signing guidance. No deployment is approved.
+
 **Planning only.** The user must approve billing separately before any billing
 change and approve the target, release and deployment window before any
 production changes. No live action is authorized by this guide. Never publish

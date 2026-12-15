@@ -29,6 +29,9 @@ export async function checkAuthAccount(auth) {
   // as staff before any mutation, including payment-linked rewards.
   try {
     const account = await getAuth().getUser(auth.uid);
+    if (account.customClaims?.role && account.customClaims.role !== (auth.token.role ?? 'customer')) {
+      fail('permission-denied', 'Sign in again after an account change.');
+    }
     if (account.disabled) fail('permission-denied', 'This account is disabled.');
   } catch (error) {
     if (error.code === 'auth/user-not-found') fail('unauthenticated', 'Sign in again.');

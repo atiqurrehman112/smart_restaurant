@@ -1,5 +1,19 @@
 # Smart Restaurant
 
+## Phase 10B - Secure provisioning (local validation only)
+
+Use the [operator runbook](docs/PRODUCTION_SETUP.md) for the Spark and Render
+Free setup plan. Cloud commands, including owner dry runs, need separate
+approval. No production setup has been performed. The default restaurant for
+future cloud clients is smart-restaurant. The emulator retains smart-restaurant-sample.
+
+The owner CLI prepares the initial restaurant or first protected administrator.
+Admin > Staff Management > Assign verified account requires a matching UID,
+verified email and a waiter or kitchen role. The existing emulator-only account
+creator remains separate. Public signup never assigns privileges.
+See [local validation and preview](docs/FREE_CLOUD_DEPLOYMENT.md) and the
+[updated API reference](docs/API_REFERENCE.md). Earlier phase entries are historical.
+
 ## Phase 10A - Free cloud adaptation (local testing only)
 
 The feature/free-cloud-deployment branch adds an Express API sharing all 26

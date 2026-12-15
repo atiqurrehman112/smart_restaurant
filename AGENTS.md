@@ -5,10 +5,21 @@
 - Workspace: `C:\Projects\smart_restaurant`; Flutter 3.50 / Dart 3.14, Material 3.
 - Targets: Android and responsive web. Preserve the Phase 1 welcome, startup
   loading/error/retry, charcoal/gold theme and bundled heading font/license.
-- Phase 10A is local-only on feature/free-cloud-deployment. Keep main at
+- Phase 10B is local-only on feature/free-cloud-deployment. Keep main at
   76bdfc5 pending review. Push validated changes only to the feature branch.
   Firebase Spark and Render Free supersede the earlier proposed Blaze plan.
-  No deployment, billing, real credentials, fixture imports or cloud invitations.
+  No deployment, billing, real credentials, production writes or fixture imports.
+- Read docs/PRODUCTION_SETUP.md. tools/owner_setup.mjs is owner-operated only.
+  Never expose it through a route, ship it to Render or run it against the cloud
+  without separate approval, including dry runs. Tests use --isolated with the
+  exact disposable project and endpoints. Do not change membership markers to
+  bypass collisions or automatically mark existing accounts verified.
+- Keep smart-restaurant in cloud and smart-restaurant-sample in development.
+  Use verified UID plus matching email for employee assignment. Preserve custom
+  claims and version checks. Reserve inactive membership before Auth operations,
+  finalize after rechecks and refuse changes to protected or pending accounts.
+  Cloud origins, identity and credential checks must fail closed. Never attach
+  Admin credentials to client builds. Run node --test test/*.test.mjs as well.
 - See docs/FREE_CLOUD_DEPLOYMENT.md and docs/API_REFERENCE.md. Keep both
   adapters on functions/services.js. HTTP must verify revoked/disabled accounts
   and use only trusted token claims. Never trust CORS as authorization.
@@ -198,9 +209,9 @@
   manual counter confirmations, not online transactions/refunds/loyalty credits.
 - All admin/owner records are protected from UI/API access/role changes, preserving
   the last administrator. Only waiter/kitchen accounts can be created/modified.
-  Invitations are strict demo/loopback-emulator-only verified development fixtures
-  with local password-reset actions. Never return passwords/action tokens or adopt
-  existing customer identities. Production onboarding is not enabled.
+  New account creation is restricted to local emulator fixtures. Existing
+  verified accounts can be assigned by authorized admins through the UID path
+  only. Never expose passwords, action tokens or a user-directory search.
 - Disable/version membership before Auth changes and token revocation. Old tokens
   immediately lose protected access; partial cross-service failures remain blocked.
   Retry to synchronize. Use Staff Management, not Auth-console-only disabling, for
@@ -294,8 +305,8 @@
 - Auth and profile creation are separate operations. Preserve existing identities
   after partial failures; recover profiles on login instead of creating new users.
 - `tools/provision_emulator_staff.mjs` is strictly loopback-emulator-only. It must
-  reject production endpoints and require user-supplied test passwords. Never add
-  a production staff provisioner or hardcoded administrator credentials.
+  reject production endpoints and require user-supplied test passwords. Never reuse
+  the fixture provisioner in cloud or hardcode administrator credentials.
 - Do not print passwords, tokens, private keys, service account files or raw
   startup errors. Never put private credentials in repository files.
 

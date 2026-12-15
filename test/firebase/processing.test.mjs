@@ -211,3 +211,57 @@ test('reserved identifiers fail validation before protected menu/quote operation
     await denied(f.guest.call('createCheckoutQuote',{...f.draft,lines:[{...f.draft.lines[0],itemId:id}]}),'invalid-argument');
   }
 });
+
+test('existing verified staff assignment preserves claims, is auditable, and never reassigns membership', async () => {
+  const rid='onboard-'+randomUUID();
+  await db.doc('restaurants/'+rid).set({active:true});
+  const admin=await client('admin',rid), outsider=await client('admin','outside-'+rid);
+  const auth=adminAuth(server);
+  const email=randomUUID()+'@example.test';
+  const {uid}=await auth.createUser({email,emailVerified:true});
+  await auth.setCustomUserClaims(uid,{language:'ur'});
+  const data={uid,email,role:'waiter'};
+  const assign=(who,extra={})=>who.call('inviteRestaurantStaff',{...data,...extra});
+  await denied(assign(await client()),'permission-denied');
+  await denied(assign(await client('kitchen',rid)),'permission-denied');
+  await denied(assign(await client('waiter',rid)),'permission-denied');
+  await denied(assign(admin,{uid:admin.uid}),'permission-denied');
+  await denied(assign(admin,{role:'admin'}),'permission-denied');
+  await denied(assign(admin,{restaurantId:'other'}),'invalid-argument');
+  assert.equal((await assign(admin)).state,'assigned');
+  assert.equal((await assign(admin)).state,'unchanged');
+  assert.deepEqual((await auth.getUser(uid)).customClaims,{language:'ur',role:'waiter',restaurantId:rid,staffVersion:1});
+  assert.equal((await db.collection('auditLogs').where('targetUid','==',uid).where('action','==','staff.assignment.completed').get()).size,1);
+  await db.doc('restaurants/outside-'+rid).set({active:true});
+  await denied(assign(outsider),'failed-precondition');
+  await denied(assign(admin,{role:'kitchen'}),'failed-precondition');
+  await admin.call('setStaffAccess',{uid,role:'waiter',active:false});
+  await denied(assign(admin),'failed-precondition');
+  assert.equal((await auth.getUser(uid)).customClaims.language,'ur');
+  assert.equal((await db.doc('staffMembers/'+uid).get()).data().active,false);
+});
+test('unverified, incorrect, protected and disabled identities cannot be onboarded',async()=>{
+  const rid='blocked-'+randomUUID();
+  await db.doc('restaurants/'+rid).set({active:true});
+  const admin=await client('admin',rid);
+  const auth=adminAuth(server);
+  const email=randomUUID()+'@example.test';
+  const {uid}=await auth.createUser({email});
+  const assign=(address=email)=>admin.call('inviteRestaurantStaff',{uid,email:address,role:'kitchen'});
+  await denied(assign(),'failed-precondition');
+  assert.equal((await auth.getUser(uid)).emailVerified,false);
+  await auth.updateUser(uid,{emailVerified:true,disabled:true});
+  await denied(assign(),'failed-precondition');
+  await auth.updateUser(uid,{disabled:false});
+  await denied(assign('mismatch@example.test'),'failed-precondition');
+  await auth.setCustomUserClaims(uid,{role:'admin',restaurantId:rid});
+  await denied(assign(),'failed-precondition');
+  await auth.setCustomUserClaims(uid,null);
+  const ref=db.doc('staffMembers/'+uid);
+  assert.equal((await ref.get()).exists,false);
+  await ref.create({uid,role:'admin',restaurantId:rid,protected:true,active:true});
+  await denied(assign(),'failed-precondition');
+  assert.equal((await ref.get()).data().role,'admin');
+  await db.doc('staffMembers/'+admin.uid).update({active:false});
+  await denied(assign(),'permission-denied');
+});

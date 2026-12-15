@@ -44,6 +44,7 @@ service cloud.firestore {
     }
     function diningCustomer(uid) {
       return owner(uid) && request.auth.token.get('role', 'customer') == 'customer'
+        && !exists(/databases/$(database)/documents/staffMembers/$(uid))
         && (request.auth.token.get('email_verified', false) == true
           || request.auth.token.firebase.sign_in_provider == 'anonymous');
     }

@@ -8,7 +8,7 @@ function reject(res, error) {
   res.status(safe.httpErrorCode.status).json({error: safe.toJSON()});
 }
 
-export function createApi({auth, services, origins, timeoutMs = 30000}) {
+export function createApi({auth, services, origins, timeoutMs = 30000, cloud = false, maxRequests = 600}) {
   const app = express();
   app.disable('x-powered-by');
   app.enable('case sensitive routing');
@@ -31,6 +31,15 @@ export function createApi({auth, services, origins, timeoutMs = 30000}) {
     }
     next();
   });
+  // Bound verification and parsing work before touching Auth or Firestore.
+  // Per-process guard only. Persistent actor limits remain in the services.
+  let resetAt = 0, requests = 0;
+  app.use((req,res,next) => {
+    const now = Date.now();
+    if (now >= resetAt) { resetAt = now + 60000; requests = 0; }
+    if (++requests > maxRequests) return reject(res,new HttpsError('resource-exhausted','Retry later.'));
+    next();
+  });
   app.use(express.json({limit:'64kb', inflate:false}));
   app.post('/v1/:operation', async (req,res) => {
     const name = req.params.operation;
@@ -43,7 +52,8 @@ export function createApi({auth, services, origins, timeoutMs = 30000}) {
     }
     const bearer = /^Bearer ([\w.-]+)$/.exec(req.get('authorization') ?? '');
     const invalid = new HttpsError('unauthenticated','Sign in again.');
-    if (!bearer) throw invalid;
+    if (!bearer || bearer[1].length > 8192) throw invalid;
+    if (cloud && !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(bearer[1])) throw invalid;
     let token;
     try {
       token = await auth.verifyIdToken(bearer[1], true);

@@ -1,6 +1,11 @@
-# Phase 10A · Firebase Spark and Render Free
+# Phase 10B · Firebase Spark and Render Free
 
 This branch prepares a demonstration architecture. No hosted service has been created or tested. This guide supersedes the Blaze/Functions plan in DEPLOYMENT_GUIDE for this branch. Preserve main at 76bdfc5 pending review.
+
+For the current identity, credential and initialization requirements see
+[Production setup](PRODUCTION_SETUP.md). This branch implements verified
+staff assignment, cloud menu selection and a separate owner command.
+A cloud dry run still requires approval.
 
 ## What changes
 
@@ -81,9 +86,9 @@ Admin bypasses client rules. Preserve backend guards, versioned membership, tran
 
 ## Future rollout only after separate approval
 
-1. Confirm Spark in the Firebase console for smart-restaurant-cfc8a. Stop at any billing prompt. Verify the registered web and Android apps, database location, email/password and anonymous sign-in, authorized domains, verification/reset links and real inbox delivery. Review rules and indexes in source control. After approval release only firestore:rules and firestore:indexes, wait for indexes and verify deny cases. No Functions or Storage deploy. Prepare reviewed restaurant data and an owner membership with matching claims separately. The menu still selects smart-restaurant-sample. Decide the real restaurant ID and migration before use. Never import demo records.
-2. Establish a server identity. Prefer a short-lived workload identity federation configuration with a trusted external issuer and limited subject if supported. No Render issuer or federation has been established. Otherwise require separate approval for a dedicated least-privilege service account and a server-only secret file. Scope Firestore access to required document operations and Firebase Auth to account lookup and required staff updates/revocation. Review exact IAM permissions in staging. Never grant Owner, Editor or broad project administration. Keep the credential configuration at /etc/secrets/firebase-admin.json via Render Secret Files, outside the repo and Flutter builds. For rotation install a replacement, restart, verify authorized and denied requests, revoke the old credential and review audit logs. Never print the file or add it to a dotenv file. No credential is needed locally.
-3. Review render.yaml and functions/.env.render.example. Only after approval connect the existing GitHub repo to one Render Node web service on the reviewed branch, root functions, **Free**, Node 22, build npm ci --omit=dev, start npm start, health /health, automatic deployment off. Set API_MODE=render, GCLOUD_PROJECT=smart-restaurant-cfc8a, GOOGLE_APPLICATION_CREDENTIALS as above and WEB_ORIGINS as exact comma-separated HTTPS origins without paths, spaces, wildcards or trailing slashes. Do not set emulator variables. Render supplies PORT and the service binds 0.0.0.0. Default TABLE_SESSION_MINUTES is 120. No disks, paid instances or add-ons. Confirm the actual HTTPS onrender.com URL and test CORS, token denial, revocation and all roles before exposing the client.
+1. Confirm Spark in the Firebase console for smart-restaurant-cfc8a. Stop at any billing prompt. Verify the registered web and Android apps, database location, email/password and anonymous sign-in, authorized domains, verification/reset links and real inbox delivery. Review rules and indexes in source control. After approval release only firestore:rules and firestore:indexes, wait for indexes and verify deny cases. No Functions or Storage deploy. Use the owner workflow for smart-restaurant and a single protected administrator. Never import demo records.
+2. Follow the [IAM mapping and rotation guide](PRODUCTION_SETUP.md). The current adapter requires the exact dedicated service identity and secret path. Short-lived federation needs a trusted issuer and a future adapter change. No credential is needed for emulator testing.
+3. Review render.yaml and functions/.env.render.example. Only after approval connect the existing GitHub repo to one Render Node web service on the reviewed branch, root functions, **Free**, Node 22, build npm ci --omit=dev, start npm start, health /health, automatic deployment off. Set API_MODE=render, GCLOUD_PROJECT=smart-restaurant-cfc8a, GOOGLE_APPLICATION_CREDENTIALS as above and WEB_ORIGINS as exact comma-separated default project Hosting origins without paths, spaces, wildcards or trailing slashes. Do not set emulator variables. Render supplies PORT and the service binds 0.0.0.0. Default TABLE_SESSION_MINUTES is 120. No disks, paid instances or add-ons. Confirm the actual HTTPS onrender.com URL and test CORS, token denial, revocation and all roles before exposing the client.
 4. Verify the exact Hosting domain in the Firebase console, authorize it in Auth and use it in WEB_ORIGINS. Build fresh from reviewed code with the following future-only template after setting both variables to verified origins. The API must be a direct HTTPS onrender.com service. Flutter embeds these public origins at build time. Discard any emulator build before publishing.
 
 ```powershell
@@ -98,9 +103,21 @@ flutter build web --release --no-web-resources-cdn --dart-define=FIREBASE_ENV=pr
 - [Render Free](https://render.com/docs/free) can sleep after 15 minutes idle and shares 750 free instance hours per workspace per month. Cold starts, outbound usage limits and service suspension are possible. [Port binding](https://render.com/docs/web-services) and [Blueprint](https://render.com/docs/blueprint-spec) must be confirmed at setup.
 - [Firestore](https://firebase.google.com/docs/firestore/quotas) free allocation includes 1 GiB storage, 50,000 reads, 20,000 writes and 20,000 deletes daily and 10 GiB monthly outbound. Budget retention for expired quotes and rate metadata without assuming paid TTL or backups.
 - [Hosting](https://firebase.google.com/docs/hosting/usage-quotas-pricing) lists 10 GB storage and 10 GB/month transfer. [Auth](https://firebase.google.com/docs/auth/limits) lists 1,000 verification and 150 reset emails per day on Spark. Recheck limits before piloting. Do not enable billing to handle exhaustion.
-- Cloud staff invitations remain blocked because local onboarding uses emulator-only account and reset APIs. Review an alternative, a trusted owner bootstrap, App Check or equivalent abuse controls, retention, privacy, monitoring and signing before release. No production credentials, signed tokens, live email, Render sleep behavior or HTTPS site have been validated. Prior phone validation applies to Phase 9 only.
+- Verified employee assignment is supported. Creating new accounts from the dashboard is emulator-only. Live provisioning, IAM, real email, App Check, anti-abuse capacity, retention and signing remain pilot decisions. Prior phone validation applies to Phase 9 only.
 
-## Local validation on 15 December 2026
+## Phase 10B local validation on 15 December 2026
+
+| Suite | Result |
+|---|---|
+| Flutter | 168 tests passed. Mobile and desktop admin forms exercise both assignment paths. Static analysis clean |
+| Firebase callable and rules | 92 passed, 0 skipped on the clean rerun |
+| Express and rules | 96 passed, 0 skipped. Includes the same 92 scenarios plus four protocol tests |
+| Node | 8 passed, including unsafe CLI arguments, origin and credential guards, unsigned tokens and throttling |
+| Web | Release build passed with FIREBASE_ENV=emulator and BACKEND=local |
+
+These are 364 passing test executions across overlapping suites. During the first callable run a clock gap exceeding two hours was recorded in a hospitality case and the runner stalled. Only the isolated test process was stopped. A full rerun on fresh isolated emulators passed. Both suites execute the owner CLI against demo-smart-restaurant-tests and regenerate the static menu first. Local registrations and all eight bundled photos were checked. No live project, mailbox, IAM permissions, Render deployment, production token, domain or billing state was tested. No new device or interactive Chrome runs were performed for 10B.
+
+## Phase 10A local validation on 15 December 2026
 
 | Check | Result |
 |---|---|

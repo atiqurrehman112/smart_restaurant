@@ -45,6 +45,7 @@ class FirebaseStaffRepository implements StaffRepository {
         'permission-denied' || 'unauthenticated' => 'Staff access is unavailable. Sign in again or contact your administrator.',
         'invalid-argument' =>
           'Check the fields and provide a clear reason where required.',
+        'failed-precondition' when name == 'inviteRestaurantStaff' => 'Check the verified UID, email and membership. For an interrupted assignment wait two minutes and retry the same details.',
         'failed-precondition' => 'The record changed or is not eligible. Refresh before retrying. Payments require a served order; completion also requires payment.',
         'already-exists' => 'This email or action already exists. Existing accounts cannot be reassigned.',
         'resource-exhausted' => 'Too many requests. Wait a minute and retry.',

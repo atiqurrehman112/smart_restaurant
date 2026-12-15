@@ -1,3 +1,4 @@
+import { provisionVerified } from './verified_membership.js';
 import { randomBytes } from 'node:crypto';
 import { getAuth } from 'firebase-admin/auth';
 import { input, text, validId, fail, stamp, rate } from './commerce_security.js';
@@ -33,7 +34,14 @@ export function createStaffService(db) {
   }
   return {
     async inviteRestaurantStaff(auth, data) {
-      const user = await staffActor(db, auth, ['admin']); emulatorOnly(); input(data, ['displayName', 'email', 'role']);
+      const user = await staffActor(db, auth, ['admin']);
+      if (data && Object.hasOwn(data, 'uid')) {
+        input(data, ['uid','email','role']);
+        await rate(db, user.uid, 'staff-assignment', 10);
+        return provisionVerified(db, getAuth(), {actor:user, restaurantId:user.restaurantId,
+          uid:data.uid, email:data.email, role:data.role});
+      }
+      emulatorOnly(); input(data, ['displayName', 'email', 'role']);
       const displayName = text(data.displayName, 80), email = text(data.email, 254).toLowerCase();
       if (!['waiter', 'kitchen'].includes(data.role) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail('invalid-argument', 'Enter a valid staff email and a waiter or kitchen role.');
       await rate(db, user.uid, 'staff-invite', 10);
@@ -62,7 +70,7 @@ export function createStaffService(db) {
       const ref = db.doc(`staffMembers/${data.uid}`);
       const version = await db.runTransaction(async tx => {
         await membership(tx, db, user); const old = (await tx.get(ref)).data();
-        if (!old || old.restaurantId !== user.restaurantId || old.protected || old.role === 'admin' || data.uid === user.uid) fail('permission-denied', 'Administrator/owner accounts and other restaurants are protected.');
+        if (!old || old.provisioning === 'pending' || old.invitation === 'pending' || old.restaurantId !== user.restaurantId || old.protected || old.role === 'admin' || data.uid === user.uid) fail('permission-denied', 'Administrator/owner accounts and other restaurants are protected.');
         const next = old.version + 1;
         tx.update(ref, { active: false, role: data.role, version: next, updatedAt: stamp() });
         tx.create(db.collection('auditLogs').doc(), { actorUid: user.uid, restaurantId: user.restaurantId, targetUid: data.uid, action: 'staff.access.changed', role: data.role, active: data.active, createdAt: stamp() });
@@ -72,7 +80,8 @@ export function createStaffService(db) {
       // be retried; no rollback can accidentally restore old staff permissions.
       const admin = getAuth();
       await admin.revokeRefreshTokens(data.uid);
-      await admin.setCustomUserClaims(data.uid, { role: data.role, restaurantId: user.restaurantId, staffVersion: version });
+      const account = await admin.getUser(data.uid);
+      await admin.setCustomUserClaims(data.uid, { ...account.customClaims, role: data.role, restaurantId: user.restaurantId, staffVersion: version });
       await admin.updateUser(data.uid, { disabled: !data.active });
       await db.runTransaction(async tx => {
         await membership(tx, db, user); const current = (await tx.get(ref)).data();
