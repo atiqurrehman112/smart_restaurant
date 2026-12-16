@@ -1,0 +1,9 @@
+{
+  "name": "smart-restaurant-jwks-jose-bridge",
+  "private": true,
+  "version": "1.0.0",
+  "main": "index.cjs",
+  "dependencies": {
+    "jose-esm": "npm:jose@6.3.1"
+  }
+}

@@ -14,6 +14,12 @@
   per-actor Firestore limits and shared services. Run npm run test:vercel
   separately from the other isolated suites.
   No deployment, billing, real credentials, production writes or fixture imports.
+- Deployed 0846f6b crashed when jwks-rsa required ESM-only jose. Keep the
+  private dynamic import adapter and locked upstream jose alias together.
+  Node 22 clean installs passed the disabled-interop smoke. Rerun the commands
+  in docs/VERCEL.md on dependency changes. Preserve the restricted runtime in
+  tools/test_http.mjs. Local health checks cannot establish hosted recovery.
+  The owner manually deploys the reviewed feature branch.
 - Read docs/PRODUCTION_SETUP.md. tools/owner_setup.mjs is owner-operated only.
   Never expose it through a route, ship it to either HTTP host or run it against the cloud
   without separate approval, including dry runs. Tests use --isolated with the

@@ -1,5 +1,15 @@
 # Smart Restaurant
 
+## Vercel runtime fix
+
+The user reported that deployed revision 0846f6b failed before /health.
+CommonJS jwks-rsa attempted to require ESM-only jose when Node 22 had
+require(ESM) disabled. A private adapter now dynamically imports the same
+jose 6.3.1 for key conversion. Firebase authentication checks are unchanged.
+Clean installs and a local traced bundle passed the restricted-runtime smoke.
+See [validation and manual deployment](docs/VERCEL.md) for the existing API.
+Hosted recovery remains unverified until the owner deploys the new revision.
+
 ## Phase 10C - Vercel Hobby backend (local validation)
 
 The [Vercel guide](docs/VERCEL.md) is the current plan for a personal,

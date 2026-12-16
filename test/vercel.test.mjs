@@ -60,3 +60,14 @@ test('serverless export refuses test emulators even on a preview with test flags
   assert.match(result.stderr,/Local mode unavailable/);
   assert.doesNotMatch(result.stderr+result.stdout,/invalid-test-placeholder/);
 });
+
+test('serverless cold start and JWKS work with require(ESM) disabled', () => {
+  const result = spawnSync(process.execPath,[
+    '--no-experimental-require-module','../test/vercel_runtime_smoke.mjs'
+  ], {
+    cwd:'functions', encoding:'utf8', timeout:30000,
+    env:{SystemRoot:process.env.SystemRoot, PATH:process.env.PATH}
+  });
+  assert.equal(result.status,0,result.error?.message ?? result.stderr);
+  assert.match(result.stdout,/health 200, protected route 401/);
+});
