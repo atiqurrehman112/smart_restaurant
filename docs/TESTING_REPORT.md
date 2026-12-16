@@ -1,3 +1,56 @@
+# Phase 12 Android release preparation · 16 December 2026
+
+The owner reports that the Phase 11 UI passed physical Android review and
+was published to Firebase Hosting. This is separate from the Phase 12 checks
+below. No device was installed, removed or launched in this run.
+
+## Build and signing evidence
+
+| Check | Observed result |
+| --- | --- |
+| flutter build apk --debug with emulator defines | Passed. The standard output is a local emulator build. |
+| ARM64 release APK and release AAB without credentials | Both stopped at :app:requireReleaseSigning with the expected missing password error. |
+| Offline Gradle split APK and bundle dry run | The sideload version property reached Gradle. Signing guard, R8, APK packaging and bundle signing tasks were scheduled only. |
+| :app:compileFlutterBuildRelease with production defines for ARM64 | **Blocked** by Windows Application Control at gen_snapshot.exe. Code Integrity events 3033 and 3077 matched the compiler at 20:31:32 local time. No security settings changed. |
+| Material icons before the compiler block | Subsetter reduced the font from 1,645,184 to 14,188 bytes. This is an uncompressed font measurement, not a release APK size. |
+| Owner signing and installation | Pending approved compiler environment, key creation or recovery, backup, signing, fingerprint comparison and physical validation. |
+
+The rebuilt emulator debug APK and preserved Phase 11 cloud debug APK were
+each **211,191,426 bytes (201.4 MiB)**. AAPT reported Smart Restaurant,
+`com.smartrestaurant.smart_restaurant`, version `1.0.0-rc.1`, code 9,
+debuggable, with arm64-v8a, armeabi-v7a and x86_64 libraries. Both passed
+apksigner v2 verification with this **debug** certificate:
+
+```text
+SHA-256 a9ecd99d5b5cb7d0d6a4458cd5d42d09246a5896756e0e42ae43a8a2d07c009d
+SHA-1   70f483fcc49e0ccb975bf3e82f87091134a59a89
+```
+
+Native libraries occupied 139,548,936 bytes across three ABIs in the debug APK.
+The eight 1000 × 750 food JPEGs total 1,108,420 bytes on disk. They were
+retained without another lossy encode. The signed ARM64, universal, other
+split APKs and AAB do not yet have measured sizes or verified fingerprints.
+The proposed release name and code are 1.0.0 and 10. See the
+[owner instructions](DEPLOYMENT_GUIDE.md#phase-12-android-signing).
+
+## Local regression checks
+
+- Dart formatting checked 122 files with zero changes. Flutter analysis was clean.
+- Flutter tests passed 192/192. Node tests passed 15/15 including the release
+  configuration check and all four PowerShell build plans.
+- Isolated Firebase rules and callable tests passed 92/92.
+- Local Express HTTP tests passed 96/96.
+- Local Vercel entry-point tests passed 96/96. The five suites total 491
+  test executions, including shared behavior tested through multiple adapters.
+- The offline APK verifier rejected the emulator debug APK both with a
+  mismatched signer and with its real debug signer. The positive release
+  verification path needs the owner's signed APK.
+
+No production calls were needed for these checks. There was no production
+deployment, credential creation, Play publication or release signing.
+
+---
+
 # Local candidate validation · 14–15 December 2026
 
 **Version 1.0.0-rc.1+9** on Windows 11 with Flutter 3.50, Dart 3.14, Chrome and Android API 37. Baseline b90ce2c. All results below concern emulator builds. No production deployment, billing change, FCM registration or production test account was requested or performed.

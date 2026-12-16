@@ -1,5 +1,21 @@
 # Smart Restaurant project guidelines
 
+## Phase 12 Android signing safeguards
+
+- The owner confirmed Phase 11 physical Android validation and Firebase
+  Hosting deployment. Preserve the UI, application ID, Firebase and Vercel
+  endpoints. Keep all work on feature/free-cloud-deployment.
+- See docs/DEPLOYMENT_GUIDE.md and docs/TESTING_REPORT.md. The proposed
+  1.0.0+10 is a build override only. Keep normal debug and emulator builds
+  independent of signing. Release APKs and bundles must fail closed.
+- Only the owner may create or handle the external PKCS12 key and enter
+  credentials interactively. Never retrieve secrets, use command-line
+  passwords or commit signing material. Use -Plan for credential-free checks.
+  Do not substitute a debug certificate or weaken Windows security to build.
+- Verify the actual release signer, version, ABI, size and on-device upgrade
+  path before distribution. Never uninstall an existing application without
+  approval. No Play publication, redeployment or production changes.
+
 ## Phase 11 mobile review
 
 - The owner reports the previous cloud release is live. Keep this redesign

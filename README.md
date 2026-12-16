@@ -1,5 +1,25 @@
 # Smart Restaurant
 
+## Phase 12 Android release preparation
+
+The owner reports that Phase 11 passed physical Android review and is live on
+[Firebase Hosting](https://smart-restaurant-cfc8a.web.app). The approved UI,
+Vercel API, Firebase configuration and package ID are unchanged.
+
+The proposed signed build is **1.0.0+10**. The default remains
+`1.0.0-rc.1+9` until approval. Preview the ARM64 plan without credentials:
+
+```powershell
+.\tools\build_android_release.ps1 -Target Arm64 -Plan
+```
+
+Release builds require the owner's external PKCS12 identity. There is no
+debug-key fallback. Windows Application Control blocked ARM64 AOT compilation
+on this machine. No signed release artifact is available yet. See the
+[owner procedure](docs/DEPLOYMENT_GUIDE.md#phase-12-android-signing) for
+secure creation, backup, builds, signature verification and installation,
+and [validation results](docs/TESTING_REPORT.md) for remaining checks.
+
 ## Phase 11 mobile review
 
 The customer home now puts the connected table, active orders and four table
@@ -9,7 +29,8 @@ staff queues adapt to narrow screens. The original dome and food photos remain.
 
 See [Phase 11 review and reproduction steps](docs/PHASE_11.md). Test with
 emulators first. The separate cloud debug APK connects to live services and
-is for owner review only. Publishing the redesign requires separate approval.
+was for owner review only. The owner subsequently confirmed physical review
+and Hosting deployment. No further publication is authorized.
 
 ## Vercel runtime fix
 

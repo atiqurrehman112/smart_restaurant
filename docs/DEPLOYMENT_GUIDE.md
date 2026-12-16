@@ -1,5 +1,193 @@
 # Local release candidate and future deployment
 
+## Phase 12 Android signing
+
+The owner confirmed Phase 11 on physical Android and published the web UI.
+Keep `com.smartrestaurant.smart_restaurant`. The project default remains
+`1.0.0-rc.1+9`. The build helper proposes `1.0.0+10` via explicit flags only.
+Before using it, confirm code 10 is unused and above any previous distribution.
+If a release certificate already exists, **recover it instead of generating a
+replacement**. Debug APKs do not establish the release identity.
+
+**Stop before key creation or signing until the owner approves.** This PC
+blocked the Flutter ARM64 release compiler through Windows Application Control.
+Have the system administrator verify SDK provenance and review the Code
+Integrity events, or use a trusted build workstation permitted to run the
+official SDK. Do not turn off security controls, rename tools to bypass policy
+or add blanket exclusions. Resolve this before bringing a private key to the
+build machine. See [test evidence](TESTING_REPORT.md).
+
+For an administrator-approved workstation, use this **compile-only** check
+from the repository root before key creation. Use a fresh console with no
+signing credentials, a working Android JDK and dependencies from
+`flutter pub get`. It compiles Dart and assets for ARM64 without assembling,
+signing, installing or launching the app. Stop on any error.
+
+```powershell
+$defines = @(
+    'FIREBASE_ENV=production',
+    'BACKEND=vercel',
+    'API_URL=https://smart-restaurant-api-theta.vercel.app',
+    'QR_WEB_BASE_URL=https://smart-restaurant-cfc8a.web.app'
+) | ForEach-Object { [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($_)) }
+Push-Location android
+try {
+    .\gradlew.bat :app:compileFlutterBuildRelease '-Ptarget-platform=android-arm64' '-Ptree-shake-icons=true' "-Pdart-defines=$($defines -join ',')"
+    if ($LASTEXITCODE -ne 0) { throw 'Release compiler check failed.' }
+} finally {
+    Pop-Location
+}
+```
+
+### 1. Create the signing identity once, locally
+
+Use a private interactive PowerShell window under the Windows account that
+will build the app. Do not use screen sharing, shell tracing, transcription,
+chat, project files or command-line password arguments. Choose a long unique
+password in a password manager. The PKCS12 container and private key use the
+same password. The alias is public. Certificate subject fields are public too.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$jdk = 'C:\Program Files\Android\Android Studio\jbr\bin'
+$folder = Join-Path $HOME '.smart-restaurant\signing'
+$key = Join-Path $folder 'release.p12'
+if (Test-Path -LiteralPath $folder) { throw 'Inspect existing signing storage. Never overwrite it.' }
+New-Item -ItemType Directory -Path $folder -Force | Out-Null
+$sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+icacls.exe $folder /inheritance:r /grant:r "*${sid}:(OI)(CI)F"
+if ($LASTEXITCODE -ne 0) { throw 'Cannot secure directory.' }
+& "$jdk\keytool.exe" -genkeypair -keystore $key -storetype PKCS12 -alias smart-restaurant-release -keyalg RSA -keysize 3072 -sigalg SHA256withRSA -validity 10950
+if ($LASTEXITCODE -ne 0) { throw 'Key creation did not complete.' }
+& "$jdk\keytool.exe" -list -v -keystore $key -storetype PKCS12 -alias smart-restaurant-release
+```
+
+Answer the prompts directly in keytool. Record the public SHA-256 certificate
+fingerprint separately. Never send the key or password. The local path must
+be outside the checkout and any synced folder. Keep the disk encrypted.
+
+### 2. Back up before distribution
+
+Continue in the same shell. Connect a private, encrypted removable drive.
+Replace E: with the verified drive letter. Use a new destination and compare
+file hashes without printing the key. Validate the backup with keytool and
+compare its certificate fingerprint to the original.
+
+```powershell
+$backup = 'E:\SmartRestaurant-release-10.p12'
+[IO.File]::Copy($key, $backup, $false)
+if ((Get-FileHash $key).Hash -ne (Get-FileHash $backup).Hash) { throw 'Backup mismatch.' }
+& "$jdk\keytool.exe" -list -v -keystore $backup -storetype PKCS12 -alias smart-restaurant-release
+if ($LASTEXITCODE -ne 0) { throw 'Backup verification failed.' }
+```
+
+Disconnect the drive. Keep a second encrypted offline copy in another secure
+location. Keep the recovery password separately. Losing the signing identity
+can prevent future updates to sideloaded installations.
+
+### 3. Select a production build
+
+From the reviewed repository root run `flutter pub get` before credentials
+are present. Review the plan with `-Plan`, which neither signs nor builds.
+Run only the desired target after approval. ARM64 suits the RMX3830.
+
+```powershell
+.\tools\build_android_release.ps1 -Target Arm64 -Plan
+.\tools\build_android_release.ps1 -Target Arm64
+.\tools\build_android_release.ps1 -Target Universal
+.\tools\build_android_release.ps1 -Target Split
+.\tools\build_android_release.ps1 -Target Bundle
+```
+
+Each build uses a masked local prompt. The helper supplies
+`SMART_RESTAURANT_SIGNING_PASSWORD` temporarily to the Flutter/Gradle
+process tree, disables Gradle daemon reuse and configuration caching for the
+invocation, then clears the variable. A process environment is plaintext in
+memory. Use only trusted dependencies and a private Windows account. Do not
+use setx, verbose logs, build scans or a persistent environment file.
+No password is a Dart define. The app uses these public defines only:
+
+```text
+FIREBASE_ENV=production
+BACKEND=vercel
+API_URL=https://smart-restaurant-api-theta.vercel.app
+QR_WEB_BASE_URL=https://smart-restaurant-cfc8a.web.app
+```
+
+| Target | Expected file under build/app/outputs |
+| --- | --- |
+| Arm64 | flutter-apk/app-arm64-v8a-release.apk |
+| Universal | flutter-apk/app-release.apk |
+| Split | flutter-apk/app-{armeabi-v7a,arm64-v8a,x86_64}-release.apk |
+| Bundle | bundle/release/app-release.aab |
+
+Each split is a standalone APK for its ABI. The helper requests the same
+version code for local sideloads to avoid Flutter's usual ABI offsets.
+Verify it on the actual outputs. Do not upload these APKs together to Play.
+The AAB is for future review only. A failed build may leave older outputs.
+Keep R8 mapping files privately with the matching successful release.
+
+### 4. Verify and install carefully
+
+Use a fresh output after a successful build. Repeat for every intended APK.
+Check the ID, label, version, ABI, absence of the debuggable flag, successful
+signature verification and a SHA-256 signer digest matching keytool
+(ignore colons and case). File SHA-256 is a separate artifact checksum.
+
+```powershell
+$bt = 'C:\Android\Sdk\build-tools\36.0.0'
+$apk = 'build\app\outputs\flutter-apk\app-arm64-v8a-release.apk'
+$expected = Read-Host 'Public release certificate SHA-256 from keytool'
+.\tools\verify_android_release.ps1 -Apk $apk -Abi arm64-v8a -ExpectedSigner $expected
+if (!$?) { throw 'Do not install this APK.' }
+# Optional independent inspection
+& "$bt\apksigner.bat" verify --verbose --print-certs $apk
+if ($LASTEXITCODE -ne 0) { throw 'Invalid APK signature.' }
+& "$bt\aapt.exe" dump badging $apk | Select-String '^package:|^application-label:|^application-debuggable|^native-code:'
+Get-Item $apk | Select-Object Name,Length,LastWriteTime
+Get-FileHash $apk -Algorithm SHA256
+```
+
+For other APKs change the path and pass `-Abi Universal`, `-Abi armeabi-v7a`
+or `-Abi x86_64`. Only use the trusted Android SDK tools. The offline
+verification helper checks the proposed version, application ID, architecture
+and public signer. It never installs anything.
+
+For an AAB use `jarsigner.exe -verify -verbose -certs` and
+`keytool.exe -printcert -jarfile` with the bundle path. Check the signature,
+signer and warnings. A self-signed local certificate is not a public trust
+chain. Future Play App Signing may have a different distribution certificate
+from the upload key. Review Firebase certificate restrictions separately
+before any future registration changes. Never install an AAB directly.
+
+**Existing debug installs cannot be updated with a differently signed
+release APK.** Use a separate clean device first. On the same phone, link any
+anonymous identity, verify recovery access and settle outstanding requests.
+Uninstalling can erase local data, pending recovery metadata and anonymous
+access. Only the owner can decide to remove the previous app manually.
+Do not force replacements, downgrade version codes or wipe a device.
+
+```powershell
+$adb = 'C:\Android\Sdk\platform-tools\adb.exe'
+& $adb devices -l
+$phone = Read-Host 'Approved device serial'
+& $adb -s $phone shell getprop ro.product.cpu.abilist
+& $adb -s $phone shell pm path com.smartrestaurant.smart_restaurant
+# Only after confirming the device, signature and absence of an existing app
+& $adb -s $phone install $apk
+```
+
+Use `install -r` only for an approved update with a compatible signing
+certificate and version. Verify the signed release on hardware before
+distribution. Production builds connect to live services. Do not create
+test orders or change live data without approval.
+
+References: [Flutter Android release](https://docs.flutter.dev/deployment/android),
+[Android signing](https://developer.android.com/studio/publish/app-signing),
+[Java keytool](https://docs.oracle.com/en/java/javase/21/docs/specs/man/keytool.html).
+
+## Historical Phase 9 emulator release
+
 **Version 1.0.0-rc.1+9** targets the local demo emulator suite. The Android artifact is a debug APK. The release-mode web bundle is compiled for the emulator backend. Neither is approved for public distribution.
 
 ## Build and verify
@@ -159,32 +347,9 @@ guest sign-in, paste, camera scanning, table identity, expiry and revocation
 before printing a batch. Do not rotate occupied tables during the cutover.
 Regeneration invalidates old invitations and sessions.
 
-### 6. Configure Android release signing and build
+### 6. Android signing
 
-The current Gradle release block uses the debug key. After separate key
-approval, obtain or create a protected upload keystore, back it up securely
-and configure Play App Signing. Follow [Flutter release signing](https://docs.flutter.dev/deployment/android)
-to load private properties in android/app/build.gradle.kts, assign the
-release signing configuration and fail if credentials are missing. Verify
-upload and Play app-signing fingerprints separately. Register the appropriate
-app-signing fingerprints for Firebase services that require them. Keep the
-package ID unchanged and choose an unused version code above the published
-one. Test on a dedicated device to avoid replacing a differently signed app.
-
-Only after these prerequisites and approvals, build from a reviewed tag in
-a separate release workspace. Replace the example domain first. These build
-commands overwrite local outputs and do not publish anything.
-
-```powershell
-$base = 'https://order.example.com'
-if ($base -eq 'https://order.example.com') { throw 'Set the approved HTTPS origin first.' }
-flutter build web --release --no-web-resources-cdn --dart-define=FIREBASE_ENV=production --dart-define=QR_WEB_BASE_URL=$base
-flutter build appbundle --release --dart-define=FIREBASE_ENV=production --dart-define=QR_WEB_BASE_URL=$base
-```
-
-Verify artifact hashes, release signature, version, project IDs and the absence
-of emulator routing. Use a Play internal track to validate the installed
-Play-signed app over a normal network without USB forwarding.
+Use the [Phase 12 procedure](#phase-12-android-signing) above.
 
 ### 7. Pilot, monitor and roll back
 

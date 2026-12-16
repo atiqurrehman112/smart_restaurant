@@ -7,6 +7,38 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// The owner supplies a single PKCS12 password for one build process.
+// Never load key.properties or use a developer's debug identity for release.
+val releasePassword = providers.environmentVariable("SMART_RESTAURANT_SIGNING_PASSWORD")
+    .orNull?.takeUnless { it.isBlank() }
+val releaseStore = File(System.getProperty("user.home"), ".smart-restaurant/signing/release.p12")
+val signingError = when {
+    providers.gradleProperty("android.injected.signing.store.file").isPresent ->
+        "Injected signing overrides are not supported."
+    releasePassword == null -> "Missing owner signing password."
+    !releaseStore.isFile || !releaseStore.canRead() -> "Missing or unreadable owner release.p12."
+    releaseStore.toPath().toRealPath().startsWith(rootDir.parentFile.toPath().toRealPath()) ->
+        "The signing key must be outside the repository."
+    else -> null
+}
+
+val requireReleaseSigning = tasks.register("requireReleaseSigning") {
+    val problem = signingError
+    doLast {
+        if (problem != null) {
+            throw GradleException("Release signing blocked: $problem See docs/DEPLOYMENT_GUIDE.md.")
+        }
+    }
+}
+
+// Check the actual task graph, including aggregate builds and app bundles.
+tasks.configureEach {
+    if (name in setOf("preReleaseBuild", "validateSigningRelease", "packageRelease",
+            "packageReleaseBundle", "signReleaseBundle")) {
+        dependsOn(requireReleaseSigning)
+    }
+}
+
 android {
     namespace = "com.smartrestaurant.smart_restaurant"
     compileSdk = flutter.compileSdkVersion
@@ -18,7 +50,6 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.smartrestaurant.smart_restaurant"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
@@ -32,11 +63,21 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        create("release") {
+            storeFile = releaseStore
+            storeType = "PKCS12"
+            keyAlias = "smart-restaurant-release"
+            storePassword = releasePassword
+            keyPassword = releasePassword
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = true
+            isShrinkResources = true
         }
     }
 }
