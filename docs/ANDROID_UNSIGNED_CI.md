@@ -1,7 +1,11 @@
 # Phase 12 · Linux compilation and owner signing
 
-**Pending approval.** No runner has been started and no release key is needed
-to review these files. Version 1.0.0+10 is a proposal. The debug default is
+**Retry pending separate approval.** The owner approved 1.0.0+10 and
+the first build. [Run 49893161731](https://github.com/atiqurrehman112/smart_restaurant/actions/runs/49893161731)
+failed at Java compilation and uploaded nothing. Keep the original
+`ci/phase12-arm64-10` branch intact. Do not rerun or recreate it.
+The next proposal uses a distinct, owner-approved creation event only.
+No release key is needed to review these files. The debug default is
 still 1.0.0-rc.1+9. The owner confirmed the deployed Phase 11 UI. No client
 screen, database configuration or server operation changes in this step.
 
@@ -31,7 +35,7 @@ screen, database configuration or server operation changes in this step.
    GitHub [manual dispatch](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_dispatch)
    needs the workflow on the default branch for the initial UI run. Leave
    main untouched. The workflow listens only for a push creating
-   `ci/phase12-arm64-10`. The job requires this public repository's ID,
+   `ci/phase12-arm64-10-r2`. The job requires this public repository's ID,
    the owner actor ID, an owner trigger, no force/delete and attempt one.
    Feature pushes, pull requests and ordinary branch updates do not build.
    Recreating the branch could trigger another run. Never recreate it or
@@ -45,7 +49,7 @@ git fetch origin
 if ($LASTEXITCODE) { throw 'Cannot verify origin.' }
 $sha = Read-Host 'Approved full commit SHA'
 if ($sha -notmatch '^[a-f0-9]{40}$' -or $sha -ne (git rev-parse origin/feature/free-cloud-deployment)) { throw 'Review the exact feature tip.' }
-$ref = 'refs/heads/ci/phase12-arm64-10'
+$ref = 'refs/heads/ci/phase12-arm64-10-r2'
 $existing = git ls-remote origin $ref
 if ($LASTEXITCODE -or $existing) { throw 'Stop and review the build ref.' }
 # This push triggers the approved build. Do not run during preparation.
@@ -63,6 +67,12 @@ revision 2, Build Tools 36.0.0 and NDK 28.2.13676358. Gradle 9.5.0 uses
 the distribution checksum in the disposable checkout. AGP 9.3.1, Kotlin
 2.4.20 and pubspec.lock stay pinned. The hosted image itself and remote
 Maven resolution are not byte-for-byte reproducibility guarantees.
+
+On Flutter 3.50, plain pub get generates a registrant including the
+development-only integration test plugin. A release build with --no-pub
+would reuse that file even though Gradle excludes the test dependency.
+The corrected workflow runs release configuration with --pub first, checks
+that the lockfile is unchanged and checks the registrant before compilation.
 
 Flutter uses release AOT, R8, resource shrinking, icon subsetting, ARM64
 only and version code 10 without ABI offsets. It uses FIREBASE_ENV=production,

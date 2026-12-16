@@ -1,3 +1,19 @@
+# Phase 12 first hosted attempt · 17 December 2026
+
+[Run 49893161731](https://github.com/atiqurrehman112/smart_restaurant/actions/runs/49893161731/job/153759291569)
+used revision 493356f, owner push, attempt one, ubuntu-24.04. Toolchain
+and lock resolution passed. Java compilation failed because the generated
+registrant referenced IntegrationTestPlugin while Gradle excluded the dev
+dependency. Package verification and upload were skipped. Zero artifacts.
+
+In an isolated copy of the reviewed source, locked pub get produced six
+registrations. Release --no-pub retained all six. Release --config-only
+--pub produced the five production registrations and debug restored six.
+The proposed sequence preserved all five in the subsequent release
+configuration, generated 1.0.0+10 and left pubspec.lock unchanged. This is
+a configuration check, not a successful Linux release build. Node tests
+passed 17/17. The revised workflow requires separate approval.
+
 # Phase 12 Linux workflow preparation · 17 December 2026
 
 Local only. No Actions run, app artifact download, signing or device test.

@@ -1,7 +1,7 @@
 name: Phase 12 unsigned Android ARM64
 on:
   push:
-    branches: [ci/phase12-arm64-10]
+    branches: [ci/phase12-arm64-10-r2]
 
 permissions:
   contents: read
@@ -34,6 +34,18 @@ jobs:
 
       - name: Resolve only locked packages
         run: flutter pub get --enforce-lockfile
+
+      - name: Regenerate Android plugins in release mode
+        run: |
+          # Plain pub get registers dev plugins. --no-pub reuses that file.
+          flutter build apk --release --config-only --pub --target-platform=android-arm64 --split-per-abi
+          git diff --exit-code -- pubspec.lock
+          registrant=android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java
+          grep -q 'FlutterFirebaseAuthPlugin' "$registrant"
+          if grep -q 'IntegrationTestPlugin' "$registrant"; then
+            echo "::error::Test plugin found in release registrant"
+            exit 1
+          fi
 
       - name: Compile without any signing identity
         env:

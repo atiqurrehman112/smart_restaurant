@@ -92,8 +92,12 @@ can prevent future updates to sideloaded installations.
 
 ### 3. Select a production build
 
-From the reviewed repository root run `flutter pub get` before credentials
-are present. Review the plan with `-Plan`, which neither signs nor builds.
+From the reviewed repository root run `flutter pub get --enforce-lockfile`
+then `flutter build apk --release --config-only --pub` before credentials
+are present. Verify `git diff --exit-code -- pubspec.lock` succeeds. Repeat
+that release configuration after any debug build or ordinary pub get so the
+local --no-pub helper does not reuse the test plugin registration.
+Review the plan with `-Plan`, which neither signs nor builds.
 Run only the desired target after approval. ARM64 suits the RMX3830.
 
 ```powershell
