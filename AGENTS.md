@@ -2,6 +2,12 @@
 
 ## Phase 12 Android signing safeguards
 
+- Read docs/ANDROID_UNSIGNED_CI.md. Only the restricted hosted Linux
+  assembleRelease ARM64 job may produce an unsigned APK. Keep signing local.
+  Confirm free usage and obtain approval before creating the build-only
+  branch. Never rerun, recreate the branch or introduce signing secrets.
+  Verify the approved SHA, APK digest and metadata before local alignment.
+
 - The owner confirmed Phase 11 physical Android validation and Firebase
   Hosting deployment. Preserve the UI, application ID, Firebase and Vercel
   endpoints. Keep all work on feature/free-cloud-deployment.

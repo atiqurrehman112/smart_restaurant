@@ -7,12 +7,42 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// A single, isolated Linux build may omit signing. These are build guardrails,
+// not proof of identity. The owner must check the run and APK before signing.
+val unsignedRequest = providers.environmentVariable("SMART_RESTAURANT_CI_UNSIGNED").orNull
+val unsignedCi = unsignedRequest == "arm64-10"
+if (unsignedRequest != null) {
+    val required = mapOf(
+        "GITHUB_ACTIONS" to "true",
+        "GITHUB_REPOSITORY" to "atiqurrehman112/smart_restaurant",
+        "GITHUB_REPOSITORY_ID" to "1494229687",
+        "GITHUB_ACTOR_ID" to "234456683",
+        "GITHUB_REF" to "refs/heads/ci/phase12-arm64-10",
+        "GITHUB_EVENT_NAME" to "push",
+        "RUNNER_ENVIRONMENT" to "github-hosted",
+        "RUNNER_OS" to "Linux",
+    )
+    check(unsignedCi && System.getProperty("os.name") == "Linux" &&
+        required.all { (key, value) -> System.getenv(key) == value } &&
+        !providers.environmentVariable("SMART_RESTAURANT_SIGNING_PASSWORD").isPresent &&
+        !providers.gradleProperty("android.injected.signing.store.file").isPresent
+    ) { "Unsigned release refused outside the dedicated credential-free CI job." }
+}
+
 // The owner supplies a single PKCS12 password for one build process.
 // Never load key.properties or use a developer's debug identity for release.
 val releasePassword = providers.environmentVariable("SMART_RESTAURANT_SIGNING_PASSWORD")
     .orNull?.takeUnless { it.isBlank() }
 val releaseStore = File(System.getProperty("user.home"), ".smart-restaurant/signing/release.p12")
 val signingError = when {
+    unsignedCi -> {
+        val tasksRequested = gradle.startParameter.taskNames.map { it.substringAfterLast(':') }
+        if (tasksRequested == listOf("assembleRelease") &&
+            providers.gradleProperty("target-platform").orNull == "android-arm64" &&
+            providers.gradleProperty("split-per-abi").orNull == "true" &&
+            providers.gradleProperty("force-version-code-ignoring-abi").orNull == "true"
+        ) null else "CI only permits the ARM64 release APK."
+    }
     providers.gradleProperty("android.injected.signing.store.file").isPresent ->
         "Injected signing overrides are not supported."
     releasePassword == null -> "Missing owner signing password."
@@ -43,6 +73,10 @@ android {
     namespace = "com.smartrestaurant.smart_restaurant"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
+    if (unsignedCi) {
+        buildToolsVersion = "36.0.0"
+        check(compileSdk == 36 && flutter.targetSdkVersion == 36 && ndkVersion == "28.2.13676358")
+    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -75,7 +109,7 @@ android {
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = if (unsignedCi) null else signingConfigs.getByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
         }

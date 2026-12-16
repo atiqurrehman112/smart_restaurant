@@ -2,6 +2,11 @@
 
 ## Phase 12 Android release preparation
 
+The [unsigned ARM64 Linux build proposal](docs/ANDROID_UNSIGNED_CI.md)
+needs owner approval before creating a build branch. No signing secrets
+belong in GitHub. Verify the approved run and APK locally before a separate
+signing decision. Normal release builds still require owner credentials.
+
 The owner reports that Phase 11 passed physical Android review and is live on
 [Firebase Hosting](https://smart-restaurant-cfc8a.web.app). The approved UI,
 Vercel API, Firebase configuration and package ID are unchanged.

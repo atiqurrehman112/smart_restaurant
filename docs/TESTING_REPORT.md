@@ -1,3 +1,16 @@
+# Phase 12 Linux workflow preparation · 17 December 2026
+
+Local only. No Actions run, app artifact download, signing or device test.
+Flutter analysis and format checks were clean. Flutter passed 192 tests
+and Node passed 16. The earlier backend suites below were not repeated.
+Offline Gradle preReleaseBuild rejected missing credentials and rejected the
+CI opt-in outside the hosted runner. preDebugBuild passed. The existing
+debug APK hash was unchanged. Workflow YAML, shell and PowerShell syntax
+were checked locally. A non-executable Android SDK fixture exercised the
+unsigned verifier, wrong digest rejection and 16 KiB zip alignment. It is
+not a release build. Hosted compilation, R8 output, APK metadata, final
+size, SHA-256, release certificate and installation remain unverified.
+
 # Phase 12 Android release preparation · 16 December 2026
 
 The owner reports that the Phase 11 UI passed physical Android review and

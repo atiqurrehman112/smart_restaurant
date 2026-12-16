@@ -2,6 +2,11 @@
 
 ## Phase 12 Android signing
 
+For the Windows compiler block see the [proposed Linux-only ARM64 build
+and local signing procedure](ANDROID_UNSIGNED_CI.md). It replaces the local
+compiler check and build step only after approval. Use the key creation and
+backup instructions here only with separate owner authorization.
+
 The owner confirmed Phase 11 on physical Android and published the web UI.
 Keep `com.smartrestaurant.smart_restaurant`. The project default remains
 `1.0.0-rc.1+9`. The build helper proposes `1.0.0+10` via explicit flags only.
