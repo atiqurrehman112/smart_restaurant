@@ -93,6 +93,15 @@ class _FoodDetailsScreenState extends State<FoodDetailsScreen> {
           const SizedBox(width: 12),
         ],
       ),
+      bottomNavigationBar: item == null || !_dock
+          ? null
+          : SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                child: _action(item, cart),
+              ),
+            ),
       body: SafeArea(
         child: item == null
             ? const CustomerMessage(
@@ -100,7 +109,7 @@ class _FoodDetailsScreenState extends State<FoodDetailsScreen> {
                 message: 'This dish is no longer on the menu.',
               )
             : SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
                 child: Center(
@@ -114,7 +123,9 @@ class _FoodDetailsScreenState extends State<FoodDetailsScreen> {
                             ClipRRect(
                               borderRadius: BorderRadius.circular(24),
                               child: AspectRatio(
-                                aspectRatio: 1.18,
+                                aspectRatio: constraints.maxWidth >= 850
+                                    ? 1.18
+                                    : 1.82,
                                 child: FoodPhoto(asset: item.imageAsset),
                               ),
                             ),
@@ -142,7 +153,7 @@ class _FoodDetailsScreenState extends State<FoodDetailsScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
                                   photo,
-                                  const SizedBox(height: 28),
+                                  const SizedBox(height: 18),
                                   content,
                                 ],
                               );
@@ -156,30 +167,13 @@ class _FoodDetailsScreenState extends State<FoodDetailsScreen> {
   }
 
   Widget _content(MenuItem item, CartController cart) {
-    final total =
-        (item.priceMinor +
-            item.options
-                .where(
-                  (option) =>
-                      option.id == _sizeId || _addOns.contains(option.id),
-                )
-                .fold<int>(
-                  0,
-                  (price, option) => price + option.priceDeltaMinor,
-                )) *
-        _quantity;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          item.available ? 'MADE TO ORDER' : 'CURRENTLY UNAVAILABLE',
-          style: Theme.of(context).textTheme.labelSmall,
-        ),
-        const SizedBox(height: 12),
-        Text(
           item.name,
           style: Theme.of(context).textTheme.headlineMedium
-              ?.copyWith(fontSize: 34),
+              ?.copyWith(fontSize: 26),
         ),
         const SizedBox(height: 14),
         Text(item.description, style: Theme.of(context).textTheme.bodyLarge),
@@ -202,7 +196,7 @@ class _FoodDetailsScreenState extends State<FoodDetailsScreen> {
         if (item.sizes.isNotEmpty) ...[
           const SizedBox(height: 28),
           const SectionHeading('Choose your size'),
-          const Text('Select one available size.'),
+
           const SizedBox(height: 10),
           Wrap(
             spacing: 10,
@@ -218,7 +212,7 @@ class _FoodDetailsScreenState extends State<FoodDetailsScreen> {
                           _error = null;
                         })
                       : null,
-                  padding: const EdgeInsets.all(10),
+                  padding: const EdgeInsets.all(6),
                 ),
             ],
           ),
@@ -242,7 +236,7 @@ class _FoodDetailsScreenState extends State<FoodDetailsScreen> {
                           _error = null;
                         })
                       : null,
-                  padding: const EdgeInsets.all(10),
+                  padding: const EdgeInsets.all(6),
                 ),
             ],
           ),
@@ -266,7 +260,7 @@ class _FoodDetailsScreenState extends State<FoodDetailsScreen> {
           controller: _notes,
           enabled: item.available,
           maxLength: CartController.maxNotesLength,
-          minLines: 2,
+          minLines: 1,
           maxLines: 4,
           decoration: const InputDecoration(
             labelText: 'Special instructions (optional)',
@@ -274,6 +268,34 @@ class _FoodDetailsScreenState extends State<FoodDetailsScreen> {
           ),
         ),
         const SizedBox(height: 16),
+        if (!_dock) _action(item, cart),
+      ],
+    );
+  }
+
+  bool get _dock =>
+      MediaQuery.viewInsetsOf(context).bottom == 0 &&
+      MediaQuery.sizeOf(context).width < 850 &&
+      MediaQuery.sizeOf(context).height > 520 &&
+      MediaQuery.textScalerOf(context).scale(16) < 25;
+  Widget _action(MenuItem item, CartController cart) {
+    final total =
+        (item.priceMinor +
+            item.options
+                .where(
+                  (option) =>
+                      option.id == _sizeId || _addOns.contains(option.id),
+                )
+                .fold<int>(
+                  0,
+                  (price, option) => price + option.priceDeltaMinor,
+                )) *
+        _quantity;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
         if (_error != null)
           Semantics(
             liveRegion: true,

@@ -69,41 +69,54 @@ class _ActiveOrdersSectionState extends State<ActiveOrdersSection> {
           );
         }
         final orders = snapshot.data!;
+        if (orders.isEmpty) return const SizedBox.shrink();
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const SizedBox(height: 20),
+            const SizedBox(height: 12),
             Text(
               'Your active orders',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            Text(
-              orders.isEmpty
-                  ? 'No active orders. Explore the menu whenever you’re ready.'
-                  : 'Latest 20 active orders · live updates',
+              style: Theme.of(context).textTheme.titleMedium,
             ),
             for (final order in orders)
               Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${order.number} · ${order.tableLabel}',
-                        style: Theme.of(context).textTheme.titleMedium,
+                child: Row(
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.only(left: 14),
+                      child: Icon(
+                        Icons.receipt_long_outlined,
+                        color: Color(0xff91dab6),
                       ),
-                      Text(
-                        '${statusTitle(order.status)} · ${DateTime.now().difference(order.createdAt).inMinutes.clamp(0, 999999)} min since submission',
+                    ),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 12, 14, 2),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${order.number} · ${order.tableLabel}',
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                            Text(
+                              '${statusTitle(order.status)} · ${DateTime.now().difference(order.createdAt).inMinutes.clamp(0, 999999)} min since submission',
+                            ),
+                            TextButton.icon(
+                              icon: const Icon(
+                                Icons.arrow_forward_rounded,
+                                size: 18,
+                              ),
+                              onPressed: () =>
+                                  Navigator.of(context)
+                                      .pushNamed('/order', arguments: order.id),
+                              label: Text('Track Order ${order.number}'),
+                            ),
+                          ],
+                        ),
                       ),
-                      TextButton(
-                        onPressed: () =>
-                            Navigator.of(context)
-                                .pushNamed('/order', arguments: order.id),
-                        child: Text('Track Order ${order.number}'),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
           ],

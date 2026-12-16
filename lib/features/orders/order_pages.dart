@@ -21,51 +21,57 @@ class OrderSummary extends StatelessWidget {
   final int subtotal, charges, total;
   final String instructions;
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      for (final item in items)
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                spacing: 16,
+  Widget build(BuildContext context) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final item in items)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    '${item.quantity} × ${item.name}',
-                    style: Theme.of(context).textTheme.titleMedium,
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    spacing: 16,
+                    children: [
+                      Text(
+                        '${item.quantity} × ${item.name}',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      Text(formatMoney(item.totalMinor)),
+                    ],
                   ),
-                  Text(formatMoney(item.totalMinor)),
+                  if (item.options.isNotEmpty) Text(item.options),
+                  if (item.notes.isNotEmpty)
+                    Text('Preparation note: ${item.notes}'),
                 ],
               ),
-              if (item.options.isNotEmpty) Text(item.options),
-              if (item.notes.isNotEmpty)
-                Text('Preparation note: ${item.notes}'),
-            ],
+            ),
+          if (instructions.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Text('Order instructions: $instructions'),
+            ),
+          const Divider(),
+          Text('Subtotal · ${formatMoney(subtotal)}'),
+          const SizedBox(height: 8),
+          Text('Charges · ${formatMoney(charges)}'),
+          const SizedBox(height: 16),
+          Text(
+            'Total · ${formatMoney(total)}',
+            style: Theme.of(context).textTheme.titleLarge
+                ?.copyWith(color: Theme.of(context).colorScheme.primary),
           ),
-        ),
-      if (instructions.isNotEmpty)
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          child: Text('Order instructions: $instructions'),
-        ),
-      const Divider(),
-      Text('Subtotal · ${formatMoney(subtotal)}'),
-      const SizedBox(height: 8),
-      Text('Charges · ${formatMoney(charges)}'),
-      const SizedBox(height: 16),
-      Text(
-        'Total · ${formatMoney(total)}',
-        style: Theme.of(context).textTheme.headlineSmall,
+          const SizedBox(height: 12),
+          const Text(
+            'Payment at restaurant. No online payment has been collected.',
+          ),
+        ],
       ),
-      const SizedBox(height: 12),
-      const Text(
-        'Payment at restaurant. No online payment has been collected.',
-      ),
-    ],
+    ),
   );
 }
 

@@ -28,7 +28,7 @@ class CustomerShell extends StatelessWidget {
     final state = CustomerScope.of(context);
     final size = MediaQuery.sizeOf(context);
     final textSize = MediaQuery.textScalerOf(context).scale(16);
-    final wide = size.width >= 1000 && textSize <= 19;
+    final wide = size.width >= 1100 && textSize <= 18;
     final compact = size.width < 410 || textSize > 20;
     final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Scaffold(
@@ -50,20 +50,20 @@ class CustomerShell extends StatelessWidget {
                       : compact
                       ? 12
                       : 20,
-                  vertical: compact ? 8 : 14,
+                  vertical: wide ? 12 : 5,
                 ),
                 child: Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 1280),
                     child: Row(
                       children: [
-                        const BrandMark(size: 38),
+                        const BrandMark(size: 34),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Text(
                             'Smart Restaurant',
                             style: Theme.of(context).textTheme.headlineMedium
-                                ?.copyWith(fontSize: compact ? 19 : 24),
+                                ?.copyWith(fontSize: wide ? 23 : 18),
                           ),
                         ),
                         if (wide)
@@ -89,12 +89,12 @@ class CustomerShell extends StatelessWidget {
                                 label: Text(labels[tab.index]),
                               ),
                             ),
-                        if (!wide && !compact)
+                        if (!wide && state.tab == CustomerTab.home)
                           IconButton(
-                            tooltip: 'Open profile',
+                            tooltip: 'Loyalty rewards',
                             onPressed: () =>
-                                state.selectTab(CustomerTab.profile),
-                            icon: const Icon(Icons.person_outline_rounded),
+                                Navigator.of(context).pushNamed('/rewards'),
+                            icon: const Icon(Icons.workspace_premium_outlined),
                           ),
                         const NotificationBell(),
                       ],
@@ -108,9 +108,9 @@ class CustomerShell extends StatelessWidget {
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
                 padding: EdgeInsets.fromLTRB(
-                  wide ? 36 : 20,
-                  wide ? 32 : 24,
-                  wide ? 36 : 20,
+                  wide ? 36 : 16,
+                  wide ? 28 : 12,
+                  wide ? 36 : 16,
                   40,
                 ),
                 child: Center(
@@ -162,8 +162,12 @@ class CustomerShell extends StatelessWidget {
           ? null
           : NavigationBar(
               selectedIndex: state.tab.index,
-              labelBehavior:
-                  NavigationDestinationLabelBehavior.onlyShowSelected,
+              labelBehavior: textSize > 19 || size.width < 350
+                  ? NavigationDestinationLabelBehavior.onlyShowSelected
+                  : NavigationDestinationLabelBehavior.alwaysShow,
+              height: textSize > 22 ? 78 : 70,
+              backgroundColor: AppTheme.surface,
+              indicatorColor: AppTheme.gold.withValues(alpha: .13),
               onDestinationSelected: (index) =>
                   state.selectTab(CustomerTab.values[index]),
               destinations: [
@@ -180,11 +184,13 @@ class CustomerShell extends StatelessWidget {
 
   Widget _icon(CustomerTab tab, int quantity) => tab == CustomerTab.cart
       ? Badge(
+          backgroundColor: AppTheme.gold,
+          textColor: AppTheme.charcoal,
           isLabelVisible: quantity > 0,
           label: Text('$quantity'),
-          child: Icon(icons[tab.index], size: 21),
+          child: Icon(icons[tab.index], size: 24),
         )
-      : Icon(icons[tab.index], size: 21);
+      : Icon(icons[tab.index], size: 24);
 
   Widget _page(CustomerController state) {
     if (state.tab == CustomerTab.profile) return const CustomerProfilePage();

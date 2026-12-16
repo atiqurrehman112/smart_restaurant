@@ -19,7 +19,7 @@ class CustomerProfilePage extends StatelessWidget {
           children: [
             const SectionHeading('Your profile'),
             Container(
-              padding: const EdgeInsets.all(24),
+              padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
                 color: AppTheme.surface,
                 borderRadius: BorderRadius.circular(20),
@@ -27,27 +27,39 @@ class CustomerProfilePage extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(
-                    Icons.person_outline_rounded,
-                    size: 42,
-                    color: AppTheme.gold,
-                  ),
-                  const SizedBox(height: 20),
-                  Text(
-                    account.isAnonymous
-                        ? 'Our welcome guest'
-                        : account.displayName ?? 'Customer',
-                    style: Theme.of(context).textTheme.headlineMedium,
-                  ),
-                  const SizedBox(height: 12),
-                  Text(account.email ?? 'No email linked'),
-                  const SizedBox(height: 12),
-                  Text(
-                    account.isAnonymous
-                        ? 'Guest account · Not linked'
-                        : account.emailVerified
-                        ? 'Email verified'
-                        : 'Email not verified',
+                  Row(
+                    children: [
+                      const CircleAvatar(
+                        radius: 25,
+                        backgroundColor: Color(0xff393328),
+                        child: Icon(
+                          Icons.person_outline_rounded,
+                          color: AppTheme.gold,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              account.isAnonymous
+                                  ? 'Our welcome guest'
+                                  : account.displayName ?? 'Customer',
+                              style: Theme.of(context).textTheme.titleLarge,
+                            ),
+                            if (account.email != null) Text(account.email!),
+                            Text(
+                              account.isAnonymous
+                                  ? 'Guest account \u00b7 Not linked'
+                                  : account.emailVerified
+                                  ? 'Email verified'
+                                  : 'Email not verified',
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                   if (account.isAnonymous) ...[
                     const SizedBox(height: 16),
@@ -68,35 +80,56 @@ class CustomerProfilePage extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 24),
-            ListTile(
-              title: const Text('Order history'),
-              subtitle: const Text('Your current and past orders'),
-              trailing: const Icon(Icons.receipt_long_outlined),
-              onTap: () => Navigator.of(context).pushNamed('/orders'),
+            const SizedBox(height: 16),
+            Card(
+              child: Column(
+                children: [
+                  ListTile(
+                    title: const Text('Order history'),
+
+                    leading: const Icon(
+                      Icons.receipt_long_outlined,
+                      color: AppTheme.gold,
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => Navigator.of(context).pushNamed('/orders'),
+                  ),
+                  ListTile(
+                    title: const Text('Loyalty rewards'),
+
+                    leading: const Icon(
+                      Icons.workspace_premium_outlined,
+                      color: AppTheme.gold,
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => Navigator.of(context).pushNamed('/rewards'),
+                  ),
+                  ListTile(
+                    title: const Text('Reviews'),
+
+                    leading: const Icon(
+                      Icons.rate_review_outlined,
+                      color: AppTheme.gold,
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => Navigator.of(context).pushNamed('/review'),
+                  ),
+                ],
+              ),
             ),
-            ListTile(
-              title: const Text('Loyalty rewards'),
-              subtitle: const Text('Stamp balance and complimentary rewards'),
-              trailing: const Icon(Icons.workspace_premium_outlined),
-              onTap: () => Navigator.of(context).pushNamed('/rewards'),
-            ),
-            ListTile(
-              title: const Text('Reviews'),
-              subtitle: const Text('Private feedback on your eligible orders'),
-              trailing: const Icon(Icons.rate_review_outlined),
-              onTap: () => Navigator.of(context).pushNamed('/review'),
-            ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 16),
             const AuthNotice(),
-            SubmitButton(
-              label: 'Log out',
-              onPressed: () async {
-                final navigator = Navigator.of(context);
-                if (await auth.signOut() && navigator.mounted) {
-                  navigator.pushNamedAndRemoveUntil('/', (_) => false);
-                }
-              },
+            OutlinedButton.icon(
+              icon: const Icon(Icons.logout_rounded),
+              label: const Text('Log out'),
+              onPressed: auth.busy
+                  ? null
+                  : () async {
+                      final navigator = Navigator.of(context);
+                      if (await auth.signOut() && navigator.mounted) {
+                        navigator.pushNamedAndRemoveUntil('/', (_) => false);
+                      }
+                    },
             ),
           ],
         ),

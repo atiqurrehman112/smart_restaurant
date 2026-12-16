@@ -111,7 +111,7 @@ class NotificationCenterPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Notifications')),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(16),
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 900),
@@ -126,23 +126,31 @@ class NotificationCenterPage extends StatelessWidget {
                 Text(
                   '${state.unread} unread in your latest 50 events. Read state syncs across your devices.',
                 ),
-                const Text(
-                  'Real-time in-app delivery. Background push is not enabled.',
-                ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Foreground banners'),
-                  value: state.banners,
-                  onChanged: (value) => state.preferences(showBanners: value),
-                ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Notification sounds'),
-                  subtitle: const Text(
-                    'Muted by default. Browser and device policy may keep sounds silent. Preferences last for this signed-in session.',
-                  ),
-                  value: state.sound,
-                  onChanged: (value) => state.preferences(playSound: value),
+                ExpansionTile(
+                  tilePadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.tune_rounded),
+                  title: const Text('Alert preferences'),
+                  children: [
+                    const Text(
+                      'Real-time in-app delivery. Background push is not enabled.',
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Foreground banners'),
+                      value: state.banners,
+                      onChanged: (value) =>
+                          state.preferences(showBanners: value),
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Notification sounds'),
+                      subtitle: const Text(
+                        'Muted by default. Browser and device policy may keep sounds silent. Preferences last for this signed-in session.',
+                      ),
+                      value: state.sound,
+                      onChanged: (value) => state.preferences(playSound: value),
+                    ),
+                  ],
                 ),
                 Align(
                   alignment: Alignment.centerLeft,
@@ -190,7 +198,7 @@ class NotificationCenterPage extends StatelessWidget {
                 for (final item in batch?.items ?? <OrderNotification>[])
                   Card(
                     child: Padding(
-                      padding: const EdgeInsets.all(20),
+                      padding: const EdgeInsets.all(14),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -201,7 +209,7 @@ class NotificationCenterPage extends StatelessWidget {
                                 batch!.isRead(item)
                                     ? Icons.notifications_none
                                     : Icons.circle,
-                                size: 20,
+                                size: batch.isRead(item) ? 18 : 12,
                                 color: batch.isRead(item)
                                     ? AppTheme.muted
                                     : AppTheme.gold,
@@ -210,7 +218,9 @@ class NotificationCenterPage extends StatelessWidget {
                               Expanded(
                                 child: Text(
                                   item.title,
-                                  style: Theme.of(context).textTheme.titleLarge,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleMedium,
                                 ),
                               ),
                             ],

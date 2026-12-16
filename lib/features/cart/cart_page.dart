@@ -26,16 +26,20 @@ class CartPage extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SectionHeading('Your cart'),
+        SectionHeading(
+          'Your cart',
+          action: 'Add dishes',
+          onAction: state.browse,
+        ),
         Text('${cart.quantity} portions · ${state.catalogue!.restaurant.name}'),
-        const SizedBox(height: 24),
+        const SizedBox(height: 16),
         LayoutBuilder(
           builder: (context, constraints) {
             final lines = Column(
               children: [
                 for (final line in cart.items)
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 16),
+                    padding: const EdgeInsets.only(bottom: 10),
                     child: _CartLine(line: line),
                   ),
               ],
@@ -80,7 +84,7 @@ class _CartLine extends StatelessWidget {
       supported = false;
     }
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: AppTheme.surface,
         borderRadius: BorderRadius.circular(20),
@@ -185,7 +189,7 @@ class _CartSummary extends StatelessWidget {
   final CartController cart;
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(24),
+    padding: const EdgeInsets.all(16),
     decoration: BoxDecoration(
       color: AppTheme.surface,
       borderRadius: BorderRadius.circular(20),
@@ -194,19 +198,14 @@ class _CartSummary extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SectionHeading('A delicious choice'),
+        const SectionHeading('Order summary'),
         _amount('Subtotal', cart.subtotalMinor),
         const SizedBox(height: 12),
         _amount('Estimated charges', cart.chargesMinor),
-        const Padding(
-          padding: EdgeInsets.symmetric(vertical: 12),
-          child: Divider(),
-        ),
+        const Divider(),
         _amount('Estimated total', cart.totalMinor),
         const SizedBox(height: 18),
-        const Text(
-          'Local estimates only. Your cart has not been submitted as an order.',
-        ),
+        const Text('Prices are checked at checkout.'),
         const SizedBox(height: 24),
         FilledButton(
           onPressed: () async {

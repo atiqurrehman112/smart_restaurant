@@ -14,19 +14,44 @@ class TableSessionBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tables = TableScope.of(context);
+    final active = tables.verified;
+    final color = active ? const Color(0xff91dab6) : AppTheme.gold;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 20),
-      child: OutlinedButton.icon(
-        onPressed: () => CustomerScope.of(context).selectTab(CustomerTab.scan),
-        icon: Icon(
-          tables.verified ? Icons.verified_outlined : Icons.qr_code_rounded,
-        ),
-        label: Text(
-          tables.verified
-              ? '${tables.session!.restaurantName} · ${tables.session!.tableLabel}'
-              : tables.busy
-              ? 'Checking table session…'
-              : 'Connect a table · ${tables.status.name}',
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Material(
+        borderRadius: BorderRadius.circular(14),
+        color: color.withValues(alpha: .075),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => CustomerScope.of(context).selectTab(CustomerTab.scan),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            child: Row(
+              children: [
+                Icon(
+                  active
+                      ? Icons.verified_outlined
+                      : Icons.qr_code_scanner_rounded,
+                  size: 21,
+                  color: color,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    active
+                        ? '${tables.session!.restaurantName} \u00b7 ${tables.session!.tableLabel}'
+                        : tables.busy
+                        ? 'Checking table session...'
+                        : tables.status.name == 'disconnected'
+                        ? 'Connect a table'
+                        : 'Connect a table \u00b7 ${tables.status.name}',
+                    style: TextStyle(color: color, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                const Icon(Icons.chevron_right_rounded, color: AppTheme.muted),
+              ],
+            ),
+          ),
         ),
       ),
     );

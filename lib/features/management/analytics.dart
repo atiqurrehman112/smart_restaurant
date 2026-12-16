@@ -210,23 +210,31 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
                             : '${summary.averagePreparationMinutes!.toStringAsFixed(1)} min',
                       }.entries)
                         SizedBox(
-                          width: box.maxWidth < 450
+                          width:
+                              box.maxWidth < 300 ||
+                                  MediaQuery.textScalerOf(context).scale(16) >
+                                      21
                               ? box.maxWidth
                               : (box.maxWidth - 32) /
                                     (box.maxWidth > 1000 ? 3 : 2),
                           child: Card(
                             child: Padding(
-                              padding: const EdgeInsets.all(20),
+                              padding: const EdgeInsets.all(14),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(metric.key),
+                                  Text(
+                                    metric.key,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium,
+                                  ),
                                   const SizedBox(height: 12),
                                   Text(
                                     metric.value,
                                     style: Theme.of(context)
                                         .textTheme
-                                        .headlineSmall,
+                                        .titleLarge,
                                   ),
                                 ],
                               ),

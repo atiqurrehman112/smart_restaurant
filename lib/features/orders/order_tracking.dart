@@ -38,7 +38,7 @@ class OrderProgress extends StatelessWidget {
         : orderStages;
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -58,7 +58,7 @@ class OrderProgress extends StatelessWidget {
                       .firstOrNull;
                   final current = order.status == stage;
                   return Padding(
-                    padding: const EdgeInsets.only(bottom: 16),
+                    padding: const EdgeInsets.only(bottom: 12),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -85,14 +85,15 @@ class OrderProgress extends StatelessWidget {
                                       : FontWeight.normal,
                                 ),
                               ),
-                              Text(
-                                actual?.createdAt != null
-                                    ? displayTime(actual!.createdAt!)
-                                    : actual != null
-                                    ? 'Timestamp not recorded'
-                                    : 'Awaiting a confirmed event',
-                                style: const TextStyle(color: AppTheme.muted),
-                              ),
+                              if (actual != null || current)
+                                Text(
+                                  actual?.createdAt != null
+                                      ? displayTime(actual!.createdAt!)
+                                      : actual != null
+                                      ? 'Timestamp not recorded'
+                                      : 'Awaiting a confirmed event',
+                                  style: const TextStyle(color: AppTheme.muted),
+                                ),
                               if (actual?.reason.isNotEmpty == true)
                                 Text('Reason: ${actual!.reason}'),
                             ],
@@ -147,7 +148,7 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
       actions: const [NotificationBell()],
     ),
     body: SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(16),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 840),
@@ -189,18 +190,23 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                   const SizedBox(height: 8),
                   Text(
                     order.number,
-                    style: Theme.of(context).textTheme.headlineLarge,
+                    style: Theme.of(context).textTheme.headlineMedium,
                   ),
                   Text('${order.restaurantName} · ${order.tableLabel}'),
-                  const Text(
-                    'Table verified at order submission; this does not extend your dining session.',
-                  ),
+
                   Text('Submitted ${displayTime(order.createdAt)}'),
                   const SizedBox(height: 16),
-                  Text(
-                    'Status: ${order.status} · Payment: ${order.paymentStatus}',
-                    style: Theme.of(context).textTheme.titleLarge
-                        ?.copyWith(color: AppTheme.gold),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppTheme.surface,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Text(
+                      'Status: ${order.status} · Payment: ${order.paymentStatus}',
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(color: AppTheme.cream),
+                    ),
                   ),
                   if (order.offline) ...[
                     const Text(
@@ -276,9 +282,6 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                       child: const Text('Continue browsing'),
                     ),
                   const SizedBox(height: 12),
-                  const Text(
-                    'Progress and timestamps come from restaurant records. No delivery time or preparation countdown is promised.',
-                  ),
                 ],
               );
             },

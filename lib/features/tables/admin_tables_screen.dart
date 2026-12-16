@@ -207,7 +207,7 @@ class _AdminTablesScreenState extends State<AdminTablesScreen> {
       appBar: AppBar(title: const Text('Table Management')),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(16),
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 1280),
@@ -250,10 +250,7 @@ class _AdminTablesScreenState extends State<AdminTablesScreen> {
                         Navigator.of(context).pushNamed('/incoming-orders'),
                     child: const Text('Incoming orders'),
                   ),
-                  Text(
-                    'Table Management',
-                    style: Theme.of(context).textTheme.headlineSmall,
-                  ),
+                  const SizedBox(height: 12),
                   Text(
                     overview?.restaurant.name ?? 'Only your trusted restaurant assignment is accessible.',
                   ),
@@ -312,17 +309,44 @@ class _AdminTablesScreenState extends State<AdminTablesScreen> {
                                         (size.maxWidth >= 1000 ? 3 : 2),
                               child: Card(
                                 child: Padding(
-                                  padding: const EdgeInsets.all(20),
+                                  padding: const EdgeInsets.all(14),
                                   child: Column(
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      Text(
-                                        table.label,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .titleLarge,
+                                      Row(
+                                        children: [
+                                          CircleAvatar(
+                                            radius: 18,
+                                            backgroundColor: Theme.of(context)
+                                                .colorScheme
+                                                .surfaceContainerHigh,
+                                            child: Icon(
+                                              Icons.table_restaurant_outlined,
+                                              size: 20,
+                                              color: !table.active
+                                                  ? Theme.of(context)
+                                                        .colorScheme
+                                                        .outline
+                                                  : table.activeSessions > 0
+                                                  ? Theme.of(context)
+                                                        .colorScheme
+                                                        .primary
+                                                  : const Color(0xff91dab6),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 10),
+                                          Expanded(
+                                            child: Text(
+                                              table.label,
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .titleLarge,
+                                            ),
+                                          ),
+                                        ],
                                       ),
+                                      const SizedBox(height: 10),
                                       Text(
                                         '${table.capacity} seats · ${!table.active
                                             ? 'Inactive'
@@ -333,6 +357,7 @@ class _AdminTablesScreenState extends State<AdminTablesScreen> {
                                       Text(
                                         '${table.activeSessions} active diners',
                                       ),
+                                      const SizedBox(height: 8),
                                       Wrap(
                                         spacing: 8,
                                         children: [

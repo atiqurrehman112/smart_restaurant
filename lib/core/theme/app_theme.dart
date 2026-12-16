@@ -30,6 +30,26 @@ abstract final class AppTheme {
 
     return base.copyWith(
       scaffoldBackgroundColor: charcoal,
+      navigationBarTheme: NavigationBarThemeData(
+        labelTextStyle: WidgetStateProperty.resolveWith(
+          (states) => TextStyle(
+            fontFamily: 'Roboto',
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+            color: states.contains(WidgetState.selected) ? gold : muted,
+          ),
+        ),
+        iconTheme: WidgetStateProperty.resolveWith(
+          (states) => IconThemeData(
+            color: states.contains(WidgetState.selected) ? gold : muted,
+          ),
+        ),
+      ),
+      chipTheme: base.chipTheme.copyWith(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        side: BorderSide(color: colors.outlineVariant),
+        selectedColor: gold.withValues(alpha: .16),
+      ),
       cardTheme: CardThemeData(
         elevation: 0,
         color: surface,
@@ -40,18 +60,6 @@ abstract final class AppTheme {
         ),
       ),
       dividerTheme: DividerThemeData(color: colors.outlineVariant, space: 26),
-      navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: surface,
-        indicatorColor: gold.withValues(alpha: .16),
-        iconTheme: WidgetStateProperty.resolveWith(
-          (states) => IconThemeData(
-            color: states.contains(WidgetState.selected) ? gold : muted,
-          ),
-        ),
-        labelTextStyle: const WidgetStatePropertyAll(
-          TextStyle(color: gold, fontSize: 12, fontWeight: FontWeight.w600),
-        ),
-      ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(48, 48),
@@ -98,16 +106,27 @@ abstract final class AppTheme {
         headlineMedium: const TextStyle(
           fontFamily: 'DMSerifDisplay',
           fontWeight: FontWeight.w400,
-          fontSize: 30,
+          fontSize: 26,
           height: 1.25,
           color: cream,
         ),
-        bodyLarge: const TextStyle(fontSize: 17, height: 1.7, color: muted),
-        bodyMedium: const TextStyle(fontSize: 14, height: 1.6, color: muted),
+        bodyLarge: const TextStyle(
+          fontFamily: 'Roboto',
+          fontSize: 16,
+          height: 1.45,
+          color: muted,
+        ),
+        bodyMedium: const TextStyle(
+          fontFamily: 'Roboto',
+          fontSize: 14,
+          height: 1.45,
+          color: muted,
+        ),
         labelSmall: const TextStyle(
+          fontFamily: 'Roboto',
           fontSize: 11,
           fontWeight: FontWeight.w600,
-          letterSpacing: 2,
+          letterSpacing: 1.35,
           color: gold,
         ),
       ),
@@ -115,9 +134,13 @@ abstract final class AppTheme {
         style: FilledButton.styleFrom(
           backgroundColor: gold,
           foregroundColor: charcoal,
-          minimumSize: const Size(190, 56),
-          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 18),
-          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+          minimumSize: const Size(48, 50),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+          textStyle: const TextStyle(
+            fontFamily: 'Roboto',
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+          ),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),

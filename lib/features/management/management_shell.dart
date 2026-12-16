@@ -152,9 +152,74 @@ class _ManagementShellState extends State<ManagementShell> {
       'Reward fulfilment' => const LoyaltyManagementPage(),
       _ => const Text('Choose a dashboard section.'),
     };
+    final shortcuts = widget.role == AppRole.admin
+        ? ['Overview', 'Orders', 'Assistance', 'Table Management']
+        : _destinations;
     return Scaffold(
+      bottomNavigationBar:
+          wide ||
+              shortcuts.length < 2 ||
+              MediaQuery.viewInsetsOf(context).bottom > 0
+          ? null
+          : Material(
+              color: AppTheme.surface,
+              child: SafeArea(
+                top: false,
+                child: Row(
+                  children: [
+                    for (final entry in shortcuts)
+                      Expanded(
+                        child: Semantics(
+                          selected: _selected == entry,
+                          button: true,
+                          child: InkWell(
+                            onTap: () => _select(entry),
+                            key: ValueKey('shortcut-$entry'),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 10,
+                                horizontal: 2,
+                              ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    _icon(entry),
+                                    color: _selected == entry
+                                        ? AppTheme.gold
+                                        : AppTheme.muted,
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    switch (entry) {
+                                      'Overview' => 'Today',
+                                      'Table Management' => 'Tables',
+                                      'Assistance' => 'Service',
+                                      'Reward fulfilment' => 'Rewards',
+                                      _ => 'Queue',
+                                    },
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: _selected == entry
+                                          ? AppTheme.gold
+                                          : AppTheme.muted,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
       appBar: AppBar(
-        title: Text('${staffRoleName(widget.role.name)} Dashboard'),
+        title: Text(
+          '${staffRoleName(widget.role.name)} Dashboard',
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
         actions: [
           const NotificationBell(),
           TextButton(
@@ -171,60 +236,65 @@ class _ManagementShellState extends State<ManagementShell> {
       drawer: wide
           ? null
           : Drawer(child: SafeArea(child: navigation(drawer: true))),
-      body: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (wide) SizedBox(width: _extended ? 248 : 76, child: navigation()),
-          if (wide) const VerticalDivider(width: 1),
-          Expanded(
-            child: SingleChildScrollView(
-              key: PageStorageKey(_selected),
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: EdgeInsets.all(wide ? 32 : 16),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1450),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      FutureBuilder<Record>(
-                        future: _context,
-                        builder: (context, snapshot) => Row(
-                          children: [
-                            const Icon(
-                              Icons.storefront_outlined,
-                              size: 20,
-                              color: AppTheme.gold,
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                'Assigned restaurant · ${snapshot.data?['name'] ?? account.restaurantId}',
-                                style: Theme.of(context).textTheme.labelLarge,
+      body: SafeArea(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (wide)
+              SizedBox(width: _extended ? 248 : 76, child: navigation()),
+            if (wide) const VerticalDivider(width: 1),
+            Expanded(
+              child: SingleChildScrollView(
+                key: PageStorageKey(_selected),
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: EdgeInsets.all(wide ? 32 : 16),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1450),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        FutureBuilder<Record>(
+                          future: _context,
+                          builder: (context, snapshot) => Row(
+                            children: [
+                              const Icon(
+                                Icons.storefront_outlined,
+                                size: 20,
+                                color: AppTheme.gold,
                               ),
-                            ),
-                            if (snapshot.hasError)
-                              IconButton(
-                                tooltip: 'Retry restaurant details',
-                                icon: const Icon(Icons.refresh),
-                                onPressed: () => setState(
-                                  () =>
-                                      _context = CommerceScope.of(context).staff
-                                          ?.context(),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  'Assigned restaurant · ${snapshot.data?['name'] ?? account.restaurantId}',
+                                  style: Theme.of(context).textTheme.labelLarge,
                                 ),
                               ),
-                          ],
+                              if (snapshot.hasError)
+                                IconButton(
+                                  tooltip: 'Retry restaurant details',
+                                  icon: const Icon(Icons.refresh),
+                                  onPressed: () => setState(
+                                    () =>
+                                        _context = CommerceScope.of(context)
+                                            .staff
+                                            ?.context(),
+                                  ),
+                                ),
+                            ],
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 20),
-                      KeyedSubtree(key: ValueKey(_selected), child: content),
-                    ],
+                        const SizedBox(height: 20),
+                        KeyedSubtree(key: ValueKey(_selected), child: content),
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

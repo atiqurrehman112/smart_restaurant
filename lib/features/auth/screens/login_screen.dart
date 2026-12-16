@@ -51,6 +51,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 autocorrect: false,
                 validator: Validators.email,
                 decoration: const InputDecoration(
+                  prefixIcon: Icon(Icons.mail_outline_rounded),
                   labelText: 'Email address',
                   errorMaxLines: 3,
                 ),
@@ -78,9 +79,10 @@ class _LoginScreenState extends State<LoginScreen> {
               const SizedBox(height: 12),
               SubmitButton(label: 'Log in', onPressed: submit),
               const SizedBox(height: 14),
-              OutlinedButton(
+              OutlinedButton.icon(
+                icon: const Icon(Icons.person_outline_rounded),
                 onPressed: auth.busy ? null : auth.signInGuest,
-                child: const Text(
+                label: const Text(
                   'Continue as Guest',
                   textAlign: TextAlign.center,
                 ),

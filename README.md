@@ -1,5 +1,16 @@
 # Smart Restaurant
 
+## Phase 11 mobile review
+
+The customer home now puts the connected table, active orders and four table
+services within reach. On phones, choose a service to open a request sheet,
+or open Requests to see its progress. The menu, cart, checkout, tracking and
+staff queues adapt to narrow screens. The original dome and food photos remain.
+
+See [Phase 11 review and reproduction steps](docs/PHASE_11.md). Test with
+emulators first. The separate cloud debug APK connects to live services and
+is for owner review only. Publishing the redesign requires separate approval.
+
 ## Vercel runtime fix
 
 The user reported that deployed revision 0846f6b failed before /health.

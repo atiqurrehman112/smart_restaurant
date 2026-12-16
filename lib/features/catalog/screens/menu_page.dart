@@ -14,17 +14,16 @@ class MenuPage extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SectionHeading('The menu'),
-        const Text('Made with care. Chosen by you.'),
-        const SizedBox(height: 24),
+
         const MenuSearchField(),
-        const SizedBox(height: 20),
+        const SizedBox(height: 10),
         const CategorySelector(),
-        const SizedBox(height: 26),
+        const SizedBox(height: 12),
         Text(
           '${items.length} ${items.length == 1 ? "dish" : "dishes"} · ${state.catalogue!.restaurant.name}',
           style: Theme.of(context).textTheme.bodySmall,
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 12),
         if (items.isEmpty)
           CustomerMessage(
             title: 'No dishes found',

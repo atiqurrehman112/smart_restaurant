@@ -10,7 +10,7 @@ class SectionHeading extends StatelessWidget {
   final VoidCallback? onAction;
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 18),
+    padding: const EdgeInsets.only(bottom: 10),
     child: Wrap(
       alignment: WrapAlignment.spaceBetween,
       crossAxisAlignment: WrapCrossAlignment.center,
@@ -22,7 +22,7 @@ class SectionHeading extends StatelessWidget {
           child: Text(
             title,
             style: Theme.of(context).textTheme.headlineMedium
-                ?.copyWith(fontSize: 26),
+                ?.copyWith(fontSize: 21),
           ),
         ),
         if (action != null)
@@ -103,6 +103,13 @@ class _MenuSearchFieldState extends State<MenuSearchField> {
       onChanged: state.search,
       textInputAction: TextInputAction.search,
       decoration: InputDecoration(
+        filled: true,
+        fillColor: AppTheme.surface,
+        contentPadding: const EdgeInsets.symmetric(vertical: 13),
+        enabledBorder: OutlineInputBorder(
+          borderSide: BorderSide.none,
+          borderRadius: BorderRadius.circular(15),
+        ),
         labelText: 'Search the menu',
         hintText: 'Biryani, burgers, something sweet…',
         prefixIcon: const Icon(Icons.search_rounded),
@@ -135,53 +142,34 @@ class CategorySelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = CustomerScope.of(context);
-    if (browse) {
-      return SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            for (final category in state.catalogue!.categories)
-              Padding(
-                padding: const EdgeInsets.only(right: 10),
-                child: ActionChip(
-                  label: Text(category.name),
-                  avatar: Icon(
-                    categoryIcons[category.id] ?? Icons.restaurant_outlined,
-                    size: 20,
-                  ),
-                  padding: const EdgeInsets.all(10),
-                  onPressed: () => state.browse(category: category.id),
-                ),
-              ),
-          ],
+    final chips = <Widget>[
+      if (!browse)
+        ChoiceChip(
+          label: const Text('All dishes'),
+          selected: state.categoryId == null,
+          onSelected: (_) => state.filterCategory(null),
         ),
-      );
+      for (final category in state.catalogue!.categories)
+        ChoiceChip(
+          label: Text(category.name),
+          avatar: Icon(
+            categoryIcons[category.id] ?? Icons.restaurant_outlined,
+            size: 20,
+          ),
+          selected: !browse && state.categoryId == category.id,
+          showCheckmark: false,
+          onSelected: (_) => browse
+              ? state.browse(category: category.id)
+              : state.filterCategory(category.id),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+        ),
+    ];
+    if (MediaQuery.sizeOf(context).width >= 800) {
+      return Wrap(spacing: 8, runSpacing: 4, children: chips);
     }
-    return Wrap(
-      spacing: 10,
-      runSpacing: 10,
-      children: [
-        if (!browse)
-          ChoiceChip(
-            label: const Text('All dishes'),
-            selected: state.categoryId == null,
-            onSelected: (_) => state.filterCategory(null),
-            padding: const EdgeInsets.all(8),
-          ),
-        for (final category in state.catalogue!.categories)
-          ChoiceChip(
-            label: Text(category.name),
-            avatar: Icon(
-              categoryIcons[category.id] ?? Icons.restaurant_outlined,
-              size: 20,
-            ),
-            selected: !browse && state.categoryId == category.id,
-            padding: const EdgeInsets.all(8),
-            onSelected: (_) => browse
-                ? state.browse(category: category.id)
-                : state.filterCategory(category.id),
-          ),
-      ],
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(spacing: 8, children: chips),
     );
   }
 }
@@ -199,27 +187,33 @@ class QuantityStepper extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     label: 'Quantity $quantity',
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        IconButton(
-          onPressed: onDecrease,
-          tooltip: 'Decrease quantity',
-          icon: const Icon(Icons.remove_rounded),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: Text(
-            '$quantity',
-            style: const TextStyle(fontWeight: FontWeight.w600),
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppTheme.gold.withValues(alpha: .07),
+        borderRadius: BorderRadius.circular(30),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            onPressed: onDecrease,
+            tooltip: 'Decrease quantity',
+            icon: const Icon(Icons.remove_rounded),
           ),
-        ),
-        IconButton(
-          onPressed: onIncrease,
-          tooltip: 'Increase quantity',
-          icon: const Icon(Icons.add_rounded),
-        ),
-      ],
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Text(
+              '$quantity',
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ),
+          IconButton(
+            onPressed: onIncrease,
+            tooltip: 'Increase quantity',
+            icon: const Icon(Icons.add_rounded),
+          ),
+        ],
+      ),
     ),
   );
 }

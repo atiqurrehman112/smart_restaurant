@@ -33,149 +33,167 @@ class _CheckoutPageState extends State<CheckoutPage> {
       appBar: AppBar(
         title: Text(confirmed == null ? 'Secure checkout' : 'Order confirmed'),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 860),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (checkout.busy) const LinearProgressIndicator(),
-                if (checkout.error != null)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    child: Text(
-                      checkout.error!,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
+      body: SafeArea(
+        child: SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.all(16),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 860),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (checkout.busy) const LinearProgressIndicator(),
+                  if (checkout.error != null)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      child: Text(
+                        checkout.error!,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
                       ),
                     ),
-                  ),
-                if (confirmed != null) ...[
-                  const Icon(Icons.check_circle_outline_rounded, size: 64),
-                  const SizedBox(height: 20),
-                  Text(
-                    'Order placed · ${confirmed.number}',
-                    style: Theme.of(context).textTheme.headlineMedium,
-                  ),
-                  Text('${confirmed.restaurantName} · ${confirmed.tableLabel}'),
-                  Text(
-                    'Status: ${confirmed.status} · Payment: ${confirmed.paymentStatus}',
-                  ),
-                  OrderSummary(
-                    items: confirmed.items,
-                    subtotal: confirmed.subtotalMinor,
-                    charges: confirmed.chargesMinor,
-                    total: confirmed.totalMinor,
-                    instructions: confirmed.instructions,
-                  ),
-                  const SizedBox(height: 24),
-                  FilledButton(
-                    onPressed: () =>
-                        Navigator.of(context)
-                            .pushNamed('/order', arguments: confirmed.id),
-                    child: const Text('View Order Details'),
-                  ),
-                  TextButton(
-                    onPressed: () {
-                      checkout.continueBrowsing();
-                      Navigator.of(context).pop();
-                    },
-                    child: const Text('Continue browsing'),
-                  ),
-                ] else if (checkout.pending != null) ...[
-                  Text(
-                    'Awaiting confirmation',
-                    style: Theme.of(context).textTheme.headlineMedium,
-                  ),
-                  const Text(
-                    'Your original request is saved. Checking or retrying it cannot create a second order. Your cart is kept until a confirmed result arrives.',
-                  ),
-                  const SizedBox(height: 20),
-                  FilledButton(
-                    onPressed: checkout.busy
-                        ? null
-                        : () => checkout.submit(recoverOnly: true),
-                    child: const Text('Check order outcome'),
-                  ),
-                  OutlinedButton(
-                    onPressed: checkout.busy ? null : checkout.submit,
-                    child: const Text('Retry same request'),
-                  ),
-                ] else ...[
-                  if (quote != null) ...[
+                  if (confirmed != null) ...[
+                    const Icon(Icons.check_circle_outline_rounded, size: 64),
+                    const SizedBox(height: 20),
                     Text(
-                      quote.restaurantName,
+                      'Order placed · ${confirmed.number}',
                       style: Theme.of(context).textTheme.headlineMedium,
                     ),
-                    Text('Verified ${quote.tableLabel}'),
-                    const SizedBox(height: 12),
-                    const Text(
-                      'Live server quote · validated again when you place the order.',
+                    Text(
+                      '${confirmed.restaurantName} · ${confirmed.tableLabel}',
+                    ),
+                    Text(
+                      'Status: ${confirmed.status} · Payment: ${confirmed.paymentStatus}',
                     ),
                     OrderSummary(
-                      items: quote.items,
-                      subtotal: quote.subtotalMinor,
-                      charges: quote.chargesMinor,
-                      total: quote.totalMinor,
-                      instructions: checkout.instructions,
+                      items: confirmed.items,
+                      subtotal: confirmed.subtotalMinor,
+                      charges: confirmed.chargesMinor,
+                      total: confirmed.totalMinor,
+                      instructions: confirmed.instructions,
                     ),
-                    if (checkout.requiresConfirmation)
-                      CheckboxListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text(
-                          'I confirm the updated prices, options and charges shown above.',
+                    const SizedBox(height: 24),
+                    FilledButton(
+                      onPressed: () =>
+                          Navigator.of(context)
+                              .pushNamed('/order', arguments: confirmed.id),
+                      child: const Text('View Order Details'),
+                    ),
+                    TextButton(
+                      onPressed: () {
+                        checkout.continueBrowsing();
+                        Navigator.of(context).pop();
+                      },
+                      child: const Text('Continue browsing'),
+                    ),
+                  ] else if (checkout.pending != null) ...[
+                    Text(
+                      'Awaiting confirmation',
+                      style: Theme.of(context).textTheme.headlineMedium,
+                    ),
+                    const Text(
+                      'Your original request is saved. Checking or retrying it cannot create a second order. Your cart is kept until a confirmed result arrives.',
+                    ),
+                    const SizedBox(height: 20),
+                    FilledButton(
+                      onPressed: checkout.busy
+                          ? null
+                          : () => checkout.submit(recoverOnly: true),
+                      child: const Text('Check order outcome'),
+                    ),
+                    OutlinedButton(
+                      onPressed: checkout.busy ? null : checkout.submit,
+                      child: const Text('Retry same request'),
+                    ),
+                  ] else ...[
+                    if (quote != null) ...[
+                      Text(
+                        quote.restaurantName,
+                        style: Theme.of(context).textTheme.headlineMedium,
+                      ),
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.verified_outlined,
+                            size: 18,
+                            color: Color(0xff91dab6),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(child: Text('Verified ${quote.tableLabel}')),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Prices will be checked again when you order.',
+                      ),
+                      OrderSummary(
+                        items: quote.items,
+                        subtotal: quote.subtotalMinor,
+                        charges: quote.chargesMinor,
+                        total: quote.totalMinor,
+                        instructions: checkout.instructions,
+                      ),
+                      if (checkout.requiresConfirmation)
+                        CheckboxListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text(
+                            'I confirm the updated prices, options and charges shown above.',
+                          ),
+                          subtitle: const Text(
+                            'The server quote differs from your cart estimate.',
+                          ),
+                          value: checkout.acceptedChanges,
+                          onChanged: checkout.busy
+                              ? null
+                              : (value) =>
+                                    checkout.confirmChanges(value ?? false),
                         ),
-                        subtitle: const Text(
-                          'The server quote differs from your cart estimate.',
-                        ),
-                        value: checkout.acceptedChanges,
-                        onChanged: checkout.busy
-                            ? null
-                            : (value) =>
-                                  checkout.confirmChanges(value ?? false),
+                    ],
+                    const SizedBox(height: 20),
+                    TextFormField(
+                      enabled: !checkout.busy,
+                      initialValue: checkout.instructions,
+                      maxLength: 500,
+                      minLines: 2,
+                      maxLines: 4,
+                      decoration: const InputDecoration(
+                        labelText: 'Order instructions (optional)',
+                      ),
+                      onChanged: checkout.editInstructions,
+                    ),
+                    const SizedBox(height: 16),
+                    OutlinedButton(
+                      onPressed: checkout.busy ? null : checkout.loadQuote,
+                      child: const Text('Refresh server quote'),
+                    ),
+                    const SizedBox(height: 10),
+                    FilledButton(
+                      onPressed:
+                          checkout.busy ||
+                              quote == null ||
+                              checkout.requiresConfirmation &&
+                                  !checkout.acceptedChanges
+                          ? null
+                          : checkout.submit,
+                      child: const Text('Place Order'),
+                    ),
+                    if (quote == null || checkout.error != null)
+                      TextButton(
+                        onPressed: () {
+                          CustomerScope.of(context).selectTab(CustomerTab.scan);
+                          Navigator.of(context).pop();
+                        },
+                        child: const Text('Reconnect table'),
+                      ),
+                    if (checkout.error != null)
+                      const Text(
+                        'If availability changed, return to your cart and edit the affected dishes. No order is placed until the backend confirms it.',
                       ),
                   ],
-                  const SizedBox(height: 20),
-                  TextFormField(
-                    enabled: !checkout.busy,
-                    initialValue: checkout.instructions,
-                    maxLength: 500,
-                    minLines: 2,
-                    maxLines: 4,
-                    decoration: const InputDecoration(
-                      labelText: 'Order instructions (optional)',
-                    ),
-                    onChanged: checkout.editInstructions,
-                  ),
-                  const SizedBox(height: 16),
-                  OutlinedButton(
-                    onPressed: checkout.busy ? null : checkout.loadQuote,
-                    child: const Text('Refresh server quote'),
-                  ),
-                  FilledButton(
-                    onPressed:
-                        checkout.busy ||
-                            quote == null ||
-                            checkout.requiresConfirmation &&
-                                !checkout.acceptedChanges
-                        ? null
-                        : checkout.submit,
-                    child: const Text('Place Order'),
-                  ),
-                  TextButton(
-                    onPressed: () {
-                      CustomerScope.of(context).selectTab(CustomerTab.scan);
-                      Navigator.of(context).pop();
-                    },
-                    child: const Text('Reconnect table'),
-                  ),
-                  const Text(
-                    'If availability changed, return to your cart and edit the affected dishes. No order is placed until the backend confirms it.',
-                  ),
                 ],
-              ],
+              ),
             ),
           ),
         ),

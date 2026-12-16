@@ -113,10 +113,16 @@ class _RewardsPageState extends State<RewardsPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Container(
-                  padding: const EdgeInsets.all(28),
+                  padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
-                    color: AppTheme.surface,
-                    border: Border.all(color: AppTheme.gold),
+                    gradient: const LinearGradient(
+                      colors: [Color(0xff393127), Color(0xff23231f)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    border: Border.all(
+                      color: AppTheme.gold.withValues(alpha: .4),
+                    ),
                     borderRadius: BorderRadius.circular(24),
                   ),
                   child: Column(
@@ -125,7 +131,7 @@ class _RewardsPageState extends State<RewardsPage> {
                       const Icon(
                         Icons.workspace_premium_outlined,
                         color: AppTheme.gold,
-                        size: 42,
+                        size: 30,
                       ),
                       const SizedBox(height: 18),
                       Text(
@@ -151,14 +157,18 @@ class _RewardsPageState extends State<RewardsPage> {
                             Semantics(
                               label:
                                   'Stamp ${i + 1}${i < stamps ? ' collected' : ' empty'}',
-                              child: Icon(
-                                i < stamps
-                                    ? Icons.verified_rounded
-                                    : Icons.circle_outlined,
-                                color: i < stamps
-                                    ? AppTheme.gold
-                                    : AppTheme.muted,
-                                size: 32,
+                              child: CircleAvatar(
+                                radius: 19,
+                                backgroundColor: AppTheme.charcoal,
+                                child: Icon(
+                                  i < stamps
+                                      ? Icons.verified_rounded
+                                      : Icons.circle_outlined,
+                                  color: i < stamps
+                                      ? AppTheme.gold
+                                      : AppTheme.muted,
+                                  size: 28,
+                                ),
                               ),
                             ),
                         ],

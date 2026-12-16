@@ -94,7 +94,7 @@ class _OrderQueueState extends State<OrderQueue> {
                 ? 'Newest 100 restaurant orders. Use Analytics for complete daily totals.'
                 : 'First 100 active/recently served orders, oldest first. Preparation details only.',
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 12),
           TextField(
             decoration: const InputDecoration(
               labelText: 'Search order or table',
@@ -109,6 +109,9 @@ class _OrderQueueState extends State<OrderQueue> {
             children: [
               if (!widget.kitchen)
                 DropdownMenu<String>(
+                  width: (MediaQuery.sizeOf(context).width - 56)
+                      .clamp(120, 260)
+                      .toDouble(),
                   initialSelection: _status,
                   label: const Text('Order status'),
                   dropdownMenuEntries: [
@@ -242,128 +245,159 @@ class WorkOrderCard extends StatelessWidget {
         estimate > 0 &&
         preparationElapsed != null &&
         preparationElapsed > estimate;
+    final accent = delayed
+        ? Theme.of(context).colorScheme.error
+        : switch (order['status']) {
+            'served' || 'completed' || 'ready' => const Color(0xff91dab6),
+            'preparing' || 'accepted' => const Color(0xffa6caff),
+            'rejected' || 'cancelled' => Theme.of(context).colorScheme.error,
+            _ => Theme.of(context).colorScheme.primary,
+          };
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              spacing: 12,
-              runSpacing: 8,
-              children: [
-                Text(
-                  '${order['orderNumber']} · ${order['tableLabel']}',
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-                Chip(
-                  avatar: Icon(
-                    delayed
-                        ? Icons.warning_amber_rounded
-                        : switch (order['status']) {
-                            'ready' ||
-                            'completed' => Icons.check_circle_outline,
-                            'rejected' || 'cancelled' => Icons.cancel_outlined,
-                            'preparing' => Icons.soup_kitchen_outlined,
-                            _ => Icons.schedule,
-                          },
-                    color: delayed
-                        ? Theme.of(context).colorScheme.error
-                        : Theme.of(context).colorScheme.primary,
-                    size: 16,
-                  ),
-                  label: Text(
-                    '${order['status']}${delayed ? ' · DELAYED' : ''}',
-                  ),
-                ),
-              ],
-            ),
-            Text('Submitted ${displayTime(recordTime(order['createdAt']))}'),
-            if (elapsed != null) Text('$elapsed min since submission'),
-            if (preparationElapsed != null)
-              Text(
-                'Preparation: $preparationElapsed min${ready == null ? " elapsed" : " recorded"}${estimate > 0 ? " (menu estimate $estimate min)" : ""}',
-              ),
-            if (role == 'admin' && order.containsKey('totalMinor'))
-              Text(
-                '${formatMoney(order['totalMinor'] as int)} · ${order['paymentStatus']}',
-              ),
-            const Divider(),
-            for (final raw in order['items'] as List)
-              Builder(
-                builder: (context) {
-                  final item = Record.from(raw as Map);
-                  final options = [
-                    if (item['size'] != null) (item['size'] as Map)['name'],
-                    for (final o in item['addOns'] as List) (o as Map)['name'],
-                  ].join(' · ');
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${item['quantity']} × ${item['name']}',
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        if (options.isNotEmpty) Text(options),
-                        if ((item['notes'] as String).isNotEmpty)
-                          Text('Preparation: ${item['notes']}'),
-                      ],
-                    ),
-                  );
-                },
-              ),
-            if ((order['instructions'] as String).isNotEmpty)
-              Text(
-                'Instructions: ${order['instructions']}',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-            if (actions)
+      clipBehavior: Clip.antiAlias,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(left: BorderSide(color: accent, width: 4)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
               Wrap(
+                alignment: WrapAlignment.spaceBetween,
                 spacing: 12,
                 runSpacing: 8,
                 children: [
-                  for (final target in allowedActions(role, order))
-                    FilledButton.tonal(
-                      onPressed: () =>
-                          confirmOrderAction(context, order, target),
-                      child: Text(actionLabel(target)),
+                  Text(
+                    '${order['orderNumber']} · ${order['tableLabel']}',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  Chip(
+                    side: BorderSide.none,
+                    backgroundColor: accent.withValues(alpha: .11),
+                    labelStyle: TextStyle(color: accent),
+                    avatar: Icon(
+                      delayed
+                          ? Icons.warning_amber_rounded
+                          : switch (order['status']) {
+                              'ready' ||
+                              'completed' => Icons.check_circle_outline,
+                              'rejected' ||
+                              'cancelled' => Icons.cancel_outlined,
+                              'preparing' => Icons.soup_kitchen_outlined,
+                              _ => Icons.schedule,
+                            },
+                      color: accent,
+                      size: 16,
                     ),
-                  if (role == 'admin' &&
-                      order['status'] == 'served' &&
-                      order['paymentStatus'] == 'unpaid')
-                    OutlinedButton(
-                      onPressed: () => confirmOrderAction(
-                        context,
-                        order,
-                        'paid',
-                        payment: true,
-                      ),
-                      child: const Text('Confirm payment'),
+                    label: Text(
+                      '${order['status']}${delayed ? ' · DELAYED' : ''}',
                     ),
-                  if (role == 'admin')
-                    TextButton(
-                      onPressed: () =>
-                          Navigator.of(context)
-                              .pushNamed('/order', arguments: order['id']),
-                      child: const Text('Order details'),
-                    ),
-                  if (role == 'admin')
-                    TextButton(
-                      onPressed: () => showDialog<void>(
-                        context: context,
-                        useRootNavigator: false,
-                        builder: (context) => StaffMembershipGate(
-                          child: OrderTimeline(orderId: order['id'] as String),
-                        ),
-                      ),
-                      child: const Text('Status history'),
-                    ),
+                  ),
                 ],
               ),
-          ],
+              Wrap(
+                spacing: 12,
+                runSpacing: 4,
+                children: [
+                  Text(
+                    'Submitted ${displayTime(recordTime(order['createdAt']))}',
+                  ),
+                  if (elapsed != null) Text('$elapsed min since submission'),
+                ],
+              ),
+              if (preparationElapsed != null)
+                Text(
+                  'Preparation: $preparationElapsed min${ready == null ? " elapsed" : " recorded"}${estimate > 0 ? " (menu estimate $estimate min)" : ""}',
+                ),
+              if (role == 'admin' && order.containsKey('totalMinor'))
+                Text(
+                  '${formatMoney(order['totalMinor'] as int)} · ${order['paymentStatus']}',
+                ),
+              const Divider(),
+              for (final raw in order['items'] as List)
+                Builder(
+                  builder: (context) {
+                    final item = Record.from(raw as Map);
+                    final options = [
+                      if (item['size'] != null) (item['size'] as Map)['name'],
+                      for (final o in item['addOns'] as List)
+                        (o as Map)['name'],
+                    ].join(' · ');
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${item['quantity']} × ${item['name']}',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          if (options.isNotEmpty) Text(options),
+                          if ((item['notes'] as String).isNotEmpty)
+                            Text('Preparation: ${item['notes']}'),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              if ((order['instructions'] as String).isNotEmpty)
+                Text(
+                  'Instructions: ${order['instructions']}',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              if (actions)
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    for (final target in allowedActions(role, order))
+                      FilledButton.tonal(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: accent.withValues(alpha: .14),
+                          foregroundColor: accent,
+                        ),
+                        onPressed: () =>
+                            confirmOrderAction(context, order, target),
+                        child: Text(actionLabel(target)),
+                      ),
+                    if (role == 'admin' &&
+                        order['status'] == 'served' &&
+                        order['paymentStatus'] == 'unpaid')
+                      OutlinedButton(
+                        onPressed: () => confirmOrderAction(
+                          context,
+                          order,
+                          'paid',
+                          payment: true,
+                        ),
+                        child: const Text('Confirm payment'),
+                      ),
+                    if (role == 'admin')
+                      TextButton(
+                        onPressed: () =>
+                            Navigator.of(context)
+                                .pushNamed('/order', arguments: order['id']),
+                        child: const Text('Order details'),
+                      ),
+                    if (role == 'admin')
+                      TextButton(
+                        onPressed: () => showDialog<void>(
+                          context: context,
+                          useRootNavigator: false,
+                          builder: (context) => StaffMembershipGate(
+                            child: OrderTimeline(
+                              orderId: order['id'] as String,
+                            ),
+                          ),
+                        ),
+                        child: const Text('Status history'),
+                      ),
+                  ],
+                ),
+            ],
+          ),
         ),
       ),
     );

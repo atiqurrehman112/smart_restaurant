@@ -17,35 +17,52 @@ class AuthFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final slim = MediaQuery.sizeOf(context).width < 400;
+    final slim = MediaQuery.sizeOf(context).width < 540;
     return Scaffold(
-      appBar: AppBar(title: const Text('Smart Restaurant')),
+      appBar: AppBar(
+        title: Row(
+          children: [
+            const BrandMark(size: 30),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Smart Restaurant',
+                style: Theme.of(context).textTheme.headlineMedium
+                    ?.copyWith(fontSize: 19),
+              ),
+            ),
+          ],
+        ),
+      ),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
             padding: slim
-                ? const EdgeInsets.fromLTRB(12, 12, 12, 24)
+                ? const EdgeInsets.fromLTRB(20, 12, 20, 24)
                 : const EdgeInsets.fromLTRB(24, 24, 24, 40),
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             child: Container(
               constraints: const BoxConstraints(maxWidth: 460),
-              padding: EdgeInsets.all(slim ? 18 : 28),
-              decoration: BoxDecoration(
-                color: AppTheme.surface,
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(
-                  color: AppTheme.gold.withValues(alpha: 0.16),
-                ),
-              ),
+              padding: EdgeInsets.all(slim ? 0 : 28),
+              decoration: slim
+                  ? null
+                  : BoxDecoration(
+                      color: AppTheme.surface,
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(
+                        color: AppTheme.gold.withValues(alpha: 0.16),
+                      ),
+                    ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Align(
-                    alignment: Alignment.centerLeft,
-                    child: BrandMark(),
-                  ),
-                  const SizedBox(height: 24),
+                  if (!slim)
+                    const Align(
+                      alignment: Alignment.centerLeft,
+                      child: BrandMark(),
+                    ),
+                  if (!slim) const SizedBox(height: 24),
                   Semantics(
                     header: true,
                     child: Text(

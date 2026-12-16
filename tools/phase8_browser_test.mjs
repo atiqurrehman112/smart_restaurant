@@ -136,7 +136,7 @@ try {
   await customer.click('Validate table link');await customer.wait('Active table session');await customer.click('Waiter assistance');
   await customer.wait('How can we help?');await customer.click('Drinking water');await customer.click('Send assistance request');await customer.wait('Status: requested');
   await staff.waiter.click('Assistance');await staff.waiter.wait('Assistance requests');await staff.waiter.click('Acknowledge request');await customer.wait('Status: acknowledged');
-  await staff.waiter.click('Resolve request');await staff.waiter.wait('No matching assistance requests.');await customer.wait('No matching assistance requests.');
+  await staff.waiter.click('Resolve request');await staff.waiter.wait('No matching assistance requests.');await customer.wait('Status: resolved');
   await customer.screenshot('assistance');
   await customer.click('Back');await customer.wait('Active table session');await customer.click('Profile');await customer.click('Order history');
   await customer.wait('Your latest 50 orders');await customer.click('View SR-000005');await customer.wait('Completed \u00b7 current');

@@ -1,5 +1,17 @@
 # Smart Restaurant project guidelines
 
+## Phase 11 mobile review
+
+- The owner reports the previous cloud release is live. Keep this redesign
+  on feature/free-cloud-deployment. No merges, deployments or live test writes.
+  Build the cloud debug APK for owner review only. See docs/PHASE_11.md.
+- Keep the four existing service identifiers, scoped session checks and shared
+  request form. Show success only after acknowledgement from the backend.
+  Preserve the same retry payload on uncertain results. Clear sensitive
+  presentation on identity/session changes. Retain resolved customer history.
+- Run test/mobile_design_test.dart at its five widths, plus the full suite
+  and guarded emulator browser workflows. Keep captures and APKs under build/.
+
 ## Scope
 
 - Workspace: `C:\Projects\smart_restaurant`; Flutter 3.50 / Dart 3.14, Material 3.
