@@ -1,3 +1,4 @@
+import '../smart_waiter/waiter_page.dart';
 import '../../shared/display_time.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -143,12 +144,13 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    floatingActionButton: const WaiterButton(),
     appBar: AppBar(
       title: const Text('Order details'),
       actions: const [NotificationBell()],
     ),
     body: SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 92),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 840),

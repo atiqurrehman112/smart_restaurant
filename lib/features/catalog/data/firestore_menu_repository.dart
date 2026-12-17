@@ -15,9 +15,17 @@ class FirestoreMenuRepository implements LiveMenuRepository, WaiterMenu {
   });
   final Backend? backend;
   @override
-  Future<Json> interpret(String message) async => backend == null
+  Future<Json> interpret(
+    String message, {
+    required String language,
+    required List<Map<String, String>> turns,
+  }) async => backend == null
       ? {'state': 'unavailable'}
-      : await backend!.call('interpretMenuRequest', {'message': message});
+      : await backend!.call('interpretMenuRequest', {
+          'message': message,
+          'language': language,
+          'turns': turns,
+        });
   final FirebaseFirestore firestore;
   final String restaurantId;
   @override

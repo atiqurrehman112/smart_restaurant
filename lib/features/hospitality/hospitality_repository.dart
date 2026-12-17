@@ -1,3 +1,4 @@
+import '../smart_waiter/waiter_page.dart';
 import '../../shared/display_time.dart';
 
 import 'dart:math';
@@ -242,10 +243,11 @@ class HospitalityFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     if (embedded) return child;
     return Scaffold(
+      floatingActionButton: const WaiterButton(),
       appBar: AppBar(title: Text(title)),
       body: SingleChildScrollView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 92),
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 1000),

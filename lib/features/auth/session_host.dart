@@ -172,6 +172,25 @@ class _SessionHostState extends State<SessionHost> {
       '/kitchen' => (const LoginScreen(), AppRole.kitchen),
       _ => (const AccessDeniedScreen(), null),
     };
+    if (name == '/smart-waiter') {
+      return PageRouteBuilder<void>(
+        settings: settings,
+        opaque: false,
+        barrierColor: Colors.black38,
+        barrierDismissible: true,
+        barrierLabel: 'Minimize chat',
+        transitionDuration: const Duration(milliseconds: 160),
+        pageBuilder: (_, _, _) => const SessionGate(
+          signedOut: LoginScreen(),
+          requiredRole: AppRole.customer,
+          protectedContent: WaiterPage(),
+        ),
+        transitionsBuilder: (context, animation, _, child) =>
+            MediaQuery.disableAnimationsOf(context)
+            ? child
+            : FadeTransition(opacity: animation, child: child),
+      );
+    }
     return MaterialPageRoute<void>(
       settings: settings,
       builder: (context) => SessionGate(
@@ -179,7 +198,6 @@ class _SessionHostState extends State<SessionHost> {
         requiredRole: requiredRole,
         allowGuestSignup: settings.name == '/signup',
         protectedContent: switch (settings.name) {
-          '/smart-waiter' => const WaiterPage(),
           '/checkout' => const CheckoutPage(),
           '/orders' => const OrdersListPage(),
           '/incoming-orders' => const OrdersListPage(staff: true),

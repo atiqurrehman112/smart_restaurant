@@ -26,7 +26,7 @@ The [Vercel entry](VERCEL.md) serves the same paths directly, without an /api pr
 | saveMenuItem · publish/edit | A | id,categoryId,name,description,priceMinor,imageAsset,preparationMinutes,available,featured,popular,chefSpecial,archived,options,optional nutrition | saved,id | T menuItems,menuCategories,menuMetadata. Same ID replaces, revision advances |
 | saveMenuCategory · organize | A | id,name,sortOrder,archived | saved,id | T menuCategories,menuMetadata. Revision advances |
 | saveOrderingSettings · charges | A | enabled,chargesMinor,currency | saved,id | T orderingSettings,menuMetadata. Revision advances |
-| interpretMenuRequest | C | message (1-300 characters) | state, optional filters | T _operationLimits. One provider attempt at most per invocation. No automatic retries |
+| interpretMenuRequest | C | message (1–300 characters), optionally both language and turns | state, optional filters and dialogue fields | T _operationLimits. One provider attempt at most per invocation. No automatic retries |
 | createCheckoutQuote · price draft | C | restaurantId,sessionId,lines,instructions | quoteId,restaurantId,restaurantName,tableId,tableLabel,sessionId,items,instructions,subtotalMinor,chargesMinor,totalMinor,currency,expiresAt,serverNow | T session,table,restaurant,menu,orderingSettings,_checkoutQuotes. New quote, no order |
 | submitOrder · place | C | quoteId,key | order | T reprice as above, _orderRequests,_orderCounters,orders/statusHistory,operationalOrders,restaurantDaily. Same UID/key and quote return original. Submitted event |
 | getOrderOutcome · recover | C | quoteId,key | state,order if confirmed | R _orderRequests,orders. Repeat same intent |
@@ -49,6 +49,20 @@ calories, protein, carbs, fat, weight and sort in filters. The other states
 are clarify, limited and unavailable. Local rate exhaustion returns HTTP 429
 or callable resource-exhausted. No nutrition data or recommendations are
 stored by this endpoint.
+
+Message-only clients retain the original response. Chat requests include
+`language` (`english`, `urdu` or `roman`) and `turns` (zero to three preceding
+user messages, oldest first). Each turn contains `message`, `intent` and an
+optional validated `question`. The server constructs chat roles. A client
+cannot supply system instructions, assistant prose, dish records or actions
+as additional fields.
+
+A successful conversational reply includes `intent` (greet, recommend, details,
+compare, alternative, clarify, thanks or boundary), `filters` (changes only),
+`remove` (explicit withdrawals, never exclusions), `position` (0 for no
+ordinal or 1–4 for a previous pick) and `question` (short preference question
+or empty). Flutter resolves dish IDs and facts from the live menu. Nothing in
+this response authorizes a cart mutation, order, table session or payment.
 
 Options contain id,name,kind,priceDeltaMinor,available. Assistance types are waiter,water,bill,other. Ratings can include food,service,cleanliness,ambience. Payment methods are cash,card_counter,other. Waiters can accept or serve. Kitchen can start preparation or mark ready. Admin can perform those steps, reject pending or cancel eligible unpaid orders with a reason and complete paid served orders. See [schema](DATABASE_SCHEMA.md) for relationships.
 

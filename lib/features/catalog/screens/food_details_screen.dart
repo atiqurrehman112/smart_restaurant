@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../smart_waiter/recommendations.dart';
+import '../../smart_waiter/waiter_page.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../cart/cart_controller.dart';
 import '../../cart/cart_item.dart';
@@ -80,6 +81,7 @@ class _FoodDetailsScreenState extends State<FoodDetailsScreen> {
     final item = state.catalogue?.item(widget.arguments.itemId);
     final cart = state.cart;
     return Scaffold(
+      floatingActionButton: const WaiterButton(),
       appBar: AppBar(
         title: const Text('Dish details'),
         actions: [
@@ -110,7 +112,7 @@ class _FoodDetailsScreenState extends State<FoodDetailsScreen> {
                 message: 'This dish is no longer on the menu.',
               )
             : SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 92),
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
                 child: Center(

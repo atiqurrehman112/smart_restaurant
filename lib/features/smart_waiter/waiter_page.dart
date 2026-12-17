@@ -1,27 +1,58 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/services/backend.dart';
 import '../../core/theme/app_theme.dart';
 import '../catalog/models/menu_models.dart';
-import '../catalog/data/menu_repository.dart';
-import '../catalog/widgets/money_input.dart';
+import '../auth/models/auth_account.dart';
 import '../customer/customer_scope.dart';
 import '../customer/customer_controller.dart';
-import 'dish_pick.dart';
+import 'conversation.dart';
+import 'chat_messages.dart';
 import 'waiter_filters.dart';
 import 'recommendations.dart';
 
-class WaiterLink extends StatelessWidget {
-  const WaiterLink({super.key});
+class WaiterButton extends StatelessWidget {
+  const WaiterButton({super.key});
   @override
-  Widget build(BuildContext context) => Align(
-    alignment: AlignmentDirectional.centerEnd,
-    child: TextButton.icon(
-      icon: const Icon(Icons.auto_awesome_outlined, size: 19),
-      label: const Text('Smart AI Waiter'),
+  Widget build(BuildContext context) {
+    final account = context
+        .dependOnInheritedWidgetOfExactType<CustomerScope>()
+        ?.notifier
+        ?.auth
+        .account;
+    if (account == null ||
+        account.role != AppRole.customer ||
+        !account.hasAccess ||
+        MediaQuery.viewInsetsOf(context).bottom > 0) {
+      return const SizedBox.shrink();
+    }
+    return FloatingActionButton(
+      key: const ValueKey('waiter-launch'),
+      tooltip: 'Smart AI Waiter',
+      heroTag: null,
+      shape: const CircleBorder(side: BorderSide(color: Color(0xffffdc96))),
+      backgroundColor: AppTheme.gold,
+      foregroundColor: AppTheme.charcoal,
+      elevation: 5,
       onPressed: () => Navigator.pushNamed(context, '/smart-waiter'),
-    ),
-  );
+      child: const Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Icon(Icons.chat_bubble_outline_rounded, size: 27),
+          Positioned(
+            top: -6,
+            right: -6,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: AppTheme.gold,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(Icons.auto_awesome, size: 17),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class WaiterPage extends StatefulWidget {
@@ -31,394 +62,334 @@ class WaiterPage extends StatefulWidget {
 }
 
 class _WaiterPageState extends State<WaiterPage> {
-  Language lang = Language.english;
   final message = TextEditingController();
-  final fields = {
-    for (final key in ['term', 'avoid', 'budget', ...Nutrition.metrics])
-      key: TextEditingController(),
-  };
-  bool busy = false;
-  final questions = <String>[];
-  bool local = false;
-  String? notice;
-  String sort = 'popular';
-  int limit = 4;
+  final scroll = ScrollController();
+  final last = GlobalKey();
+  WaiterConversation? conversation;
+  bool advanced = false;
+  bool get motion => !MediaQuery.disableAnimationsOf(context);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final chat = CustomerScope.of(context).chat;
+    if (chat == conversation) return;
+    conversation = chat;
+    message.text = chat.draft;
+    chat.addListener(_follow);
+    _follow();
+  }
+
+  void _follow() {
+    // A restaurant switch may reuse this route. Drop any old editor value
+    // at the same time the controller clears the conversation.
+    final chat = conversation!;
+    if (chat.draft.isEmpty && chat.turns.isEmpty && !chat.busy) {
+      if (message.text.isNotEmpty) message.clear();
+      if (advanced) setState(() => advanced = false);
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !scroll.hasClients) return;
+      final duration = motion
+          ? const Duration(milliseconds: 220)
+          : Duration.zero;
+      if (last.currentContext != null) {
+        Scrollable.ensureVisible(
+          last.currentContext!,
+          alignment: 0,
+          duration: duration,
+          curve: Curves.easeOut,
+        );
+      } else {
+        scroll.jumpTo(0);
+      }
+    });
+  }
+
   @override
   void dispose() {
+    conversation?.removeListener(_follow);
     message.dispose();
-    for (final f in fields.values) {
-      f.dispose();
-    }
+    scroll.dispose();
     super.dispose();
   }
 
-  Preferences? get filters {
-    final budget = westernDigits(fields['budget']!.text);
-    final price = parsePaisa(budget);
-    if (budget.isNotEmpty && price == null) return null;
-    final limits = <String, num>{};
-    for (final field in Nutrition.metrics) {
-      final value = westernDigits(fields[field]!.text);
-      if (value.isEmpty) continue;
-      if (!RegExp(r'^\d+(\.\d+)?$').hasMatch(value)) return null;
-      final n = num.tryParse(value);
-      if (n == null || !n.isFinite || n < 0 || n > 10000) return null;
-      limits[field] = n;
+  void leave({bool cart = false, bool clear = false}) {
+    final state = CustomerScope.of(context);
+    if (clear) state.chat.clear();
+    if (cart) state.selectTab(CustomerTab.cart);
+    final navigator = Navigator.of(context);
+    if (!navigator.canPop()) {
+      navigator.pushReplacementNamed('/customer');
+    } else if (cart) {
+      navigator.popUntil((route) => route.isFirst);
+    } else {
+      navigator.pop();
     }
-    return Preferences(
-      sort: sort,
-      budget: price,
-      limits: limits,
-      term: fields['term']!.text.trim(),
-      avoid: fields['avoid']!.text.trim(),
-    );
-  }
-
-  Future<void> ask() async {
-    final question = message.text.trim();
-    if (busy || question.isEmpty) return;
-    FocusScope.of(context).unfocus();
-    final repo = CustomerScope.of(context).repository;
-    setState(() {
-      busy = true;
-      notice = null;
-      local = false;
-    });
-    try {
-      final response = repo is WaiterMenu
-          ? await (repo as WaiterMenu).interpret(question)
-          : {'state': 'unavailable'};
-      if (!mounted) return;
-      notice = response['state'] as String;
-      if (notice == 'ok') {
-        final data = Map<String, dynamic>.from(response['filters'] as Map);
-        applyRequest(question, data);
-      }
-    } on BackendFailure catch (e) {
-      notice = switch (e.code) {
-        'resource-exhausted' => 'limited',
-        'invalid-argument' => 'clarify',
-        'unauthenticated' || 'permission-denied' => 'denied',
-        _ => 'unavailable',
-      };
-    } catch (_) {
-      notice = 'unavailable';
-    } finally {
-      if (mounted) {
-        if (notice == 'unavailable' || notice == 'limited') {
-          final parsed = localRequest(question);
-          if (parsed != null) {
-            applyRequest(question, parsed);
-            local = true;
-          }
-        }
-        setState(() => busy = false);
-      }
-    }
-  }
-
-  // Follow-ups refine visible constraints. Only the latest message leaves this page.
-  void applyRequest(String question, Map<String, dynamic> data) {
-    for (final field in fields.entries) {
-      final value = data[field.key];
-      if (value == null) continue;
-      if (field.key == 'avoid') {
-        field.value.text = {
-          ...field.value.text.split(','),
-          ...value.toString().split(','),
-        }.map((s) => s.trim()).where((s) => s.isNotEmpty).toSet().join(', ');
-      } else {
-        field.value.text = value.toString();
-      }
-    }
-    sort = data['sort'] as String? ?? sort;
-    questions.add(question);
-    if (questions.length > 3) questions.removeAt(0);
-    message.clear();
-    limit = 4;
-  }
-
-  void reset() {
-    setState(() {
-      message.clear();
-      questions.clear();
-      local = false;
-      for (final c in fields.values) {
-        c.clear();
-      }
-      sort = 'popular';
-      notice = null;
-      limit = 4;
-    });
   }
 
   @override
   Widget build(BuildContext context) {
     final state = CustomerScope.of(context);
-    final menu = state.catalogue;
+    final chat = state.chat;
+    final lang = chat.language;
     final t = lang.t;
-    final current = filters;
-    final offline = state.failed || menu == null || menu.fromCache;
-    final picks = offline || current == null
-        ? <MenuItem>[]
-        : current.matches(menu);
-    return Directionality(
-      textDirection: lang == Language.urdu
-          ? TextDirection.rtl
-          : TextDirection.ltr,
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(t('Smart AI Waiter', 'سمارٹ ویٹر', 'Smart AI Waiter')),
-          actions: [
-            TextButton.icon(
-              key: const ValueKey('waiter-cart'),
-              onPressed: () {
-                state.selectTab(CustomerTab.cart);
-                Navigator.pop(context);
-              },
-              icon: const Icon(Icons.shopping_bag_outlined),
-              label: Text(
-                '${state.cart.quantity}',
-                semanticsLabel: t(
-                  'Cart, ${state.cart.quantity}',
-                  'کارٹ، ${state.cart.quantity}',
-                  'Cart, ${state.cart.quantity}',
-                ),
-              ),
+    MenuCatalogue? live() =>
+        state.failed || state.offline || state.loading ? null : state.catalogue;
+    void send(String text) {
+      if (text.trim().isEmpty || text.trim().length > 300 || chat.busy) return;
+      FocusScope.of(context).unfocus();
+      message.clear();
+      chat.ask(text, state.repository, live);
+    }
+
+    Widget contents() => Column(
+      children: [
+        _header(state, chat),
+        if (advanced)
+          Expanded(
+            child: PreferenceEditor(
+              language: lang,
+              initial: chat.preferences,
+              onCancel: () => setState(() => advanced = false),
+              onApply: live() == null
+                  ? null
+                  : (criteria) {
+                      final menu = live();
+                      if (menu == null) return;
+                      setState(() => advanced = false);
+                      chat.custom(criteria, menu);
+                    },
             ),
-          ],
-        ),
-        body: SafeArea(
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 700),
-              child: ListView(
-                key: const ValueKey('waiter-results'),
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 36),
+          )
+        else ...[
+          Expanded(
+            child: SingleChildScrollView(
+              key: const ValueKey('waiter-results'),
+              controller: scroll,
+              padding: const EdgeInsets.fromLTRB(14, 8, 14, 16),
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Wrap(
-                    spacing: 8,
+                    alignment: WrapAlignment.center,
+                    spacing: 6,
                     children: [
-                      for (final l in Language.values)
+                      for (final language in Language.values)
                         ChoiceChip(
+                          showCheckmark: false,
                           label: Text(
-                            ['English', 'اردو', 'Roman Urdu'][l.index],
+                            ['English', 'اردو', 'Roman Urdu'][language.index],
                           ),
-                          selected: lang == l,
-                          onSelected: (_) => setState(() => lang = l),
+                          selected: language == lang,
+                          onSelected: chat.busy
+                              ? null
+                              : (_) => setState(() => chat.language = language),
                         ),
                     ],
                   ),
-                  const SizedBox(height: 16),
-                  if (questions.isEmpty)
-                    Text(
-                      t(
-                        'What would you like?',
-                        'آپ کیا کھانا پسند کریں گے؟',
-                        'Aap kya khana pasand karein ge?',
-                      ),
-                      style: Theme.of(context).textTheme.headlineSmall,
-                    )
-                  else ...[
-                    for (final question in questions)
-                      Align(
-                        alignment: AlignmentDirectional.centerEnd,
-                        child: Container(
-                          margin: const EdgeInsets.only(bottom: 6),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 10,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppTheme.gold.withValues(alpha: .12),
-                            borderRadius: BorderRadius.circular(18),
-                          ),
-                          child: Text(question),
-                        ),
-                      ),
-                    Text(
-                      t(
-                        'Refine these picks, or reset for a new search.',
-                        'مزید بتائیں یا نئی تلاش کے لیے دوبارہ شروع کریں۔',
-                        'Mazeed batain ya nayi talash ke liye reset karein.',
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: message,
-                    enabled: !busy,
-                    maxLines: 3,
-                    minLines: 1,
-                    maxLength: 300,
-                    decoration: InputDecoration(
-                      hintText: t(
-                        'Try chicken under PKR 900',
-                        '۹۰۰ روپے تک چکن',
-                        '900 rupay tak chicken',
-                      ),
-                      prefixIcon: const Icon(Icons.auto_awesome),
-                    ),
+                  ChatWelcome(
+                    language: lang,
+                    start: chat.turns.isEmpty && !chat.busy,
+                    send: send,
                   ),
-                  Text(
-                    t(
-                      'Ask sends this message to Groq. Leave out personal details. Filters work without AI.',
-                      'سوال گروک کو بھیجا جاتا ہے۔ ذاتی معلومات نہ دیں۔ فلٹر الگ کام کرتے ہیں۔',
-                      'Sawal Groq ko jata hai. Zaati maloomat na dein. Filters alag bhi chaltay hain.',
+                  for (final turn in chat.turns)
+                    ChatExchange(
+                      key: ObjectKey(turn),
+                      turn: turn,
+                      language: lang,
+                      menu: live(),
+                      latest: !chat.busy && turn == chat.turns.last,
+                      anchor: !chat.busy && turn == chat.turns.last
+                          ? last
+                          : null,
+                      retry: () => send(turn.message),
                     ),
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: 10),
-                  ValueListenableBuilder(
-                    valueListenable: message,
-                    builder: (_, value, child) => FilledButton(
-                      onPressed: busy || value.text.trim().isEmpty ? null : ask,
-                      child: child!,
-                    ),
-                    child: Text(
-                      t('Ask for suggestions', 'تجاویز لیں', 'Mashwara lein'),
-                    ),
-                  ),
-                  if (busy) const LinearProgressIndicator(),
-                  if (notice != null)
-                    Semantics(
-                      liveRegion: true,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        child: Text(
-                          local
-                              ? t(
-                                  '${notice == "limited" ? "AI limit reached" : "AI unavailable"}. I used basic menu filters. Please check them below.',
-                                  'اے آئی دستیاب نہیں۔ مینو کے بنیادی فلٹر لگائے ہیں۔ نیچے دیکھیں۔',
-                                  'AI dastiyab nahi. Menu ke basic filters lagaye hain. Neechay check karein.',
-                                )
-                              : switch (notice) {
-                                  'denied' => t(
-                                    'Sign in again to ask the waiter.',
-                                    'سوال کے لیے دوبارہ لاگ ان کریں۔',
-                                    'Sawal ke liye dobara login karein.',
-                                  ),
-                                  'ok' => t(
-                                    'Check the filters I understood below.',
-                                    'نیچے منتخب فلٹر دیکھیں۔',
-                                    'Neechay filters check karein.',
-                                  ),
-                                  'limited' => t(
-                                    'AI limit reached. Use filters or try later.',
-                                    'حد پوری ہو گئی۔ فلٹر استعمال کریں۔',
-                                    'AI limit poori hai. Filters istemal karein.',
-                                  ),
-                                  'clarify' => t(
-                                    'Try a dish or price. Filters unchanged.',
-                                    'کھانے کا نام یا قیمت لکھیں۔ فلٹر نہیں بدلے۔',
-                                    'Khana ya qeemat likhein. Filters nahi badlay.',
-                                  ),
-                                  _ => t(
-                                    'AI unavailable. Showing current filters only.',
-                                    'اے آئی دستیاب نہیں۔ موجودہ فلٹر دکھائے گئے ہیں۔',
-                                    'AI dastiyab nahi. Maujooda filters dikhaye hain.',
-                                  ),
-                                },
-                          style: const TextStyle(color: AppTheme.gold),
-                        ),
-                      ),
-                    ),
-                  WaiterFilters(
-                    lang: lang,
-                    fields: fields,
-                    sort: sort,
-                    busy: busy,
-                    reset: reset,
-                    onChange: (key) => setState(() {
-                      sort = key;
-                      notice = null;
-                      limit = 4;
-                    }),
-                  ),
-                  if (state.loading)
-                    const LinearProgressIndicator()
-                  else if (offline) ...[
-                    Text(
-                      t(
-                        'Reconnect for live recommendations.',
-                        'مینو کے لیے دوبارہ رابطہ کریں۔',
-                        'Live menu ke liye reconnect karein.',
-                      ),
-                    ),
-                    OutlinedButton(
-                      onPressed: state.load,
-                      child: Text(
-                        t('Retry', 'دوبارہ کوشش کریں', 'Dobara koshish karein'),
-                      ),
-                    ),
-                  ] else if (current == null)
-                    Text(
-                      t(
-                        'Check numeric filters.',
-                        'اعداد درست کریں۔',
-                        'Numbers check karein.',
-                      ),
-                    )
-                  else if (picks.isEmpty)
-                    Text(
-                      t(
-                        'No matches with published information. Try fewer filters.',
-                        'کوئی نتیجہ نہیں۔ فلٹر کم کریں۔',
-                        'Koi match nahi. Filters kam karein.',
-                      ),
-                    )
-                  else ...[
-                    if (questions.isNotEmpty && (notice == 'ok' || local))
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Text(
-                          t(
-                            'I’d start with ${picks.first.name}. It matches the filters above.',
-                            'میری تجویز ${picks.first.name} ہے۔ یہ آپ کے فلٹر کے مطابق ہے۔',
-                            'Meri tajweez ${picks.first.name} hai. Yeh aap ke filters se milta hai.',
-                          ),
-                        ),
-                      ),
-                    Semantics(
-                      liveRegion: true,
-                      child: Text(
-                        t(
-                          'Live matches · ${picks.length}',
-                          'موجودہ انتخاب · ${picks.length}',
-                          'Menu se ${picks.length} intikhab',
-                        ),
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                    ),
-                    if (!menu.restaurant.orderingEnabled)
-                      Text(
-                        t(
-                          'Ordering is paused.',
-                          'آرڈر بند ہیں۔',
-                          'Ordering band hai.',
-                        ),
-                      ),
-                    const SizedBox(height: 12),
-                    for (final item in picks.take(limit))
-                      DishPick(
-                        key: ValueKey(item.id),
-                        item: item,
-                        filters: current,
-                        language: lang,
-                      ),
-                    if (picks.length > limit)
-                      OutlinedButton(
-                        onPressed: () => setState(() => limit += 4),
-                        child: Text(t('Show more', 'مزید', 'Aur dikhain')),
-                      ),
+                  if (chat.pending != null) ...[
+                    Bubble(key: last, text: chat.pending!, user: true),
+                    TypingBubble(language: lang),
                   ],
                 ],
               ),
             ),
           ),
+          if (live() == null)
+            TextButton.icon(
+              onPressed: state.loading ? null : state.load,
+              icon: const Icon(Icons.refresh),
+              label: Text(
+                state.loading
+                    ? t(
+                        'Loading menu',
+                        'مینو لوڈ ہو رہا ہے',
+                        'Menu load ho raha hai',
+                      )
+                    : t(
+                        'Live menu unavailable · Retry',
+                        'مینو دستیاب نہیں · دوبارہ کوشش',
+                        'Menu nahi mila · Dobara koshish',
+                      ),
+              ),
+            ),
+          _composer(chat, send),
+        ],
+      ],
+    );
+    final desktop = MediaQuery.sizeOf(context).width >= 760;
+    return SafeArea(
+      child: Align(
+        alignment: Alignment.bottomRight,
+        child: Padding(
+          padding: desktop ? const EdgeInsets.all(20) : EdgeInsets.zero,
+          child: ConstrainedBox(
+            constraints: desktop
+                ? const BoxConstraints(maxWidth: 440, maxHeight: 740)
+                : const BoxConstraints.expand(),
+            child: Material(
+              key: const ValueKey('waiter-panel'),
+              elevation: desktop ? 16 : 0,
+              clipBehavior: Clip.antiAlias,
+              shape: RoundedRectangleBorder(
+                side: desktop
+                    ? const BorderSide(color: Color(0xff514532))
+                    : BorderSide.none,
+                borderRadius: BorderRadius.circular(desktop ? 24 : 0),
+              ),
+              child: Directionality(
+                textDirection: lang == Language.urdu
+                    ? TextDirection.rtl
+                    : TextDirection.ltr,
+                child: ScaffoldMessenger(
+                  child: Scaffold(
+                    backgroundColor: AppTheme.charcoal,
+                    body: ListenableBuilder(
+                      listenable: chat,
+                      builder: (context, _) => contents(),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _header(CustomerController state, WaiterConversation chat) {
+    final t = chat.language.t;
+    return Material(
+      color: AppTheme.surface,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.only(start: 12, end: 4),
+        child: Row(
+          children: [
+            if (MediaQuery.sizeOf(context).width >= 370)
+              const Padding(
+                padding: EdgeInsetsDirectional.only(end: 8),
+                child: Icon(Icons.auto_awesome, color: AppTheme.gold, size: 20),
+              ),
+            Expanded(
+              child: Text(
+                t('Smart AI Waiter', 'سمارٹ ویٹر', 'Smart AI Waiter'),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+            ),
+            IconButton(
+              key: const ValueKey('waiter-cart'),
+              tooltip: t('View cart', 'کارٹ', 'Cart'),
+              onPressed: () => leave(cart: true),
+              icon: Badge(
+                isLabelVisible: state.cart.quantity > 0,
+                label: Text('${state.cart.quantity}'),
+                backgroundColor: AppTheme.gold,
+                textColor: AppTheme.charcoal,
+                child: const Icon(Icons.shopping_bag_outlined),
+              ),
+            ),
+            IconButton(
+              tooltip: t('New conversation', 'نئی گفتگو', 'Nayi guftagu'),
+              onPressed: () {
+                setState(() => advanced = false);
+                message.clear();
+                chat.clear();
+              },
+              icon: const Icon(Icons.add_comment_outlined, size: 21),
+            ),
+            IconButton(
+              tooltip: t('Minimize', 'چھوٹا کریں', 'Minimize'),
+              onPressed: () => leave(),
+              icon: const Icon(Icons.remove_rounded),
+            ),
+            IconButton(
+              tooltip: t(
+                'Close and clear chat',
+                'گفتگو ختم کریں',
+                'Chat band karein',
+              ),
+              onPressed: () => leave(clear: true),
+              icon: const Icon(Icons.close_rounded),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _composer(WaiterConversation chat, ValueChanged<String> send) {
+    final t = chat.language.t;
+    return Material(
+      color: AppTheme.surface,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+        child: Row(
+          children: [
+            IconButton(
+              tooltip: t('Preferences', 'پسند', 'Pasand'),
+              onPressed: chat.busy
+                  ? null
+                  : () {
+                      FocusScope.of(context).unfocus();
+                      setState(() => advanced = true);
+                    },
+              icon: const Icon(Icons.tune_rounded),
+            ),
+            Expanded(
+              child: TextField(
+                key: const ValueKey('waiter-input'),
+                controller: message,
+                maxLength: 300,
+                minLines: 1,
+                maxLines: 2,
+                textInputAction: TextInputAction.send,
+                onChanged: (s) => chat.draft = s,
+                onSubmitted: send,
+                onTap: _follow,
+                decoration: InputDecoration(
+                  counterText: '',
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  hintText: t(
+                    'Ask about the menu…',
+                    'مینو کے بارے میں پوچھیں…',
+                    'Menu ke baray mein poochain…',
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 4),
+            IconButton.filled(
+              key: const ValueKey('waiter-send'),
+              tooltip: t('Send', 'بھیجیں', 'Bhejain'),
+              onPressed: chat.busy ? null : () => send(message.text),
+              icon: const Icon(Icons.arrow_upward_rounded),
+            ),
+          ],
         ),
       ),
     );

@@ -1,3 +1,41 @@
+# Phase 13 | Conversational Smart AI Waiter, 1.1.0+11
+
+Local Windows results for the conversational update follow. The scenarios
+overlap across adapters and browser targets. Earlier reports below describe
+separate checkpoints and are excluded from this run.
+
+| Check | Result |
+| --- | --- |
+| Dart formatting and analysis | 129 files unchanged, no analyzer issues |
+| Flutter VM | 212 passed |
+| Node top-level tests | 30 passed |
+| Firebase security and callable emulators | 100 passed |
+| Express API with isolated emulators | 104 passed |
+| Local Vercel entry with isolated emulators | 104 passed |
+| Chrome JavaScript, chat and table widgets | 32 passed |
+| Chrome WebAssembly, chat and table widgets | 32 passed |
+
+**614 passing executions** include 64 browser reruns. The Chrome harness
+used the existing local CanvasKit assets in a disposable client copy.
+SHA-256 matched for all 114 checked inputs across lib, test helpers, both
+target suites, pubspec and the lockfile.
+
+The 550 core executions cover the legacy and conversational contracts,
+validation of recent turns and localized questions, quota handling, rejection
+of fabricated facts, comparison using published values, live price changes,
+cart quantities, sizing and availability. The chat tests exercise 320, 375,
+390, 768 and 1440 logical pixels, a simulated keyboard, a minimized in-flight
+request, close and reset, stale responses, user changes and restaurant changes.
+An initial test fixture could not close an unobserved stream or subscribe
+again after switching customers. Using a broadcast fake and supplying the
+second menu snapshot fixed the harness. The production stream was unchanged.
+
+Use the [local commands](PHASE_13.md#local-validation) and browser procedure
+below. Groq requests were mocked. The Firebase tests used disposable
+emulators and verified that chat cannot invoke Groq there. No live Groq
+quality, production service, physical-device or signed upgrade check is
+claimed. No release build or deployment was requested for this update.
+
 # Phase 13 | Inactivity correction for 1.1.0+11
 
 Local regression results for the timeout change follow. These supersede the

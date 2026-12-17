@@ -4,9 +4,13 @@
 
 [Setup, testing and rollout](docs/PHASE_13.md) | [Test report](docs/TESTING_REPORT.md) | [API](docs/API_REFERENCE.md)
 
-- **Smart AI Waiter** opens from Home and Menu in English, Urdu and Roman Urdu.
-  Ask for a dish or budget, refine the results and add a live selection to the cart.
-  Manual filters and basic local requests work without a Groq key.
+- **Smart AI Waiter** opens from the circular chat button in a desktop panel
+  or full-screen mobile conversation. Ask in English, Urdu or Roman Urdu,
+  compare dishes, refine your budget and add a live selection inside the reply.
+  Minimize to keep the conversation. Close to clear it. **Preferences** and
+  basic menu search work locally even when Groq is unavailable.
+  Groq can receive the current message and up to three recent exchanges.
+  Leave out personal information. [Chat and privacy](docs/PHASE_13.md#groq-boundary-and-cost-controls)
 - **Menu Management** accepts optional per-serving nutrition, ingredients and
   allergens. Supply only verified restaurant information. Missing values are unknown.
 - **Table Management** releases unused sessions after 10 idle minutes, or

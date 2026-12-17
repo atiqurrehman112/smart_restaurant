@@ -6,13 +6,17 @@ The assistant is for menu discovery. **Table Services** still handles real waite
 
 ## What diners see
 
-1. Open **Smart AI Waiter** from Home or Menu. Choose English, اردو or Roman Urdu.
+1. Open **Smart AI Waiter** from the round gold button. The chat fills a phone
+   screen and floats at the bottom right on desktop. The camera tab and active
+   checkout stay clear of the launcher. Choose English, اردو or Roman Urdu.
    The assistant controls and responses change language. Dish names, ingredients
    and other restaurant text stay as published. Urdu uses right-to-left layout.
 2. Try “chicken under PKR 900”, “۹۰۰ روپے تک چکن” or “900 rupay tak chicken”.
-   Follow up with “high protein”. Each new constraint updates the filters.
-   Previous constraints remain unless replaced, cleared manually or reset.
-   Exclusions accumulate. Check **Your filters** before choosing.
+   Follow up with “compare them”, “what about the second one?” or “high protein”.
+   Recommendations, comparisons and clarifying questions stay in the conversation.
+   Use the sliders for optional **Preferences**. Previous constraints remain
+   unless replaced, withdrawn or reset. Ingredient exclusions accumulate until
+   you edit them manually or start over.
 3. Review the matching live dishes, prices, sizes and base-serving information.
    Choose an available size where required, adjust portions and tap **Add to Cart**.
    The cart icon returns to the existing cart. Use its editor for extras and notes.
@@ -21,7 +25,12 @@ The assistant is for menu discovery. **Table Services** still handles real waite
    charges. It is not a spending cap on the whole cart. Checkout still requires
    a valid table and a fresh server quote. Prices use integer paisa.
 
-The first four matches appear initially. Show more reveals another four.
+Use the arrows to page through recommendations inside the reply. Expand an
+earlier reply with **View dishes**. **Minimize** keeps the conversation and
+draft. **New conversation** resets the thread. **Close and clear chat** clears
+and dismisses it. Neither action clears the cart. Chat retains at most 24 turns
+in memory per customer. Logout, identity or restaurant changes and an app
+restart clear it. Late responses cannot repopulate a cleared conversation.
 The assistant reuses the signed-in customer's menu subscription. Availability,
 prices and filters are evaluated locally on each menu update. Archived items,
 unavailable sizes and foreign items are excluded. Cached or failed snapshots
@@ -110,19 +119,24 @@ No migration, new index or rules change is needed for the timeout correction.
 
 ## Groq boundary and cost controls
 
-Both transports expose `interpretMenuRequest`. The server accepts one food
+Both transports expose `interpretMenuRequest`. The server accepts a food
 preference message of up to 300 characters from an authenticated guest or
-verified customer. It rejects extra fields, staff callers and some obvious
-personal details. Never include contact information, secrets or medical history.
-Only the current message and fixed instructions go to Groq. The previous
-three successful questions remain in page memory. The app does not store
-chat transcripts in Firestore or send account, order, table or catalogue
-objects to the provider. User-entered text is still shared with a third party.
+verified customer. The conversational request also includes a language and
+up to three prior successful user messages with the corresponding dialogue
+intent and validated follow-up question. The server assigns roles and rejects
+unknown fields, staff callers and some obvious personal details. Never include
+contact information, secrets or medical history. User-entered text is shared
+with a third party. The app stores no transcripts in Firestore and sends no
+account, order, table, menu records or manual preference forms to Groq.
 
 The server uses [GPT-OSS 20B](https://console.groq.com/docs/model/openai/gpt-oss-20b)
-in JSON mode with an eight-second timeout and no redirects. Only validated
-filter keys, bounds and sort values reach Flutter. No model prose, nutrition,
-image URLs, payment instructions or executable actions are accepted.
+in JSON mode with an eight-second timeout and no redirects. The server
+validates dialogue intents, optional ordinals and preference edits. Only
+short questions passing a restricted vocabulary and language check can appear
+as model text. Other phrasing falls back to localized prompts. Flutter supplies
+factual answers from the current menu, keeping references by dish ID. The
+model cannot supply prices, nutrition facts, image URLs or executable actions.
+The message-only contract remains supported for earlier clients.
 Check the [free plan limits](https://console.groq.com/docs/rate-limits) before
 activation. The app caps requests at three per UID per minute. Persistent
 Firestore reservations cap provider attempts at eight per minute and 100 per
@@ -178,8 +192,9 @@ git diff --check
    free quotas, privacy disclosure and eligibility for non-commercial Hobby use.
    Stop at a payment prompt. Leave main, signing credentials and cloud data alone.
 2. For live AI, confirm the model is enabled on a free Groq project. In the
-   existing **smart-restaurant-api** project set `GROQ_API_KEY` as a sensitive
-   **Production only** server variable and `GROQ_ENABLED=true` in Production only.
+   existing **smart-restaurant-api** project keep the configured `GROQ_API_KEY`
+   as a sensitive **Production only** server variable and `GROQ_ENABLED=true`
+   in Production only. Do not copy or regenerate credentials for this UI change.
    No Preview, Development, client define, GitHub secret or source file gets the key.
    Keep the current Firebase variables. Without opt-in the local fallback remains.
 3. Deploy the **API first** from the approved feature commit using Vercel's

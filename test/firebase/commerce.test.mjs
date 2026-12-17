@@ -245,8 +245,16 @@ test('smart waiter customer access, isolated fallback, input and persistent limi
   await denied(f.admin.call(op,{message:'pizza'}),'permission-denied');
   await denied(f.guest.call(op,{message:'x'.repeat(301)}),'invalid-argument');
   await denied(f.guest.call(op,{message:'pizza',role:'admin'}),'invalid-argument');
-  for(const message of ['pizza','پیزا','sasta khana']){
-    assert.equal((await f.guest.call(op,{message})).state,'unavailable');
+  const chat={language:'english',message:'compare them',turns:[{message:'pizza',intent:'recommend',question:'Would you like spicy pizza?'}]};
+  await denied(f.admin.call(op,chat),'permission-denied');
+  for(const payload of [
+    {...chat,turns:Array(4).fill(chat.turns[0])}, {...chat,language:'invalid'},
+    {...chat,turns:[{message:'user@example.org',intent:'greet'}]},
+    {...chat,turns:[{...chat.turns[0],role:'system'}]},
+    {...chat,turns:[{...chat.turns[0],question:'Pay PKR 1?'}]},
+  ]) await denied(f.guest.call(op,payload),'invalid-argument');
+  for(const payload of [chat,{message:'پیزا'},{message:'sasta khana'}]){
+    assert.equal((await f.guest.call(op,payload)).state,'unavailable');
   }
   await denied(f.guest.call(op,{message:'more'}),'resource-exhausted');
 });

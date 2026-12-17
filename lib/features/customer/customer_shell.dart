@@ -7,6 +7,7 @@ import '../tables/scan_table_page.dart';
 import '../catalog/screens/menu_page.dart';
 import 'customer_controller.dart';
 import 'customer_scope.dart';
+import '../smart_waiter/waiter_page.dart';
 import 'screens/customer_home_page.dart';
 import 'screens/customer_profile_page.dart';
 import 'widgets/customer_widgets.dart';
@@ -32,6 +33,9 @@ class CustomerShell extends StatelessWidget {
     final compact = size.width < 410 || textSize > 20;
     final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Scaffold(
+      floatingActionButton: keyboard || state.tab == CustomerTab.scan
+          ? null
+          : const WaiterButton(),
       body: SafeArea(
         child: Column(
           children: [
@@ -111,7 +115,7 @@ class CustomerShell extends StatelessWidget {
                   wide ? 36 : 16,
                   wide ? 28 : 12,
                   wide ? 36 : 16,
-                  40,
+                  92,
                 ),
                 child: Center(
                   child: ConstrainedBox(

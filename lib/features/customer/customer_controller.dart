@@ -8,6 +8,8 @@ import '../cart/cart_controller.dart';
 import '../catalog/data/menu_repository.dart';
 import '../catalog/models/menu_models.dart';
 
+import '../smart_waiter/conversation.dart';
+
 enum CustomerTab { home, menu, scan, cart, profile }
 
 class CustomerController extends ChangeNotifier {
@@ -18,6 +20,7 @@ class CustomerController extends ChangeNotifier {
   }
   final AuthController auth;
   final MenuRepository repository;
+  final chat = WaiterConversation();
   final cart = CartController();
   MenuCatalogue? catalogue;
   bool loading = false;
@@ -43,6 +46,7 @@ class CustomerController extends ChangeNotifier {
         ? account.uid
         : null;
     if (uid != _owner) {
+      chat.clear(resetLanguage: true);
       if (repository is LiveMenuRepository) {
         _generation++;
         _menuSubscription?.cancel();
@@ -73,6 +77,10 @@ class CustomerController extends ChangeNotifier {
       _menuSubscription = (repository as LiveMenuRepository).watch().listen(
         (result) {
           if (_disposed || generation != _generation) return;
+          if (catalogue != null &&
+              catalogue!.restaurant.id != result.restaurant.id) {
+            chat.clear(resetLanguage: true);
+          }
           catalogue = result;
           if (categoryId != null &&
               !result.categories.any((c) => c.id == categoryId)) {
@@ -135,6 +143,7 @@ class CustomerController extends ChangeNotifier {
     _menuSubscription?.cancel();
     auth.removeListener(_sessionChanged);
     cart.removeListener(_cartChanged);
+    chat.dispose();
     cart.dispose();
     super.dispose();
   }

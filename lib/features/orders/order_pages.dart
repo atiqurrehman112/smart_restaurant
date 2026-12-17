@@ -1,3 +1,4 @@
+import '../smart_waiter/waiter_page.dart';
 import '../../shared/display_time.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -191,9 +192,10 @@ class _OrdersListPageState extends State<OrdersListPage> {
     );
     if (widget.embedded) return body;
     return Scaffold(
+      floatingActionButton: const WaiterButton(),
       appBar: AppBar(title: Text(title)),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.fromLTRB(24, 24, 24, 92),
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 1000),

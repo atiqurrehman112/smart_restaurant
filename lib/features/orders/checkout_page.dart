@@ -1,3 +1,5 @@
+import '../smart_waiter/waiter_page.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../customer/customer_controller.dart';
@@ -30,13 +32,14 @@ class _CheckoutPageState extends State<CheckoutPage> {
     final quote = checkout.quote;
     final confirmed = checkout.confirmed;
     return Scaffold(
+      floatingActionButton: confirmed == null ? null : const WaiterButton(),
       appBar: AppBar(
         title: Text(confirmed == null ? 'Secure checkout' : 'Order confirmed'),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 92),
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 860),

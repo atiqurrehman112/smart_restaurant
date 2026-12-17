@@ -2,6 +2,120 @@ import 'package:material_ui/material_ui.dart';
 
 import '../catalog/models/menu_models.dart';
 import 'recommendations.dart';
+import '../catalog/widgets/money_input.dart';
+
+class PreferenceEditor extends StatefulWidget {
+  const PreferenceEditor({
+    super.key,
+    required this.language,
+    required this.initial,
+    required this.onCancel,
+    required this.onApply,
+  });
+  final Language language;
+  final Preferences initial;
+  final VoidCallback onCancel;
+  final ValueChanged<Preferences>? onApply;
+  @override
+  State<PreferenceEditor> createState() => _PreferenceEditorState();
+}
+
+class _PreferenceEditorState extends State<PreferenceEditor> {
+  late String sort = widget.initial.sort;
+  late final fields = {
+    'term': TextEditingController(text: widget.initial.term),
+    'avoid': TextEditingController(text: widget.initial.avoid),
+    'budget': TextEditingController(
+      text: widget.initial.budget == null
+          ? ''
+          : editMoney(widget.initial.budget!),
+    ),
+    for (final key in Nutrition.metrics)
+      key: TextEditingController(text: widget.initial.limits[key]?.toString()),
+  };
+  Preferences? get criteria {
+    final budget = westernDigits(fields['budget']!.text);
+    final amount = parsePaisa(budget);
+    if (budget.isNotEmpty && amount == null) return null;
+    final limits = <String, num>{};
+    for (final key in Nutrition.metrics) {
+      final raw = westernDigits(fields[key]!.text);
+      if (raw.isEmpty) continue;
+      final value = num.tryParse(raw);
+      if (value == null ||
+          !value.isFinite ||
+          value < 0 ||
+          value > 10000 ||
+          !RegExp(r'^\d+(\.\d+)?$').hasMatch(raw)) {
+        return null;
+      }
+      limits[key] = value;
+    }
+    return Preferences(
+      term: fields['term']!.text.trim(),
+      avoid: fields['avoid']!.text.trim(),
+      budget: amount,
+      limits: limits,
+      sort: sort,
+    );
+  }
+
+  @override
+  void dispose() {
+    for (final c in fields.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.language.t;
+    final value = criteria;
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: widget.onCancel,
+            label: Text(t('Back to chat', 'واپس', 'Wapas')),
+          ),
+        ),
+        WaiterFilters(
+          fields: fields,
+          onChange: (s) => setState(() => sort = s),
+          reset: () => setState(() {
+            sort = 'popular';
+            for (final field in fields.values) {
+              field.clear();
+            }
+          }),
+          sort: sort,
+          lang: widget.language,
+          busy: false,
+        ),
+        if (value == null)
+          Text(
+            t(
+              'Check numeric values.',
+              'اعداد درست کریں۔',
+              'Numbers check karein.',
+            ),
+          ),
+        FilledButton(
+          onPressed: value == null || widget.onApply == null
+              ? null
+              : () => widget.onApply!(value),
+          child: Text(
+            t('Show matches in chat', 'نتائج دکھائیں', 'Chat mein dikhain'),
+          ),
+        ),
+      ],
+    );
+  }
+}
 
 class WaiterFilters extends StatelessWidget {
   const WaiterFilters({
@@ -28,7 +142,7 @@ class WaiterFilters extends StatelessWidget {
       children: [
         ExpansionTile(
           tilePadding: EdgeInsets.zero,
-          maintainState: true,
+          initiallyExpanded: true,
           title: Text(t('Your filters', 'آپ کے فلٹر', 'Aap ke filters')),
           subtitle: Text(
             [

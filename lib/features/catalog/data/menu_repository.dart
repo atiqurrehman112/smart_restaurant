@@ -9,5 +9,9 @@ abstract interface class LiveMenuRepository implements MenuRepository {
 }
 
 abstract interface class WaiterMenu {
-  Future<Map<String, dynamic>> interpret(String message);
+  Future<Map<String, dynamic>> interpret(
+    String message, {
+    required String language,
+    required List<Map<String, String>> turns,
+  });
 }

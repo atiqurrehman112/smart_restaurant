@@ -2,12 +2,18 @@
 
 ## Smart AI Waiter
 
-From Home or Menu select **Smart AI Waiter**. Choose English, اردو or Roman Urdu.
-Try “chicken under PKR 900” and then “high protein”. Check the filters you see.
-Tap Reset to start over. Use the manual filters to keep your message local.
-Avoid entering personal details. Only published nutrition is shown, per base
-serving. Check allergies directly with staff. Choose a size and quantity and
-tap Add to Cart. The budget covers that selection before charges.
+Tap the round gold chat button near the bottom right. Choose English, اردو or
+Roman Urdu. Try “chicken under PKR 900”, “compare them” and “tell me about the
+second one”. Browse the cards using the arrows. Choose an available size and
+quantity and tap **Add to Cart**. A budget covers that selection before charges.
+Nutrition is per base serving. Confirm allergies directly with staff.
+
+Use **Minimize** to keep the chat while browsing. **New conversation** clears
+the discussion and preferences. **Close and clear chat** also dismisses the
+window. None of these actions empty the cart. Messages and up to three recent
+exchanges can go to Groq. Leave out personal details. The sliders beside the
+message open **Preferences**, which work locally without sending a message.
+Use **Table Services** to contact a real waiter.
 
 Without an open order, your table connection expires after 10 idle minutes
 or 15 with food in your cart. The usual maximum is two hours. Scan the current

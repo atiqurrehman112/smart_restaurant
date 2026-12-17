@@ -9,6 +9,8 @@ import 'package:smart_restaurant/features/catalog/models/menu_models.dart';
 import 'package:smart_restaurant/features/catalog/screens/menu_item_editor.dart';
 import 'package:smart_restaurant/features/customer/customer_scope.dart';
 import 'package:smart_restaurant/features/smart_waiter/dish_pick.dart';
+import 'package:smart_restaurant/features/smart_waiter/conversation.dart';
+import 'package:smart_restaurant/features/smart_waiter/chat_messages.dart';
 import 'package:smart_restaurant/features/smart_waiter/recommendations.dart';
 
 import 'helpers/fake_auth_repository.dart';
@@ -47,24 +49,231 @@ MenuCatalogue menu({List<MenuItem> items = const [dish], bool cache = false}) =>
     );
 
 class LiveFake implements LiveMenuRepository, WaiterMenu {
-  final updates = StreamController<MenuCatalogue>();
+  final updates = StreamController<MenuCatalogue>.broadcast();
   String state = 'ok';
   String? sent;
+  List<Map<String, String>> history = [];
+  Map<String, dynamic>? answer;
+  Completer<Map<String, dynamic>>? waiting;
+  String? languageCode;
   @override
   Stream<MenuCatalogue> watch() => updates.stream;
   @override
   Future<MenuCatalogue> load() async => menu();
   @override
-  Future<Map<String, dynamic>> interpret(String message) async {
+  Future<Map<String, dynamic>> interpret(
+    String message, {
+    required String language,
+    required List<Map<String, String>> turns,
+  }) async {
+    history = turns;
+    languageCode = language;
     sent = message;
+    if (waiting != null) return waiting!.future;
+    if (answer != null) return answer!;
     return {
       'state': state,
+      'intent': 'recommend',
       'filters': {'budget': 900, 'protein': 20, 'term': 'chicken'},
     };
   }
 }
 
 void main() {
+  test('follow-ups keep exclusions, use stable IDs and compare only published data', () async {
+    final chat = WaiterConversation();
+    addTearDown(chat.dispose);
+    final repo = LiveFake();
+    addTearDown(repo.updates.close);
+    final second = change({
+      'id': 'two',
+      'name': 'Roast chicken',
+      'priceMinor': 51000,
+      'nutrition': {'ingredients': 'Chicken', 'allergens': 'Milk'},
+    });
+    var live = menu(items: [dish, second]);
+    Future<void> ask(String question, Map<String, dynamic> reply) {
+      repo.answer = {'state': 'ok', ...reply};
+      return chat.ask(question, repo, () => live);
+    }
+
+    await ask('Chicken below 600, no nuts', {
+      'intent': 'recommend',
+      'filters': {'term': 'chicken', 'budget': 600, 'avoid': 'nuts'},
+    });
+    expect(chat.turns.last.picks, ['meal', 'two']);
+    await ask('Yes', {'intent': 'clarify'});
+    final comparison = chat.turns.last;
+    expect(comparison.intent, 'compare');
+    final text = answer(
+      comparison,
+      comparison.available(live),
+      Language.english,
+      true,
+    );
+    expect(text, contains('PKR 510'));
+    expect(text, contains('Protein 22.5 g'));
+    expect(text, contains('Nutrition not provided'));
+    await ask('The second one?', {'intent': 'details', 'position': 2});
+    expect(chat.turns.last.picks, ['two']);
+    live = menu();
+    expect(chat.turns.last.available(live), isEmpty);
+    await ask('Drop my budget', {
+      'intent': 'recommend',
+      'remove': ['budget'],
+    });
+    expect(chat.preferences.budget, isNull);
+    expect(chat.preferences.avoid, 'nuts');
+    await ask('High protein', {
+      'intent': 'recommend',
+      'filters': {'sort': 'protein'},
+    });
+    expect(repo.history.length, 3);
+    expect(repo.history.first['message'], 'Yes');
+    expect(repo.history.toString(), isNot(contains('Roast chicken')));
+    chat.clear();
+    expect(chat.preferences.avoid, isEmpty);
+    expect(chat.turns, isEmpty);
+  });
+
+  testWidgets(
+    'floating chat minimizes during a request, resumes, resets and isolates new users',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1280, 840);
+      addTearDown(tester.view.reset);
+      final repo = LiveFake();
+      final auth = FakeAuthRepository(
+        account: const AuthAccount(uid: 'first', isAnonymous: true),
+      );
+      addTearDown(repo.updates.close);
+      addTearDown(auth.close);
+      await tester.pumpWidget(
+        testApp(
+          initialize: () async {},
+          repository: auth,
+          menuRepository: repo,
+        ),
+      );
+      await tester.pump();
+      repo.updates.add(menu());
+      await tester.pumpAndSettle();
+      final button = find.byTooltip('Smart AI Waiter');
+      final input = find.byKey(const ValueKey('waiter-input'));
+      final send = find.byKey(const ValueKey('waiter-send'));
+      final panel = find.byKey(const ValueKey('waiter-panel'));
+      Future<void> tap(Finder target) async {
+        await tester.tap(target);
+        await tester.pumpAndSettle();
+      }
+
+      await tap(button);
+      expect(tester.getSize(panel).width, 440);
+      expect(tester.getBottomRight(panel).dx, 1260);
+      expect(find.byType(DishPick), findsNothing);
+      final chat = CustomerScope.of(tester.element(input)).chat;
+      repo.waiting = Completer();
+      await tester.enterText(input, 'something nice');
+      await tester.tap(send);
+      await tester.pump();
+      expect(find.text('Thinking…'), findsOneWidget);
+      expect(tester.widget<IconButton>(send).onPressed, isNull);
+      await tap(find.byTooltip('Minimize'));
+      repo.waiting!.complete({
+        'state': 'ok',
+        'intent': 'clarify',
+        'question': 'Would you like spicy chicken?',
+      });
+      await tester.pumpAndSettle();
+      await tap(button);
+      expect(find.text('Would you like spicy chicken?'), findsOneWidget);
+      await tap(find.byTooltip('Preferences'));
+      expect(find.text('Your filters'), findsOneWidget);
+      await tap(find.text('Back to chat'));
+      await tap(find.byTooltip('New conversation'));
+      expect(find.text('something nice'), findsNothing);
+      repo.waiting = Completer();
+      await tester.enterText(input, 'private preference');
+      await tester.tap(send);
+      await tester.pump();
+      await tap(find.byTooltip('Close and clear chat'));
+      repo.waiting!.complete({'state': 'ok', 'intent': 'recommend'});
+      await tester.pumpAndSettle();
+      expect(chat.turns, isEmpty);
+      await tap(button);
+      repo.waiting = null;
+      await tester.enterText(input, 'chicken');
+      await tap(send);
+      expect(chat.turns, isNotEmpty);
+      await tester.enterText(input, 'draft for the first restaurant');
+      repo.updates.add(
+        MenuCatalogue(
+          restaurant: const Restaurant(id: 'second', name: 'Other'),
+          categories: const [],
+          items: const [],
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(chat.turns, isEmpty);
+      expect(tester.widget<TextField>(input).controller!.text, isEmpty);
+      repo.updates.add(menu());
+      await tester.pumpAndSettle();
+      await tester.enterText(input, 'chicken');
+      await tap(send);
+      expect(chat.turns, isNotEmpty);
+      auth.emit(const AuthAccount(uid: 'second', isAnonymous: true));
+      await tester.pump();
+      repo.updates.add(menu());
+      await tester.pumpAndSettle();
+      expect(chat.turns, isEmpty);
+      expect(find.text('chicken'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'narrow chat fits a keyboard and does not sell cached recommendations',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 620);
+      addTearDown(tester.view.reset);
+      final repo = LiveFake();
+      final auth = FakeAuthRepository(
+        account: const AuthAccount(uid: 'guest', isAnonymous: true),
+      );
+      addTearDown(repo.updates.close);
+      addTearDown(auth.close);
+      await tester.pumpWidget(
+        testApp(
+          initialize: () async {},
+          repository: auth,
+          menuRepository: repo,
+        ),
+      );
+      await tester.pump();
+      repo.updates.add(menu());
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Smart AI Waiter'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSize(find.byKey(const ValueKey('waiter-panel'))).width,
+        320,
+      );
+      tester.view.viewInsets = const FakeViewPadding(bottom: 280);
+      await tester.pumpAndSettle();
+      final input = find.byKey(const ValueKey('waiter-input'));
+      expect(tester.getBottomLeft(input).dy, lessThanOrEqualTo(340));
+      await tester.enterText(input, 'chicken');
+      await tester.tap(find.byKey(const ValueKey('waiter-send')));
+      await tester.pumpAndSettle();
+      expect(find.byType(DishPick), findsOneWidget);
+      repo.updates.add(menu(cache: true));
+      await tester.pumpAndSettle();
+      expect(find.byType(DishPick), findsNothing);
+      expect(find.textContaining('Live menu unavailable'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
   test('basic fallback understands localized digits but refuses complex restrictions', () {
     for (final message in [
       '۹۰۰ روپے تک چکن',
@@ -131,7 +340,10 @@ void main() {
       );
       repo.updates.add(withSize(42000));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Smart AI Waiter'));
+      await tester.tap(find.byTooltip('Smart AI Waiter'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Popular dishes'));
+      await tester.tap(find.text('Popular dishes'));
       await tester.pumpAndSettle();
       await tester.drag(
         find.byKey(const ValueKey('waiter-results')),
@@ -308,15 +520,17 @@ void main() {
           find.byType(TextField).first,
           'chicken 900 rupay',
         );
-        await click(find.text('Mashwara lein'));
+        await click(find.byKey(const ValueKey('waiter-send')));
         expect(repo.sent, 'chicken 900 rupay');
         await click(find.text('English'), top: true);
-        expect(find.textContaining('Check the filters'), findsOneWidget);
+        expect(find.textContaining('Grilled chicken'), findsWidgets);
+        expect(repo.languageCode, 'roman');
         repo.state = 'limited';
         await tester.enterText(find.byType(TextField).first, 'under 850');
-        await click(find.text('Ask for suggestions'));
+        await click(find.byKey(const ValueKey('waiter-send')));
         expect(find.textContaining('AI limit reached'), findsOneWidget);
         expect(find.textContaining('850'), findsWidgets);
+        expect(repo.history.single['message'], 'chicken 900 rupay');
         await click(find.byTooltip('Increase quantity'));
         final state = CustomerScope.of(tester.element(find.byType(DishPick)));
         await click(find.text('Add to Cart'));

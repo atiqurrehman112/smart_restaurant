@@ -39,12 +39,16 @@ class _DishPickState extends State<DishPick> {
     final unit = item.priceMinor + (size?.priceDeltaMinor ?? 0);
     return Card(
       clipBehavior: Clip.antiAlias,
-      margin: const EdgeInsets.only(bottom: 16),
+      margin: const EdgeInsets.only(bottom: 12),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: const BorderSide(color: Color(0xff413b30)),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SizedBox(
-            height: 158,
+          AspectRatio(
+            aspectRatio: 2.45,
             child: FoodPhoto(asset: item.imageAsset, cacheWidth: 680),
           ),
           Padding(
@@ -52,12 +56,14 @@ class _DishPickState extends State<DishPick> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(item.name, style: Theme.of(context).textTheme.titleLarge),
+                Text(item.name, style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height: 4),
                 Text(
                   item.description,
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
                 if (sizes.isNotEmpty) ...[
+                  const SizedBox(height: 10),
                   Text(t('Choose a size', 'سائز منتخب کریں', 'Size chunain')),
                   Wrap(
                     spacing: 8,
@@ -76,6 +82,7 @@ class _DishPickState extends State<DishPick> {
                     ],
                   ),
                 ],
+                const SizedBox(height: 6),
                 NutritionPanel(item: item, language: widget.language),
                 if (ready && !widget.filters.allowsPrice(unit * quantity))
                   Text(
@@ -85,6 +92,7 @@ class _DishPickState extends State<DishPick> {
                       'Budget ke liye tadaad kam karein.',
                     ),
                   ),
+                if (ready) const Divider(),
                 if (ready)
                   Wrap(
                     spacing: 16,

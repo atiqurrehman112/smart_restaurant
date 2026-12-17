@@ -1,3 +1,4 @@
+import '../smart_waiter/waiter_page.dart';
 import '../../shared/display_time.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -109,9 +110,10 @@ class NotificationCenterPage extends StatelessWidget {
     final state = NotificationScope.of(context);
     final batch = state.batch;
     return Scaffold(
+      floatingActionButton: const WaiterButton(),
       appBar: AppBar(title: const Text('Notifications')),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 92),
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 900),

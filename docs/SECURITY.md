@@ -5,8 +5,15 @@
 Only authenticated customers can request interpretation. The Groq secret
 belongs exclusively to the verified Vercel production environment. Never log
 messages, provider bodies or headers. Use manual filters for private searches.
-Provider text is untrusted. The adapter accepts only bounded filters, and
-the client builds recommendations from the current authorized menu.
+Chat sends the current user message and up to three preceding successful
+messages with controlled intent and question fields. These are untrusted
+inputs. The server constructs roles and enforces the same authenticated
+request limits for both chat and legacy clients. Never send a menu, profile,
+cart or order payload. The adapter accepts bounded preference edits, dialogue
+intents, ordinal references and short vocabulary-checked preference questions.
+The client builds all factual replies from the current authorized menu.
+Chat memory is cleared on identity or restaurant change. Provider processing
+of submitted text is separate from local chat retention.
 The model cannot alter orders, cart, table access, nutrition, payment or
 permissions. See [limits, privacy and fallback](PHASE_13.md#groq-boundary-and-cost-controls).
 

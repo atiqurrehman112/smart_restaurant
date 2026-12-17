@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../smart_waiter/waiter_page.dart';
 import '../../customer/customer_scope.dart';
 import '../../customer/widgets/customer_widgets.dart';
 import '../widgets/food_widgets.dart';
@@ -17,7 +16,6 @@ class MenuPage extends StatelessWidget {
         const SectionHeading('The menu'),
 
         const MenuSearchField(),
-        const WaiterLink(),
         const SizedBox(height: 10),
         const CategorySelector(),
         const SizedBox(height: 12),

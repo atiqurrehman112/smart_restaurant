@@ -7,7 +7,13 @@
   customers and enforce persistent limits. Only validated production Vercel
   may use the server secret with explicit opt-in. Never send emulator data,
   identity, orders or the catalogue to Groq. Mock provider responses in tests.
-- AI produces filter intent only. Use live restaurant-scoped records for facts.
+- Preserve the original message-only API and the conversational form. Accept
+  only validated dialogue intents, preference edits and short vocabulary-checked
+  questions from Groq. Keep at most 24 turns in customer memory and send at
+  most three previous successful user messages with safe intent/question context.
+  Never share manual editor state, dish records or assistant card content.
+  Invalidate pending replies on close, reset, logout and customer/restaurant
+  changes. Minimize preserves chat. Use live restaurant-scoped records for facts.
   Never guess nutrition, imply allergy safety or permit model-driven cart or
   checkout actions. Missing nutrition is unknown. Omission on save preserves
   existing facts. An explicit empty map clears them.

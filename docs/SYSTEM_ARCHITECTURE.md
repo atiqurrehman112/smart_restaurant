@@ -10,7 +10,7 @@ Smart Restaurant connects a diner's phone or browser to the restaurant's service
 | lib/core | Explicit environment validation, named Firebase initialization, service endpoints and theme |
 | lib/features/auth | Auth repository, recovery of partial profiles, verification, same-UID linking, session host and guarded routes |
 | customer, catalog, cart | In-memory, owner-scoped selection and notes. Live menu snapshots provide estimates and availability. Licensed photos are local. |
-| smart_waiter | Converts questions into editable filters, matches live menu items and adds customer-selected portions through the existing cart controller. |
+| smart_waiter | Customer-scoped chat, contextual questions, optional preferences and inline cards from live menu records. Only explicit customer selections enter the existing cart controller. |
 | tables | Invitation parsing, opt-in camera, paste fallback, table editor, printable PNG and coalesced session checks |
 | orders, management | Quote, durable retry pointer, tracking, restricted queues, membership gate, staff, analytics and manual payment |
 | notifications, hospitality | Private read markers, foreground alerts, table assistance, feedback and the stamp wallet |
@@ -20,6 +20,13 @@ Smart Restaurant connects a diner's phone or browser to the restaurant's service
 [Phase 13](PHASE_13.md) separates table authorization from occupancy. Expiry
 blocks a diner immediately. Open orders still hold the table until staff finish
 service. Admin views derive both counts in one restaurant-scoped transaction.
+
+The customer controller owns a bounded in-memory conversation. The floating
+window and full-screen view use one customer-gated route. A minimized request
+can complete in memory. Reset and identity changes invalidate old responses.
+The shared backend interprets a turn without receiving the catalogue. Flutter
+resolves comparisons and prior selections by ID against the existing menu
+subscription. Cached records cannot power an Add to Cart action in chat.
 
 Repositories separate services from widgets. Controllers use ChangeNotifier and scoped widgets. UID or privilege changes invalidate private routes, subscriptions and cart contents. Binding a guest to an email retains the UID. Logging out without linking can lose access to an anonymous identity. A cart is intentionally lost on reload. A pending checkout pointer survives so the same customer can check its outcome.
 

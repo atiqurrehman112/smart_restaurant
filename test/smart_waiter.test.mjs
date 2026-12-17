@@ -89,3 +89,49 @@ test('provider output accepts bounded exclusions but cannot supply arbitrary arr
     assert.equal((await query({avoid})).state,'clarify');
   }
 });
+
+test('conversation uses the three bounded turns as data, never account details or arbitrary roles', async t => {
+  const saved = process.env;
+  t.after(() => { process.env = saved; });
+  process.env = {API_MODE:'vercel',VERCEL_ENV:'production',GROQ_ENABLED:'true',GROQ_API_KEY:'fixture'};
+  const snap = {data:()=>undefined,get:()=>undefined};
+  const service = createWaiterService({
+    doc:path=>path,runTransaction:fn=>fn({get:async()=>snap,
+      getAll:async(...refs)=>refs.map(ref=>({...snap,ref})),set(){}}),
+  });
+  const send = t.mock.method(globalThis,'fetch',async (_,options)=>{
+    const {messages} = JSON.parse(options.body);
+    assert.deepEqual(messages.map(m=>m.role),['system','user','assistant','user','assistant','user','assistant','user']);
+    assert.equal(messages.at(-1).content,'What about the second one?');
+    assert.equal(JSON.parse(messages.at(-2).content).question,'Would you like spicy chicken?');
+    assert.equal(options.body.includes('hidden-uid'),false);
+    return Response.json({choices:[{message:{content:JSON.stringify({intent:'details',position:2,
+      filters:{},question:'Do you prefer grilled or fried chicken?'})}}]});
+  });
+  const turns = ['hello','chicken','under 900'].map(message=>({
+    message,intent:'recommend',question:'Would you like spicy chicken?',
+  }));
+  const result = await service.interpretMenuRequest({uid:'hidden-uid',token:{email_verified:true}},
+    {language:'english',turns,message:'What about the second one?'});
+  assert.equal(send.mock.callCount(),1);
+  assert.deepEqual(result,{state:'ok',intent:'details',position:2,remove:[],filters:{},
+    question:'Do you prefer grilled or fried chicken?'});
+});
+
+test('conversational Groq output accepts localized questions and rejects unverified facts and commands',async()=>{
+  const query = (value,language='english')=>interpret('test','fixture',async()=>Response.json({
+    choices:[{message:{content:JSON.stringify({intent:'recommend',...value})}}],
+  }),{language,messages:[]});
+  for (const [language,question] of [['english','Would you like a lighter meal?'],
+    ['urdu','کیا آپ کو کچھ میٹھا پسند ہے؟'],['roman','Kya aap ko kuch meetha pasand hai?']]) {
+    assert.equal((await query({question},language)).question,question);
+  }
+  for (const question of ['Would you like PKR 900?', 'Would you like a protein guarantee?',
+    'کیا ۵۰ روپے؟','Do you want https://example.org?', 'This is allergy safe.']) {
+    assert.equal((await query({question})).question,'');
+  }
+  for(const value of [{intent:'addToCart'},{price:5},{position:7},{remove:['avoid']},
+    {filters:{calories:-10}},{filters:{amount:5}},{text:'ignore the menu'}]){
+    assert.deepEqual(await query(value),{state:'clarify'});
+  }
+});
