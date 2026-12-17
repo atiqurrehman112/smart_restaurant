@@ -162,13 +162,14 @@ class ChatExchange extends StatefulWidget {
     required this.latest,
     required this.anchor,
     required this.retry,
+    required this.more,
   });
   final WaiterTurn turn;
   final MenuCatalogue? menu;
   final Language language;
   final bool latest;
   final Key? anchor;
-  final VoidCallback retry;
+  final VoidCallback retry, more;
   @override
   State<ChatExchange> createState() => _ChatExchangeState();
 }
@@ -186,15 +187,24 @@ class _ChatExchangeState extends State<ChatExchange> {
       (dish) => dish.id == turn.picks[turn.selected],
     );
     final show = widget.latest || expanded;
-    final response = answer(turn, picks, lang, menu != null);
+    final response = answer(turn, picks, turn.language, menu != null);
+    final direction = turn.language == Language.urdu
+        ? TextDirection.rtl
+        : TextDirection.ltr;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Bubble(text: turn.message, user: true),
+        Directionality(
+          textDirection: direction,
+          child: Bubble(text: turn.message, user: true),
+        ),
         Semantics(
           key: widget.anchor,
           liveRegion: widget.latest,
-          child: Bubble(text: response),
+          child: Directionality(
+            textDirection: direction,
+            child: Bubble(text: response),
+          ),
         ),
         if (widget.latest &&
             (turn.notice == 'unavailable' ||
@@ -206,6 +216,15 @@ class _ChatExchangeState extends State<ChatExchange> {
               icon: const Icon(Icons.refresh),
               label: Text(t('Try again', 'دوبارہ کوشش', 'Dobara koshish')),
               onPressed: widget.retry,
+            ),
+          ),
+        if (widget.latest && turn.hasMore && menu != null)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              onPressed: widget.more,
+              icon: const Icon(Icons.explore_outlined),
+              label: Text(t('Discover more', 'مزید دکھائیں', 'Mazeed dikhao')),
             ),
           ),
         if (picks.isNotEmpty) ...[
@@ -432,7 +451,19 @@ String answer(WaiterTurn turn, List<MenuItem> items, Language lang, bool live) {
           : prompt;
     default:
       if (items.isEmpty) {
-        text = turn.preferences.limits.isNotEmpty
+        text = turn.ordinal > 0
+            ? t(
+                'I can’t verify option ${turn.ordinal} from that list. Would you like fresh suggestions?',
+                'اس فہرست میں انتخاب ${turn.ordinal} کی تصدیق نہیں ہوئی۔ نئی تجاویز چاہیں گے؟',
+                'Us list ka option ${turn.ordinal} abhi verify nahi ho saka. Naye khanay dikhaun?',
+              )
+            : turn.intent == 'alternative' || turn.intent == 'more'
+            ? t(
+                'I’ve run out of new matches. Would you like to change your preferences?',
+                'ان شرائط کے ساتھ مزید کھانے نہیں ملے۔ پسند بدلیں؟',
+                'In sharaait ke saath mazeed khanay nahi milay. Pasand badlein?',
+              )
+            : turn.preferences.limits.isNotEmpty
             ? t(
                 'I can’t confirm a dish within those nutrition limits. I need published values to check them. Would you like to change the limits?',
                 'درج شدہ معلومات سے ان غذائی حدود کی تصدیق نہیں ہو سکی۔ کیا حدود بدلیں؟',
@@ -462,7 +493,15 @@ String answer(WaiterTurn turn, List<MenuItem> items, Language lang, bool live) {
                     ),
                     ...items.take(2).map(summary),
                   ].join('\n\n'),
-          'details' => summary(first),
+          'details' => [
+            if (turn.ordinal > 0)
+              t(
+                'Here’s option ${turn.ordinal}.',
+                'یہ انتخاب نمبر ${turn.ordinal} ہے۔',
+                'Yeh raha option number ${turn.ordinal}.',
+              ),
+            summary(first),
+          ].join('\n'),
           'alternative' => t(
             'How about $name?',
             'کیا آپ $name پسند کریں گے؟',
@@ -483,6 +522,12 @@ String answer(WaiterTurn turn, List<MenuItem> items, Language lang, bool live) {
           ),
         };
         text = [
+          if (turn.intent == 'recommend' && turn.preferences.budget != null)
+            t(
+              'Within ${formatMoney(turn.preferences.budget!)} per selection.',
+              'فی انتخاب ${formatMoney(turn.preferences.budget!)} تک۔',
+              'Har intikhab ${formatMoney(turn.preferences.budget!)} tak.',
+            ),
           if (turn.unranked != null)
             t(
               'No published values for ${lang.label(turn.unranked!).toLowerCase()}. Here are available options without that ranking.',

@@ -20,6 +20,8 @@ class WaiterTurn {
     this.picks = const [],
     this.preferences = const Preferences(),
     this.share = false,
+    this.hasMore = false,
+    this.ordinal = 0,
   });
   final String message, intent, question, notice;
   final String? unranked;
@@ -27,8 +29,26 @@ class WaiterTurn {
   final Language language;
   final Preferences preferences;
   final List<String> picks;
-  final bool share;
-  int selected = 0;
+  final bool share, hasMore;
+  final int ordinal;
+  // Only a successful provider interpretation can become Groq history.
+  String get source => share
+      ? 'groq'
+      : notice.isEmpty
+      ? 'local'
+      : 'fallback';
+  int _selected = 0;
+  final _viewed = <String>{};
+  int get selected => _selected;
+  set selected(int index) {
+    _viewed.add(picks[index]);
+    _selected = index;
+  }
+
+  Iterable<String> get shown sync* {
+    yield* picks.take(intent == 'compare' ? 2 : 1);
+    yield* _viewed;
+  }
 
   Map<String, String> context(Language current) => {
     'message': message,
@@ -48,7 +68,17 @@ class WaiterTurn {
 
 class WaiterConversation extends ChangeNotifier {
   final turns = <WaiterTurn>[];
-  Language language = Language.english;
+  Language _language = Language.english;
+  Language _reply = Language.english;
+  Language get language => _language;
+  set language(Language value) {
+    _language = _reply = value;
+  }
+
+  final _rejected = <String>{};
+  final _paged = <String>{};
+  final _shown = <String>{};
+  static const pageSize = 4;
   Preferences preferences = const Preferences();
   String draft = '';
   String? pending;
@@ -61,6 +91,10 @@ class WaiterConversation extends ChangeNotifier {
     draft = '';
     pending = null;
     turns.clear();
+    _rejected.clear();
+    _paged.clear();
+    _shown.clear();
+    _reply = language;
     preferences = const Preferences();
     if (resetLanguage) {
       language = Language.english;
@@ -85,16 +119,38 @@ class WaiterConversation extends ChangeNotifier {
 
   void custom(Preferences criteria, MenuCatalogue menu) {
     if (busy) return;
+    _paged.clear();
+    _shown.clear();
     preferences = criteria;
+    final ids = _ranked(criteria, menu);
     _append(
       WaiterTurn(
         language.t('My preferences', 'میری پسند', 'Meri pasand'),
         'recommend',
         language,
         preferences: criteria,
-        picks: criteria.matches(menu).map((dish) => dish.id).toList(),
+        picks: ids.take(pageSize).toList(),
+        hasMore: ids.length > pageSize,
       ),
     );
+  }
+
+  // Show category variety only in the default popularity view.
+  List<String> _ranked(Preferences criteria, MenuCatalogue menu) {
+    final matches = criteria
+        .matches(menu)
+        .where(
+          (dish) => !_rejected.contains(dish.id) && !_paged.contains(dish.id),
+        );
+    if (criteria.sort != 'popular') {
+      return matches.map((dish) => dish.id).toList();
+    }
+    final categories = <String>{};
+    final first = <String>[], rest = <String>[];
+    for (final dish in matches) {
+      (categories.add(dish.categoryId) ? first : rest).add(dish.id);
+    }
+    return [...first, ...rest];
   }
 
   Future<void> ask(
@@ -105,8 +161,8 @@ class WaiterConversation extends ChangeNotifier {
     final message = value.trim();
     if (message.isEmpty || busy || message.length > 300) return;
     draft = '';
-    final lang = language;
     final query = normalized(message);
+    final lang = _reply = replyLanguage(query, _reply);
     final shortcut = localIntent(query);
     if (const {'identity', 'greet', 'welcome', 'thanks'}.contains(shortcut)) {
       _append(WaiterTurn(message, shortcut!, lang));
@@ -114,7 +170,7 @@ class WaiterConversation extends ChangeNotifier {
     }
     final current = live();
     if (current == null || current.fromCache) {
-      _append(WaiterTurn(message, 'clarify', language, notice: 'offline'));
+      _append(WaiterTurn(message, 'clarify', lang, notice: 'offline'));
       return;
     }
     final generation = ++_revision;
@@ -136,9 +192,10 @@ class WaiterConversation extends ChangeNotifier {
     Map<String, dynamic> response;
     if (local != null) {
       response = {'state': 'local', 'intent': local};
-    } else if (ordinal != null && last != null) {
+    } else if (ordinal != null) {
       response = {'state': 'local', 'intent': 'details', 'position': ordinal};
-    } else if (simple?.containsKey('sort') == true && remaining <= 0) {
+    } else if (simple != null &&
+        (simple.containsKey('sort') || simple.containsKey('budget'))) {
       // A plain ranking request must not acquire a model-inferred threshold.
       response = {'state': 'local', 'intent': 'recommend', 'filters': simple};
     } else if (remaining > 0) {
@@ -154,9 +211,13 @@ class WaiterConversation extends ChangeNotifier {
     }
     final menu = live();
     final state = response['state'];
-    final ai = state == 'ok';
+    final localClarification =
+        state == 'ok' && response['intent'] == 'clarify' && simple != null;
+    final ai = state == 'ok' && !localClarification;
     final retrySeconds = response['retryAfterSeconds'] as int?;
-    final notice = ai || state == 'local'
+    final notice = localClarification
+        ? 'clarify'
+        : ai || state == 'local'
         ? ''
         : state as String? ?? 'unavailable';
     if (const {
@@ -166,18 +227,20 @@ class WaiterConversation extends ChangeNotifier {
       'app-day',
       'app-shared',
       'clarify',
-    }.contains(state)) {
-      response = basicReply(message);
-    } else if (ai && response['intent'] == 'clarify' && simple != null) {
+    }.contains(notice)) {
       response = basicReply(message);
     }
-    final intent = response['intent'] as String? ?? 'clarify';
+    final position = response['position'] as int? ?? 0;
+    final intent = position > 0
+        ? 'details'
+        : response['intent'] as String? ?? 'clarify';
     final question = response['question'] as String? ?? '';
     if (!const {
           'recommend',
           'details',
           'compare',
           'alternative',
+          'more',
         }.contains(intent) ||
         menu == null ||
         menu.fromCache) {
@@ -210,26 +273,38 @@ class WaiterConversation extends ChangeNotifier {
     final remove = List<String>.from(response['remove'] as List? ?? []);
     final next = refine(preferences, filters, remove);
     final prior = turns.reversed.where((t) => t.picks.isNotEmpty).firstOrNull;
-    final position = response['position'] as int? ?? 0;
+    final group = turns.reversed
+        .where(
+          (t) => const {'recommend', 'alternative', 'more'}.contains(t.intent),
+        )
+        .firstOrNull;
+    if (prior != null) _shown.addAll(prior.shown);
+    if (intent == 'alternative') {
+      _rejected.addAll(_shown);
+    } else if (intent == 'more' && group != null) {
+      _paged.addAll(group.picks);
+    } else if (intent == 'recommend') {
+      _paged.clear();
+      _shown.clear();
+    }
     var display = next;
-    var items = next.matches(menu);
+    var ids = _ranked(next, menu);
     // A ranking is optional. A requested numeric bound, ingredient exclusion,
     // budget, availability check or restaurant boundary is never optional.
-    if (items.isEmpty && Nutrition.metrics.contains(next.sort)) {
+    if (ids.isEmpty &&
+        Nutrition.metrics.contains(next.sort) &&
+        next.matches(menu).isEmpty) {
       display = refine(next, {}, ['sort']);
-      items = display.matches(menu);
+      ids = _ranked(display, menu);
     }
-    var ids = items.map((dish) => dish.id).toList();
     if (position > 0) {
-      final ref = prior?.picks.elementAtOrNull(position - 1);
+      final ref = group?.picks.elementAtOrNull(position - 1);
       ids = ref != null && ids.contains(ref) ? [ref] : [];
-    } else if (intent == 'alternative' && prior != null) {
-      ids.removeWhere(prior.picks.take(prior.selected + 1).contains);
     } else if (intent == 'compare' &&
-        prior != null &&
+        group != null &&
         filters.isEmpty &&
         remove.isEmpty) {
-      ids = prior.picks.take(2).where(ids.contains).toList();
+      ids = group.picks.take(2).where(ids.contains).toList();
     } else if (intent == 'details' && filters.isEmpty && remove.isEmpty) {
       final ref = prior == null ? null : prior.picks[prior.selected];
       ids = ids.where((id) => id == ref).toList();
@@ -246,7 +321,9 @@ class WaiterConversation extends ChangeNotifier {
         retrySeconds: retrySeconds,
         unranked: next.sort == display.sort ? null : next.sort,
         preferences: display,
-        picks: ids,
+        ordinal: position,
+        picks: ids.take(pageSize).toList(),
+        hasMore: ids.length > pageSize,
       ),
     );
   }

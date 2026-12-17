@@ -9,6 +9,29 @@ String normalized(String text) =>
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
 
+// A dish name, price or a short "yes" can belong to several languages.
+// Keep the current conversation language for ambiguous messages.
+Language replyLanguage(String query, Language current) {
+  if (RegExp(r'[ء-يٹپچڈڑژکگںھہیے]').hasMatch(query)) return Language.urdu;
+  if (RegExp(
+    r'\b(aap|apka|aapka|tum|kaun|kon|kia|kya|kese|kaise|kaisa|hai|hain|hy|ho|'
+    r'mujhe|mujhay|mera|meri|chahiye|chahye|koi|kuch|aur|acha|achha|batao|bataen|'
+    r'dikha\w*|dekhao|wala|wali|pehl[ai]|d(?:oo?|u)sr[ai]|teesra|chautha|'
+    r'qeemat|keemat|kaunsa|konsa|iska|iski|isme|iss|kitne|btao|krdo|krna|'
+    r'kitn[aiy]|karo|karein|karain|karna|khaun|khana|khanay|pasand|sasta|sasti|'
+    r'rupay\w*|tak|zyada|zyaada|kam|halka|haan|shukri?ya|shukria|sala+m|ass?ala+m|murghi|machli|mashhoor)\b',
+  ).hasMatch(query)) {
+    return Language.roman;
+  }
+  if (RegExp(
+    r'\b(i|my|you|me|show|suggest|what|who|how|which|where|recommend|another|'
+    r'something|anything|please|thanks|want|would|under|below|within|cheaper|hello)\b',
+  ).hasMatch(query)) {
+    return Language.english;
+  }
+  return current;
+}
+
 String? localIntent(String query) {
   if (RegExp(
     r'^(?:hi|hello|hey|salam|salaam|ass?ala+m ?(?:o|u)? ?al[ae]i?kum|سلام|السلام علیکم)(?:[ ,]+(?:there|waiter|ji|bhai))?$',
@@ -59,13 +82,29 @@ String? localIntent(String query) {
     'موازنہ' ||
     'muqabla' => 'compare',
     'another' ||
+    'suggest something else' ||
+    'suggest something else please' ||
+    'suggest another dish' ||
+    'recommend something else' ||
+    'show me something else' ||
+    'not this one' ||
+    'kuch aur suggest karo' ||
+    'koi aur dikhao' ||
+    'kuch aur dikhao' ||
+    'کچھ اور دکھائیں' ||
     'anything else' ||
     'another option' ||
     'something else' ||
     'کچھ اور' ||
     'kuch aur' ||
-    'koi aur' ||
-    'aur dikhao' => 'alternative',
+    'koi aur' => 'alternative',
+    'more' ||
+    'show more' ||
+    'discover more' ||
+    'show me more' ||
+    'مزید دکھائیں' ||
+    'aur dikhao' ||
+    'mazeed dikhao' => 'more',
     'details' ||
     'how much is it' ||
     'what about this one' ||
@@ -76,18 +115,68 @@ String? localIntent(String query) {
     'تفصیل' ||
     'tafseel' ||
     'iski price kya hai' ||
+    'iski qeemat' ||
+    'iski qeemat kya hai' ||
+    'iski calories kitni hain' ||
     'is ki price kya hai' ||
     'isme kitni calories hain' => 'details',
     _ => null,
   };
 }
 
-int? localPosition(String query) => switch (query) {
-  'pehla wala' || 'pehli wali' || 'پہلا والا' => 1,
-  'doosra wala' || 'dusra wala' || 'doosri wali' || 'دوسرا والا' => 2,
-  'teesra wala' || 'تیسرا والا' => 3,
-  _ => null,
-};
+// Ordinals refer to the last offered group, never to a new menu sort.
+int? localPosition(String query) {
+  final word = query
+      .replaceFirst(
+        RegExp(
+          r'^(?:please )?(?:show me |show |what about |tell me about |mujhe |mujhay |مجھے )?(?:the |number |option |#)?',
+        ),
+        '',
+      )
+      .replaceFirst(
+        RegExp(
+          r'(?: (?:one|dish|option|wala|wali|waala|waali|والا|والی))?(?: (?:dikhao|dekhao|dikhayein|dikha do|batao|دکھائیں|دکھاؤ))?(?: please)?$',
+        ),
+        '',
+      );
+  return switch (word) {
+    '1' ||
+    '1st' ||
+    'first' ||
+    'pehla' ||
+    'pehli' ||
+    'pahla' ||
+    'پہلا' ||
+    'پہلی' => 1,
+    '2' ||
+    '2nd' ||
+    'second' ||
+    'doosra' ||
+    'dosra' ||
+    'dusra' ||
+    'doosri' ||
+    'dusri' ||
+    'دوسرا' ||
+    'دوسری' => 2,
+    '3' ||
+    '3rd' ||
+    'third' ||
+    'teesra' ||
+    'teesri' ||
+    'tesra' ||
+    'تیسرا' ||
+    'تیسری' => 3,
+    '4' ||
+    '4th' ||
+    'fourth' ||
+    'chautha' ||
+    'chotha' ||
+    'chauthi' ||
+    'چوتھا' ||
+    'چوتھی' => 4,
+    _ => null,
+  };
+}
 
 // Offline and throttled clients retain a small deterministic menu vocabulary.
 Map<String, dynamic> basicReply(String message) {

@@ -13,8 +13,10 @@ approved higher build number, updated release checks and the existing signing ke
 1. Open **Smart AI Waiter** from the round gold button. The chat fills a phone
    screen and floats at the bottom right on desktop. The camera tab and active
    checkout stay clear of the launcher. Choose English, اردو or Roman Urdu.
-   The assistant controls and responses change language. Dish names, ingredients
-   and other restaurant text stay as published. Urdu uses right-to-left layout.
+   The language chips set control labels and the default for the next reply.
+   Clear Roman Urdu, Urdu script and English cues select the answer language
+   for each message. Ambiguous replies use the last language. Previous bubbles
+   retain their language. Menu text stays as published. Urdu uses right-to-left layout.
 2. Try “chicken under PKR 900”, “۹۰۰ روپے تک چکن” or “900 rupay tak chicken”.
    Follow up with “compare them”, “what about the second one?” or “high protein”.
    Recommendations, comparisons and clarifying questions stay in the conversation.
@@ -41,10 +43,33 @@ unavailable sizes and foreign items are excluded. Cached or failed snapshots
 are not offered as live results. If ordering is paused, adding is disabled.
 
 Common greetings, identity questions, thank-yous, broad suggestions, simple
-rankings and follow-ups such as “kuch aur” can be resolved locally. Try
+budgets, rankings and follow-ups such as “kuch aur” can be resolved locally. Try
 “Assalam o alaikum”, “Ap ka nam kia hy?”, “Kuch acha suggest karo”,
 “Haan” after an offer to compare, and “Doosra wala”. Only successful
 provider turns can enter the next API history. No dish text is added to it.
+
+### Refining a shortlist
+
+- “Under Rs. 1000” sets a maximum of 100,000 paisa per selection. PKR,
+  Rs., rupees, grouped thousands, two decimal places and localized digits
+  are supported. The local parser matches whole requests so that a trailing
+  restriction such as “without nuts” is never silently dropped by this shortcut.
+- Chat shows at most four eligible dishes. Popularity results prioritize
+  variety across categories. Price and nutrition sorts keep their order.
+  **Discover more** advances to another group without cycling. It does not
+  widen the budget or drop nutritional constraints.
+- “Doosra wala dikhao” points to the second ID of the latest shortlist.
+  The original order stays stable even if a new item appears first in the
+  live catalogue. If the referenced dish is no longer eligible, the waiter
+  explains that it cannot verify the selection.
+- “Suggest something else” excludes the presented choices and cards viewed
+  in that round. Dismissed IDs stay out of new recommendations until the
+  conversation resets. Reopening a previous reply still checks the live menu.
+
+These exact phrases need no model calls. Language detection uses common
+words, so unusual transliterations and mixed-language sentences can be
+ambiguous. The server interprets more complex requests within the existing
+quota. Flutter always supplies the factual answer and resolves cards.
 
 When none of the otherwise eligible items publish a requested ranking
 metric, chat labels the suggestions unranked. It keeps every explicit

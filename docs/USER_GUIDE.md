@@ -16,6 +16,13 @@ message open **Preferences**, which work locally without sending a message.
 Use **Table Services** to contact a real waiter.
 
 Try “Kuch acha suggest karo”, “Dono compare karo” and “Doosra wala”.
+Send “Under Rs. 1000” to keep the selection within PKR 1,000. Chat shows
+up to four suggestions at once. “Doosra wala dikhao” selects number two.
+“Suggest something else” skips the dishes you just viewed. Tap **Discover
+more** for the next group or **New conversation** to start over.
+The waiter follows clear language changes in your messages. The language
+chips control the interface and set a default for ambiguous replies.
+
 For a general preference such as high protein, the waiter can still show
 available dishes when no protein numbers are listed. These suggestions
 are unranked. A specific minimum needs a published value. If you see a

@@ -58,6 +58,16 @@ are stored by this endpoint.
 Express adds `limitSource` (app or groq) to its completion log when limited.
 Only the latter indicates a known provider throttle or its cached cooldown.
 
+For HTTP 200, the API now logs only the allowlisted interpretation outcome
+as `waiterState` alongside the usual operation, status, timing and optional
+limit source. No messages or dish IDs are logged. `ok` means the server
+accepted structured model output. `clarify` means it could not use that
+output. `unavailable` includes disabled, missing or unreachable providers.
+A 200 alone cannot establish model usage. Local shortcuts and client cooldown
+responses generate no HTTP request. The in-memory Flutter turn distinguishes
+Groq, local shortcut and fallback. A simple known term can still resolve
+locally if a valid model response asks for clarification.
+
 Message-only clients retain the original response. Chat requests include
 `language` (`english`, `urdu` or `roman`) and `turns` (zero to three preceding
 user messages, oldest first). Each turn contains `message`, `intent` and an

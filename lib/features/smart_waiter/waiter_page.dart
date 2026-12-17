@@ -205,6 +205,9 @@ class _WaiterPageState extends State<WaiterPage> {
                           ? last
                           : null,
                       retry: () => send(turn.message),
+                      more: () => send(
+                        t('Discover more', 'مزید دکھائیں', 'Mazeed dikhao'),
+                      ),
                     ),
                   if (chat.pending != null) ...[
                     Bubble(key: last, text: chat.pending!, user: true),

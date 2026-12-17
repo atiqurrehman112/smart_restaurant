@@ -1,3 +1,51 @@
+# Phase 13 follow-up | Contextual shortlist and reply language
+
+Local checks passed on Windows. Dart formatting left all 130 files unchanged
+and Flutter analysis reported no issues. The browser copy matched all 115
+checked client, dependency and test files by SHA-256.
+
+| Check | Passed |
+| --- | ---: |
+| Flutter unit and widget suite | 223 |
+| Chrome JavaScript, waiter and table widgets | 43 |
+| Chrome WebAssembly, waiter and table widgets | 43 |
+| Node, including the loopback provider contract | 34 |
+| Isolated Firebase security and callables | 101 |
+| Local Express with Firebase emulators | 105 |
+| Local Vercel entry with Firebase emulators | 105 |
+
+**654 passing executions** include repeated scenarios across browsers and
+backend adapters. Focused reruns and previous checkpoints are excluded.
+
+The 375-pixel regression starts with 22 eligible fixture dishes, a higher-priced
+popular item and a sold-out item. It checks visible text, the active card ID
+and remaining choices after each message. These names and prices are local
+test inputs only.
+
+| Customer action | Expected result |
+| --- | --- |
+| Under Rs. 1000 | PKR 1,000 ceiling, first card of four, dish 1 |
+| Doosra wala dikhao | Roman Urdu response, dish 2 at PKR 420, missing nutrition explicitly identified |
+| Suggest something else | English answer offering dish 3, no dish 1 or 2 |
+| Discover more | Next four choices, dishes 7–10 |
+| Kuch aur suggest karo | Roman Urdu answer offering dish 8 |
+
+The exact sequence used no remote calls. Tests also inserted an earlier
+menu item between questions, removed the referenced item, paged through
+all 22 unique dishes, checked manual carousel selections, and repeated
+follow-ups after both provider and fallback responses.
+
+The Node test sent four turns through the loopback Express endpoint with a
+mocked token verifier and mocked Groq responses. It checked the actual parsed
+intent, constraints, position, localized question and logged state. A fifth
+call with the provider disabled returned unavailable with no upstream send.
+The separate emulator suites used real emulator authentication and no Groq.
+No historical production response can be attributed from HTTP status alone.
+
+No APK, live inference, production data access, deployment or physical-device
+test was part of this run. The hosted model's phrasing and uncommon language
+variants still need manual review after approval.
+
 # Phase 13 follow-up | Chat limits, recommendations and table traffic
 
 This patch follows the 1.1.0+11 source release. Test counts overlap across

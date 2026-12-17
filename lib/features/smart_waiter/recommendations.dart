@@ -40,11 +40,8 @@ Map<String, String>? localRequest(String text) {
     'sab se sasta': 'price',
   };
   if (sorts.containsKey(query)) return {'sort': sorts[query]!};
-  final match = RegExp(
-    r'^(?:(?:under|below|budget) )?(?:(?:pkr|rs) )?(\d{1,7}(?:\.\d{1,2})?)(?: (?:pkr|rupees|rupay|rupaye|روپے))?(?: (?:tak|تک))?$',
-  );
-  final budget = match.firstMatch(query);
-  if (budget != null) return {'budget': budget[1]!};
+  final budget = _amount(query);
+  if (budget != null) return {'budget': budget};
   const names = {
     'machli': 'fish',
     'murghi': 'chicken',
@@ -61,12 +58,30 @@ Map<String, String>? localRequest(String text) {
   for (final word in {...names.keys, ...names.values}) {
     if (query == word) return {'term': names[word] ?? word};
     if (!query.endsWith(' $word') && !query.startsWith('$word ')) continue;
-    final amount = match.firstMatch(query.replaceFirst(word, '').trim());
+    final amount = _amount(query.replaceFirst(word, '').trim());
     if (amount != null) {
-      return {'term': names[word] ?? word, 'budget': amount[1]!};
+      return {'term': names[word] ?? word, 'budget': amount};
     }
   }
   return null;
+}
+
+// Match the whole phrase. Never interpret a portion, nutrition limit or
+// unparsed dietary restriction as a price. Preserve decimals as text.
+final _money = RegExp(
+  r'^(?:(?:under|below|within|up to|at most|less than|maximum|max|(?:my )?budget(?: is)?|mera budget)[: ]+)?'
+  r'(?:(?:pkr|rs\.?|₨) *)?'
+  r'(\d{1,7}|\d{1,3}(?:[,٬]\d{3}){1,2})(\.\d{1,2})?'
+  r'(?: *(?:pkr|rs\.?|₨|rupees?|rupay[ae]?|روپے))?'
+  r'(?: (?:tak|tk|تک|se kam|ke andar|mein|main|سے کم|تک میں|hai))?$',
+);
+
+String? _amount(String text) {
+  final match = _money.firstMatch(text);
+  if (match == null) return null;
+  final whole = match[1]!.replaceAll(RegExp('[,٬]'), '');
+  if (whole.length > 7) return null;
+  return '$whole${match[2] ?? ""}';
 }
 
 enum Language {

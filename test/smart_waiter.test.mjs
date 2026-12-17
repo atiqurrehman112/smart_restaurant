@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { createApi } from '../functions/api.js';
 import { createWaiterService, interpret } from '../functions/smart_waiter.js';
 import { reserve, reconcile } from '../functions/waiter_quota.js';
 
@@ -98,6 +100,62 @@ test('eight conversational requests at short intervals fit with measured tokens,
   }
   await assert.rejects(service.interpretMenuRequest(auth,{message:'one more'}),e=>e.details?.reason==='user-minute');
   assert.equal(sends.mock.callCount(),8);
+});
+
+test('Groq adapter validates contextual results in both languages and distinguishes fallback', async t => {
+  const saved=process.env;
+  t.after(()=>{process.env=saved;});
+  process.env={API_MODE:'vercel', VERCEL_ENV:'production', GROQ_ENABLED:'true', GROQ_API_KEY:'fixture'};
+  const service=createWaiterService(fakeCounters());
+  const auth={async verifyIdToken(token, checkRevoked){
+    assert.equal(token,'fixture.user.token');
+    assert.equal(checkRevoked,true);
+    return {uid:'guest',exp:Date.now()/1000+300,firebase:{sign_in_provider:'anonymous'}};
+  }};
+  const app=createApi({auth,services:service,cloud:true,origins:[]});
+  const server=app.listen(0,'127.0.0.1');
+  t.after(()=>server.close());
+  await once(server,'listening');
+  const localFetch=globalThis.fetch;
+  const endpoint='http://127.0.0.1:'+server.address().port+'/v1/interpretMenuRequest';
+  const logs=[];
+  t.mock.method(console,'info',entry=>logs.push(JSON.parse(entry)));
+  async function ask(data) {
+    const response=await localFetch(endpoint,{
+      method:'POST',redirect:'error',
+      headers:{authorization:'Bearer fixture.user.token','content-type':'application/json'},
+      body:JSON.stringify({data}),
+    });
+    assert.equal(response.status,200);
+    return (await response.json()).result;
+  }
+  const turns=[];
+  const steps=[
+    ['Under Rs. 1000','english','recommend',{budget:1000},0,'Would you like chicken?'],
+    ['Doosra wala dikhao','roman','details',{},2,''],
+    ['Suggest something else','english','alternative',{},0,''],
+    ['Koi aur grilled chicken hai?','roman','alternative',{term:'chicken'},0,'Kya aap ko chicken pasand hai?'],
+  ];
+  const send=t.mock.method(globalThis,'fetch',async (url,options)=>{
+    const {messages}=JSON.parse(options.body);
+    const [message,language,intent,filters,position,question]=steps[turns.length];
+    assert.equal(url,'https://api.groq.com/openai/v1/chat/completions');
+    assert.ok(messages[0].content.includes(language==='roman'?'Roman Urdu in Latin script':'in English'));
+    assert.deepEqual(messages.filter(m=>m.role==='user').map(m=>m.content),[...turns.map(t=>t.message),message]);
+    const content=JSON.stringify({intent,filters,position,question});
+    return Response.json({usage:{total_tokens:500},choices:[{message:{content}}]});
+  });
+  for(const [message,language,intent,filters,position,question] of steps) {
+    const history=turns.map(({message,intent})=>({message,intent}));
+    const result=await ask({message,language,turns:history});
+    assert.deepEqual(result,{state:'ok',intent,filters,position,remove:[],question});
+    turns.push({message,intent});
+  }
+  process.env.GROQ_ENABLED='false';
+  assert.deepEqual(await ask({message:'Under Rs. 1000',language:'english',turns:[]}),{state:'unavailable'});
+  assert.equal(send.mock.callCount(),4);
+  assert.deepEqual(logs.map(l=>l.waiterState),['ok','ok','ok','ok','unavailable']);
+  for(const entry of logs) assert.deepEqual(Object.keys(entry).sort(),['ms','operation','status','waiterState']);
 });
 
 test('provider opt-in is production-only and never forwards identity or previous messages', async t => {

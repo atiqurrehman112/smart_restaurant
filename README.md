@@ -9,6 +9,9 @@
   compare dishes, refine your budget and add a live selection inside the reply.
   Minimize to keep the conversation. Close to clear it. **Preferences** and
   basic menu search work locally even when Groq is unavailable.
+  Try “Under Rs. 1000”, “Doosra wala dikhao” and “Suggest something else”.
+  Each shortlist contains up to four dishes. **Discover more** keeps your
+  preferences. Replies follow English, Urdu and Roman Urdu language cues.
   Chat handles common greetings and comparisons locally, labels unranked
   suggestions when nutrition is missing and distinguishes restaurant limits
   from Groq cooldowns. Explicit dietary limits still require published values.

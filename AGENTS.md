@@ -2,6 +2,12 @@
 
 ## Phase 13 safeguards
 
+- Preserve the reported budget → second dish → alternative regression in
+  test/smart_waiter_test.dart. Match whole requests, keep the four-item limit
+  and resolve ordinals by stable ID with a fresh availability check. Reset
+  dismissals on conversation or identity reset. Keep local turns out of
+  Groq history. Never log raw prompts, provider responses or menu details.
+
 - Keep Smart Waiter per-user admission separate from shared rolling request
   and token reservations. Recheck the model's free quotas before raising limits.
   Preserve app 429 details, provider cooldowns and the no-replay policy.
