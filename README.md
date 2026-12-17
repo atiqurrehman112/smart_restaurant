@@ -9,6 +9,9 @@
   compare dishes, refine your budget and add a live selection inside the reply.
   Minimize to keep the conversation. Close to clear it. **Preferences** and
   basic menu search work locally even when Groq is unavailable.
+  Chat handles common greetings and comparisons locally, labels unranked
+  suggestions when nutrition is missing and distinguishes restaurant limits
+  from Groq cooldowns. Explicit dietary limits still require published values.
   Groq can receive the current message and up to three recent exchanges.
   Leave out personal information. [Chat and privacy](docs/PHASE_13.md#groq-boundary-and-cost-controls)
 - **Menu Management** accepts optional per-serving nutrition, ingredients and
@@ -16,6 +19,8 @@
 - **Table Management** releases unused sessions after 10 idle minutes, or
   15 with an unsubmitted cart. The two-hour maximum still applies. Other diners
   and open orders keep the table occupied, including a served bill until completion.
+  Successful foreground activity replaces the next periodic validation.
+  Disconnected customers no longer poll every 30 seconds.
 
 The owner confirmed Phase 11 on Android and published the web UI. Phase 13
 is a source release candidate. The deployed app, signing identity and billing

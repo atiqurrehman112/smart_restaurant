@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createWaiterService, interpret, reserve } from '../functions/smart_waiter.js';
+import { createWaiterService, interpret } from '../functions/smart_waiter.js';
+import { reserve, reconcile } from '../functions/waiter_quota.js';
 
 for(const question of ['pizza under 900','۹۰۰ روپے تک پیزا','900 rupay tak pizza']){
   test('Groq contract for '+question, async()=>{
@@ -33,20 +34,70 @@ test('invented facts, markup, model actions and invalid filter ranges are discar
   }
 });
 
-test('global and customer reservations enforce limits across time windows',async()=>{
+function fakeCounters(){
   const counters=new Map();
+  function snapshot(ref){
+    const data = counters.get(ref);
+    return {ref, get:key=>structuredClone(data?.[key]), data:()=>data};
+  }
   const db={doc:path=>path,runTransaction:async fn=>{
     const writes=new Map();
-    await fn({getAll:async(...refs)=>refs.map(ref=>({ref,get:k=>counters.get(ref)?.[k]})),set:(ref,value)=>writes.set(ref,value)});
+    const result=await fn({get:async ref=>snapshot(ref),getAll:async(...refs)=>refs.map(snapshot),set:(ref,value)=>writes.set(ref,value)});
     writes.forEach((value,key)=>counters.set(key,value));
+    return result;
   }};
-  for(let i=0;i<8;i++)await reserve(db,'uid'+i,1);
-  await assert.rejects(reserve(db,'another',2),{code:'resource-exhausted'});
-  for(let i=1;i<=20;i++)await reserve(db,'guest',i*60000);
-  await assert.rejects(reserve(db,'guest',21*60000),{code:'resource-exhausted'});
-  for (let i = 28; i < 100; i++) await reserve(db,'other'+i,i*60000);
-  await assert.rejects(reserve(db,'newguest',101*60000),{code:'resource-exhausted'});
-  await reserve(db,'guest',86400000);
+  return db;
+}
+
+test('global and customer reservations enforce limits across rolling windows',async()=>{
+  const db=fakeCounters();
+  for(let i=0;i<8;i++)await reserve(db,'uid'+i,0,700);
+  await assert.rejects(reserve(db,'another',59999,700),{code:'resource-exhausted'});
+  for(let i=1;i<=20;i++)await reserve(db,'guest',i*60000,700);
+  await assert.rejects(reserve(db,'guest',21*60000,700),e=>e.details?.reason==='user-day');
+  for (let i = 28; i < 100; i++) await reserve(db,'other'+i,i*60000,700);
+  await assert.rejects(reserve(db,'newguest',101*60000,700),e=>e.details?.reason==='global-day');
+  await reserve(db,'guest',86400000,700);
+});
+
+test('rolling token protection reserves before fetch and only reconciles actual usage',async()=>{
+  const db=fakeCounters();
+  const first=await reserve(db,'one',59999,5000);
+  await assert.rejects(reserve(db,'two',60000,2600),e=>e.details?.reason==='global-minute');
+  await reconcile(db,first.id,700);
+  await reserve(db,'two',60000,2600);
+  await assert.rejects(reserve(db,'three',60001,4300),e=>e.details?.reason==='global-minute');
+  for(let i=1;i<=37;i++) await reserve(db,'daily'+i,60000+i*60000,5000);
+  await assert.rejects(reserve(db,'day',60000*40,2000),e=>e.details?.reason==='global-day');
+});
+
+test('provider 429 is distinct from an app throttle and cools down other users without retry',async()=>{
+  const db=fakeCounters();
+  let calls=0;
+  const send=async()=>{calls++;return new Response('',{status:429,headers:{'Retry-After':'47'}});};
+  const first=await interpret('pizza','fixture',send,null,{db,uid:'one'});
+  assert.deepEqual(first,{state:'limited',source:'groq',retryAfterSeconds:47});
+  const second=await interpret('chicken','fixture',send,null,{db,uid:'two'});
+  assert.equal(second.source,'groq');
+  assert.equal(calls,1);
+});
+
+test('eight conversational requests at short intervals fit with measured tokens, ninth stays local',async t=>{
+  const saved=process.env;
+  t.after(()=>{process.env=saved;});
+  process.env={API_MODE:'vercel',VERCEL_ENV:'production',GROQ_ENABLED:'true',GROQ_API_KEY:'fixture'};
+  const sends=t.mock.method(globalThis,'fetch',async()=>Response.json({usage:{total_tokens:480},
+    choices:[{message:{content:'{"intent":"recommend","filters":{"term":"chicken"}}'}}]}));
+  const service=createWaiterService(fakeCounters());
+  const auth={uid:'diner',token:{email_verified:true}};
+  const turns=[];
+  for(const message of ['dinner ideas','chicken?','under 900','something lighter','what about grilled?','compare them','less spicy','anything else?']){
+    const result=await service.interpretMenuRequest(auth,{message,language:'english',turns:turns.slice(-3)});
+    assert.equal(result.state,'ok');
+    turns.push({message,intent:result.intent});
+  }
+  await assert.rejects(service.interpretMenuRequest(auth,{message:'one more'}),e=>e.details?.reason==='user-minute');
+  assert.equal(sends.mock.callCount(),8);
 });
 
 test('provider opt-in is production-only and never forwards identity or previous messages', async t => {

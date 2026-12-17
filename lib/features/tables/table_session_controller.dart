@@ -23,14 +23,12 @@ class TableSessionController extends ChangeNotifier
     pendingReference = initialReference ?? store.read();
     if (pendingReference != null) store.write(pendingReference!);
     auth.addListener(_authChanged);
+    _hasCart = customer.cart.items.isNotEmpty;
     customer.cart.addListener(_cartChanged);
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    _foreground = lifecycle == null || lifecycle == AppLifecycleState.resumed;
     WidgetsBinding.instance.addObserver(this);
     _authChanged();
-    if (repository != null) {
-      _timer = Timer.periodic(const Duration(seconds: 30), (_) {
-        if (_uid != null && !busy) refresh();
-      });
-    }
   }
   final AuthController auth;
   final CustomerController customer;
@@ -49,6 +47,8 @@ class TableSessionController extends ChangeNotifier
   Timer? _timer, _deadline;
   Timer? _activity, _throttle;
   bool _sendingActivity = false;
+  bool _hasCart = false;
+  bool _foreground = true;
   Future<bool>? _refreshing;
   int _serverNow = 0;
   final _elapsed = Stopwatch();
@@ -59,7 +59,25 @@ class TableSessionController extends ChangeNotifier
       session!.deadline.millisecondsSinceEpoch >
           _serverNow + _elapsed.elapsedMilliseconds;
 
-  void _cartChanged() => _queueActivity(cartChanged: true);
+  // Successful activity also validates the session. Schedule from that check
+  // instead of running a second timer on an unrelated clock.
+  void _scheduleValidation() {
+    _timer?.cancel();
+    if (_disposed || !_foreground || _uid == null || repository == null) return;
+    final retry = status == TableSessionStatus.unavailable;
+    if (status != TableSessionStatus.active && !retry) return;
+    _timer = Timer(Duration(seconds: retry ? 60 : 30), () {
+      if (!busy && !_sendingActivity) unawaited(refresh());
+    });
+  }
+
+  void _cartChanged() {
+    final hasCart = customer.cart.items.isNotEmpty;
+    final changed = _hasCart != hasCart;
+    _hasCart = hasCart;
+    // Only a change to the idle policy needs an immediate signal.
+    if (changed || hasCart) _queueActivity(cartChanged: changed);
+  }
 
   // Only foreground user input or a cart edit queues a signal. A passive
   // refresh, snapshot, countdown or app resume never renews a session.
@@ -68,6 +86,7 @@ class TableSessionController extends ChangeNotifier
   void _queueActivity({required bool cartChanged}) {
     final id = session?.sessionId;
     if (_disposed ||
+        !_foreground ||
         id == null ||
         status != TableSessionStatus.active ||
         _uid == null ||
@@ -99,7 +118,7 @@ class TableSessionController extends ChangeNotifier
     final revision = _revision;
     _sendingActivity = true;
     _throttle?.cancel();
-    _throttle = Timer(const Duration(seconds: 5), () => _throttle = null);
+    _throttle = Timer(const Duration(seconds: 20), () => _throttle = null);
     try {
       final result = await repository!.recordActivity(
         id,
@@ -107,16 +126,24 @@ class TableSessionController extends ChangeNotifier
       );
       if (_disposed ||
           revision != _revision ||
-          result.session?.sessionId != id) {
+          result.session != null && result.session!.sessionId != id) {
         return;
       }
       _apply(result);
+      _scheduleValidation();
       notifyListeners();
     } on TableOperationException {
       // Never extend the local deadline on failure or replay a stale touch.
       // The next passive refresh reconciles with the server.
     } finally {
       _sendingActivity = false;
+      if (!_disposed &&
+          revision == _revision &&
+          _foreground &&
+          status == TableSessionStatus.active &&
+          _timer?.isActive == false) {
+        unawaited(refresh());
+      }
     }
   }
 
@@ -131,6 +158,7 @@ class TableSessionController extends ChangeNotifier
         ? account.uid
         : null;
     if (next == _uid) return;
+    _timer?.cancel();
     _deadline?.cancel();
     _cancelActivity();
     _uid = next;
@@ -179,7 +207,7 @@ class TableSessionController extends ChangeNotifier
             status = TableSessionStatus.expired;
             notifyListeners();
           }
-          if (!busy) unawaited(refresh());
+          if (_foreground && !busy) unawaited(refresh());
         },
       );
     }
@@ -230,6 +258,7 @@ class TableSessionController extends ChangeNotifier
     }
     if (!_disposed && revision == _revision) {
       busy = false;
+      _scheduleValidation();
       notifyListeners();
     }
     return success;
@@ -293,9 +322,11 @@ class TableSessionController extends ChangeNotifier
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      refresh();
+    _foreground = state == AppLifecycleState.resumed;
+    if (_foreground) {
+      if (_uid != null && !busy) unawaited(refresh());
     } else {
+      _timer?.cancel();
       _cancelActivity();
     }
   }

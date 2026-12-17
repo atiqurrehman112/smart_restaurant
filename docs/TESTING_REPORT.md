@@ -1,3 +1,55 @@
+# Phase 13 follow-up | Chat limits, recommendations and table traffic
+
+This patch follows the 1.1.0+11 source release. Test counts overlap across
+transports and exclude older reports, exploratory failures and focused reruns.
+
+| Local check | Passed |
+| --- | ---: |
+| Flutter unit and widget suite | 217 |
+| Node application and release guards | 33 |
+| Firebase security and callable emulators | 100 |
+| Local Express against emulators | 104 |
+| Local Vercel entry against emulators | 104 |
+| Additional isolated Firestore quota contention test | 1 |
+| Chrome JavaScript, chat and table tests | 37 |
+| Chrome WebAssembly, chat and table tests | 37 |
+
+**633 passing executions** include 74 browser reruns.
+The format check covered 130 Dart files with zero changes. Flutter analysis
+reported no issues. The initial disposable Chrome copy had one stale test
+expecting “kuch sasta” to use Groq. The corrected test checks local price
+sorting with no provider call, then sends a separate question to exercise
+the mocked provider limit. SHA-256 matched across 115 client and test inputs
+in the fresh browser copy. The chat layout tests cover widths of 320, 375,
+390, 768 and 1440 logical pixels.
+
+The first three backend runs used the same 100 shared scenarios. The
+contention test was added afterward and run separately. To repeat just
+that test with the other emulators stopped, use the following command.
+
+```powershell
+firebase --config firebase.test.json emulators:exec --project demo-smart-restaurant-tests --only firestore "node --test test/firebase/waiter_quota.test.mjs"
+```
+
+Two concurrent reservations competed for slot eight. Only one succeeded.
+The emulator persisted measured token usage and a shared cooldown.
+Eight consecutive mocked Groq responses used 480 tokens each in the fixture.
+The ninth request was denied locally. In each isolated API adapter, the
+provider was disabled. Eight valid turns reached the fallback, the ninth
+hit the per-user limit and another UID could still chat. Advancing the
+fixture window restored access. Both HTTP logs recorded an app-sourced 429.
+Mocking a separate Groq 429 produced a provider cooldown without a second send.
+
+Flutter tests exercised English and Roman Urdu greetings, follow-up questions,
+comparisons, explicit exclusions, unknown nutrition, live availability, prices
+and cart interaction. A simulated two-minute disconnected interval made zero
+additional validation requests. Input deferred the next passive check, resume
+validated once and a revoked response stopped polling immediately.
+
+These checks do not measure live Groq model quality or remaining account
+allowances. No production calls, deployment, signing or device installation
+were needed. See [quota policy and rollout](PHASE_13.md#groq-boundary-and-cost-controls).
+
 # Phase 13 | Conversational Smart AI Waiter, 1.1.0+11
 
 Local Windows results for the conversational update follow. The scenarios

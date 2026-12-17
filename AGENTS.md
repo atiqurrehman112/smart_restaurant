@@ -2,6 +2,14 @@
 
 ## Phase 13 safeguards
 
+- Keep Smart Waiter per-user admission separate from shared rolling request
+  and token reservations. Recheck the model's free quotas before raising limits.
+  Preserve app 429 details, provider cooldowns and the no-replay policy.
+  Test consecutive turns, multilingual follow-ups and strict nutrition limits.
+  Only an optional ranking may fall back to explicitly unranked suggestions.
+- Passive checks never renew a session. Avoid disconnected/background polling,
+  keep prompt cart-presence changes and revalidate all sensitive operations.
+
 - Read docs/PHASE_13.md before working on the 1.1.0+11 release. Keep the
   27th operation interpretMenuRequest in the shared service. Authenticate
   customers and enforce persistent limits. Only validated production Vercel

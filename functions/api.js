@@ -5,6 +5,7 @@ function reject(res, error) {
   if (res.writableEnded || res.destroyed) return;
   const safe = error instanceof HttpsError ? error :
     new HttpsError('internal', 'The request could not be confirmed.');
+  if (safe.code === 'resource-exhausted') res.locals.limitSource = 'app';
   res.status(safe.httpErrorCode.status).json({error: safe.toJSON()});
 }
 
@@ -19,7 +20,8 @@ export function createApi({app = express(), auth, services, origins, timeoutMs =
       'Check the outcome before retrying.')), timeoutMs);
     res.once('close', () => clearTimeout(timer));
     res.once('finish', () => console.info(JSON.stringify({
-      operation: res.locals.operation, status: res.statusCode, ms: Date.now()-start
+      operation: res.locals.operation, status: res.statusCode, ms: Date.now()-start,
+      limitSource: res.locals.limitSource
     })));
     const origin = req.get('origin');
     if (origin !== undefined) {
@@ -66,6 +68,7 @@ export function createApi({app = express(), auth, services, origins, timeoutMs =
     if (!Number.isFinite(token.exp) || token.exp * 1000 <= Date.now()) throw invalid;
     if (res.writableEnded || res.destroyed) return;
     const result = await services[name]({uid:token.uid, token},data);
+    if (name === 'interpretMenuRequest' && result?.state === 'limited') res.locals.limitSource = 'groq';
     if (!res.writableEnded && !res.destroyed) res.json({result});
   });
   app.use((_,res) => reject(res,new HttpsError('not-found','Unknown route.')));

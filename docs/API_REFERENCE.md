@@ -46,9 +46,17 @@ The [Vercel entry](VERCEL.md) serves the same paths directly, without an /api pr
 See the [Phase 13 guide](PHASE_13.md) for units, validation and quotas.
 The waiter returns state ok with a subset of term, avoid, budget (PKR),
 calories, protein, carbs, fat, weight and sort in filters. The other states
-are clarify, limited and unavailable. Local rate exhaustion returns HTTP 429
-or callable resource-exhausted. No nutrition data or recommendations are
-stored by this endpoint.
+are clarify, limited and unavailable. No nutrition data or recommendations
+are stored by this endpoint.
+
+| Condition | Response |
+| --- | --- |
+| Application waiter throttle | HTTP 429 or callable resource-exhausted. Error details carry `source=app`, `reason` (user-minute, user-day, global-minute or global-day) and `retryAfterSeconds`. The separate Express process guard can also return 429 without details. |
+| Upstream 429 or active shared cooldown | HTTP 200 result with `state=limited`, `source=groq` and `retryAfterSeconds`. No automatic replay. |
+| Provider disabled, timeout or connection failure | HTTP 200 result with `state=unavailable`. Local menu tools remain available. |
+
+Express adds `limitSource` (app or groq) to its completion log when limited.
+Only the latter indicates a known provider throttle or its cached cooldown.
 
 Message-only clients retain the original response. Chat requests include
 `language` (`english`, `urdu` or `roman`) and `turns` (zero to three preceding
@@ -57,7 +65,7 @@ optional validated `question`. The server constructs chat roles. A client
 cannot supply system instructions, assistant prose, dish records or actions
 as additional fields.
 
-A successful conversational reply includes `intent` (greet, recommend, details,
+A successful conversational reply includes `intent` (greet, identity, recommend, details,
 compare, alternative, clarify, thanks or boundary), `filters` (changes only),
 `remove` (explicit withdrawals, never exclusions), `position` (0 for no
 ordinal or 1–4 for a previous pick) and `question` (short preference question

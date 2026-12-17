@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:smart_restaurant/core/services/backend.dart';
 import 'package:smart_restaurant/features/auth/models/auth_account.dart';
 import 'package:smart_restaurant/features/catalog/data/menu_codec.dart';
 import 'package:smart_restaurant/features/catalog/data/menu_repository.dart';
@@ -52,6 +53,8 @@ class LiveFake implements LiveMenuRepository, WaiterMenu {
   final updates = StreamController<MenuCatalogue>.broadcast();
   String state = 'ok';
   String? sent;
+  int calls = 0;
+  BackendFailure? failure;
   List<Map<String, String>> history = [];
   Map<String, dynamic>? answer;
   Completer<Map<String, dynamic>>? waiting;
@@ -69,6 +72,8 @@ class LiveFake implements LiveMenuRepository, WaiterMenu {
     history = turns;
     languageCode = language;
     sent = message;
+    calls++;
+    if (failure != null) throw failure!;
     if (waiting != null) return waiting!.future;
     if (answer != null) return answer!;
     return {
@@ -80,6 +85,124 @@ class LiveFake implements LiveMenuRepository, WaiterMenu {
 }
 
 void main() {
+  test('Roman Urdu greeting, identity, popular picks and follow-ups need no API calls', () async {
+    final chat = WaiterConversation()..language = Language.roman;
+    final repo = LiveFake();
+    addTearDown(chat.dispose);
+    addTearDown(repo.updates.close);
+    final data = menu(
+      items: [
+        dish,
+        change({'id': 'two', 'name': 'Roast chicken', 'nutrition': {}}),
+      ],
+    );
+    Future<String> say(String text, {bool live = true}) async {
+      await chat.ask(text, repo, () => live ? data : null);
+      final turn = chat.turns.last;
+      return answer(turn, turn.available(data), chat.language, live);
+    }
+
+    expect(await say('Assalam o alaikum!'), contains('Wa alaikum assalam'));
+    expect(
+      await say('Ap ka nam kia hy?', live: false),
+      contains('Smart Restaurant'),
+    );
+    expect(await say('Kuch acha suggest karo'), contains('Grilled chicken'));
+    expect(await say('Haan'), contains('Roast chicken'));
+    expect(await say('Doosra wala'), contains('Ghizai maloomat maujood nahi'));
+    expect(chat.turns.last.picks, ['two']);
+    expect(await say('Shukriya'), contains('Khush'));
+    chat.language = Language.english;
+    expect(await say('Who are you?'), contains('AI waiter'));
+    expect(await say('What do you recommend?'), contains('PKR 420'));
+    expect(await say('Something else'), contains('Roast chicken'));
+    expect(repo.calls, 0);
+  });
+
+  test('soft nutrition ranking offers unranked live choices, strict filters stay mandatory', () async {
+    final chat = WaiterConversation();
+    final repo = LiveFake();
+    addTearDown(chat.dispose);
+    addTearDown(repo.updates.close);
+    final data = menu(
+      items: [
+        change({'nutrition': {}}),
+        change({'id': 'tooCostly', 'priceMinor': 71000, 'nutrition': {}}),
+        change({'id': 'gone', 'available': false}),
+      ],
+    );
+    Future<String> say(String text, Map<String, dynamic> filters) async {
+      repo.answer = {'state': 'ok', 'intent': 'recommend', 'filters': filters};
+      await chat.ask(text, repo, () => data);
+      final turn = chat.turns.last;
+      return answer(turn, turn.available(data), chat.language, true);
+    }
+
+    final result = await say('Something light under 500', {
+      'sort': 'calories',
+      'budget': 500,
+      'term': 'food',
+    });
+    expect(result, contains('No published values for calories'));
+    expect(result, contains('PKR 420'));
+    expect(result, isNot(contains('kcal')));
+    expect(chat.turns.last.picks, ['meal']);
+    expect(
+      await say('At least 15g protein', {'protein': 15}),
+      contains('can’t confirm'),
+    );
+    expect(chat.turns.last.picks, isEmpty);
+    await chat.ask('suggest something', repo, () => data);
+    expect(chat.turns.last.picks, isEmpty);
+    chat.clear();
+    await say('Without eggs', {'sort': 'protein', 'avoid': 'eggs'});
+    expect(chat.turns.last.picks, isEmpty);
+  });
+
+  test(
+    'app and Groq cooldowns are distinct, local recommendations do not retry',
+    () async {
+      final chat = WaiterConversation();
+      final repo = LiveFake();
+      addTearDown(chat.dispose);
+      addTearDown(repo.updates.close);
+      final data = menu();
+      Future<String> say(String text) async {
+        await chat.ask(text, repo, () => data);
+        final turn = chat.turns.last;
+        return answer(turn, turn.available(data), chat.language, true);
+      }
+
+      repo.failure = const BackendFailure('resource-exhausted', null, {
+        'reason': 'user-minute',
+        'retryAfterSeconds': 35,
+      });
+      final result = await say('chicken');
+      expect(result, contains('Smart Restaurant chat limit'));
+      expect(result, contains('35 seconds'));
+      expect(result, isNot(contains('Groq')));
+      chat.clear();
+      expect(await say('under 500'), contains('Grilled chicken'));
+      expect(repo.calls, 1);
+      chat.clear(resetLanguage: true);
+      repo.failure = null;
+      repo.answer = {
+        'state': 'limited',
+        'source': 'groq',
+        'retryAfterSeconds': 12,
+      };
+      expect(await say('kuch sasta'), contains('lowest price'));
+      expect(repo.calls, 1);
+      expect(await say('Any chicken dishes?'), contains('Groq limit'));
+      expect(await say('murghi 500 rupay tak'), contains('Grilled chicken'));
+      expect(
+        await say('chicken with no nuts'),
+        isNot(contains('Grilled chicken')),
+      );
+      expect(repo.calls, 2);
+    },
+  );
+
   test('follow-ups keep exclusions, use stable IDs and compare only published data', () async {
     final chat = WaiterConversation();
     addTearDown(chat.dispose);
@@ -124,12 +247,12 @@ void main() {
     });
     expect(chat.preferences.budget, isNull);
     expect(chat.preferences.avoid, 'nuts');
-    await ask('High protein', {
+    await ask('Which one has the most protein?', {
       'intent': 'recommend',
       'filters': {'sort': 'protein'},
     });
     expect(repo.history.length, 3);
-    expect(repo.history.first['message'], 'Yes');
+    expect(repo.history.first['message'], 'Chicken below 600, no nuts');
     expect(repo.history.toString(), isNot(contains('Roast chicken')));
     chat.clear();
     expect(chat.preferences.avoid, isEmpty);
@@ -528,7 +651,7 @@ void main() {
         repo.state = 'limited';
         await tester.enterText(find.byType(TextField).first, 'under 850');
         await click(find.byKey(const ValueKey('waiter-send')));
-        expect(find.textContaining('AI limit reached'), findsOneWidget);
+        expect(find.textContaining('Groq limit reached'), findsOneWidget);
         expect(find.textContaining('850'), findsWidgets);
         expect(repo.history.single['message'], 'chicken 900 rupay');
         await click(find.byTooltip('Increase quantity'));

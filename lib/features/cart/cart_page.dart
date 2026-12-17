@@ -210,7 +210,9 @@ class _CartSummary extends StatelessWidget {
         FilledButton(
           onPressed: () async {
             final tables = TableScope.of(context);
-            await tables.refresh();
+            // Checkout always revalidates before its server quote. Only use
+            // an extra preflight here to recover a missing connection.
+            if (!tables.verified) await tables.refresh();
             if (!context.mounted) return;
             final ready =
                 tables.verified &&

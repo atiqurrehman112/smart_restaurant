@@ -19,10 +19,23 @@ Map<String, String>? localRequest(String text) {
     'high protein': 'protein',
     'زیادہ پروٹین': 'protein',
     'zyada protein': 'protein',
+    'zyaada protein': 'protein',
+    'protein zyada ho': 'protein',
+    'kuch halka': 'calories',
+    'something light': 'calories',
+    'something healthy': 'calories',
+    'i want something healthy': 'calories',
+    'suggest something healthy': 'calories',
+    'kuch healthy batao': 'calories',
+    'high protein food': 'protein',
+    'low calories': 'calories',
     'low calorie': 'calories',
     'کم کیلوریز': 'calories',
     'kam calories': 'calories',
     'cheapest': 'price',
+    'something cheaper': 'price',
+    'kuch sasta': 'price',
+    'sasta': 'price',
     'سب سے سستا': 'price',
     'sab se sasta': 'price',
   };
@@ -33,6 +46,9 @@ Map<String, String>? localRequest(String text) {
   final budget = match.firstMatch(query);
   if (budget != null) return {'budget': budget[1]!};
   const names = {
+    'machli': 'fish',
+    'murghi': 'chicken',
+    'kabab': 'kebab',
     'چکن': 'chicken',
     'پیزا': 'pizza',
     'برگر': 'burger',

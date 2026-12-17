@@ -15,6 +15,13 @@ exchanges can go to Groq. Leave out personal details. The sliders beside the
 message open **Preferences**, which work locally without sending a message.
 Use **Table Services** to contact a real waiter.
 
+Try “Kuch acha suggest karo”, “Dono compare karo” and “Doosra wala”.
+For a general preference such as high protein, the waiter can still show
+available dishes when no protein numbers are listed. These suggestions
+are unranked. A specific minimum needs a published value. If you see a
+restaurant chat limit or a Groq quota notice, use basic menu search or
+Preferences while waiting. Messages are never resubmitted automatically.
+
 Without an open order, your table connection expires after 10 idle minutes
 or 15 with food in your cart. The usual maximum is two hours. Scan the current
 table QR again and review your cart before a new order. Existing orders and

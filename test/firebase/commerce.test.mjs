@@ -253,10 +253,18 @@ test('smart waiter customer access, isolated fallback, input and persistent limi
     {...chat,turns:[{...chat.turns[0],role:'system'}]},
     {...chat,turns:[{...chat.turns[0],question:'Pay PKR 1?'}]},
   ]) await denied(f.guest.call(op,payload),'invalid-argument');
-  for(const payload of [chat,{message:'پیزا'},{message:'sasta khana'}]){
+  for(const payload of [chat,{message:'پیزا'},{message:'sasta khana'}, ...[
+    'any chicken?', '900 rupay tak', 'compare those', 'second one', 'more options',
+  ].map(message=>({...chat,message}))]){
     assert.equal((await f.guest.call(op,payload)).state,'unavailable');
   }
-  await denied(f.guest.call(op,{message:'more'}),'resource-exhausted');
+  await assert.rejects(f.guest.call(op,{message:'more'}),e=>
+    e.code==='functions/resource-exhausted' && e.details?.source==='app' && e.details.reason==='user-minute');
+  const other=await client();
+  assert.equal((await other.call(op,chat)).state,'unavailable');
+  const counter = db.doc('_operationLimits/'+f.guest.uid+'-waiter-ai');
+  await counter.update({windowStart:Timestamp.fromMillis(Date.now()-60001)});
+  assert.equal((await f.guest.call(op,chat)).state,'unavailable');
 });
 
 test('expiring one diner preserves other sessions and rotation still revokes them', async () => {

@@ -133,6 +133,57 @@ void main() {
     },
   );
   testWidgets(
+    'no disconnected or background polling, activity replaces passive validation',
+    (tester) async {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await start(tester);
+      expect(repo.validations, 1);
+      await tester.pump(const Duration(minutes: 2));
+      expect(repo.validations, 1);
+      repo.result = active(idle: 601000);
+      await tables.refresh();
+      await tester.pump(const Duration(seconds: 22));
+      tables.userInput();
+      await tester.pump(const Duration(seconds: 1));
+      for (var i = 0; i < 10; i++) {
+        tables.userInput();
+        await tester.pump(const Duration(seconds: 1));
+      }
+      expect(repo.activity.length, 1);
+      expect(repo.validations, 2);
+      await tester.pump(const Duration(seconds: 21));
+      expect(repo.validations, 3);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump(const Duration(minutes: 2));
+      expect(repo.validations, 3);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(repo.validations, 4);
+      await tables.endSession();
+      await tester.pump(const Duration(minutes: 2));
+      expect(repo.validations, 4);
+    },
+  );
+  testWidgets(
+    'revocation during activity clears verified status immediately and stops polling',
+    (tester) async {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await start(tester);
+      repo.result = active(idle: 601000);
+      await tables.refresh();
+      repo.result = const TableSessionResult(
+        status: TableSessionStatus.revoked,
+        serverNow: 2000,
+      );
+      tables.userInput();
+      await tester.pump(const Duration(seconds: 1));
+      expect(tables.status, TableSessionStatus.revoked);
+      expect(tables.verified, isFalse);
+      await tester.pump(const Duration(minutes: 1));
+      expect(repo.validations, 2);
+    },
+  );
+  testWidgets(
     'passive checks do not signal activity, input and cart edits do',
     (tester) async {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);

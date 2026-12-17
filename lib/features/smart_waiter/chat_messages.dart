@@ -287,12 +287,30 @@ class _ChatExchangeState extends State<ChatExchange> {
 
 String answer(WaiterTurn turn, List<MenuItem> items, Language lang, bool live) {
   final t = lang.t;
-  final followUp = turn.language == lang ? turn.question : '';
+  final followUp = turn.language == lang && turn.unranked == null
+      ? turn.question
+      : '';
+  final seconds = turn.retrySeconds;
   final notice = switch (turn.notice) {
     'limited' => t(
-      'AI limit reached. I can still search locally.',
-      'اے آئی کی حد پوری ہو گئی۔ مقامی تلاش دستیاب ہے۔',
-      'AI limit poori ho gayi. Local talash dastiyab hai.',
+      'Groq limit reached. Basic menu search is still available.',
+      'Groq کی حد پوری ہو گئی۔ مینو میں تلاش جاری ہے۔',
+      'Groq ki limit poori ho gayi. Menu mein talash kar sakte hain.',
+    ),
+    'app-limit' => t(
+      'Smart Restaurant chat limit reached. You can still search the menu.',
+      'چیٹ کی حد پوری ہو گئی۔ مینو میں تلاش کر سکتے ہیں۔',
+      'Chat ki limit poori ho gayi. Menu mein talash kar sakte hain.',
+    ),
+    'app-shared' => t(
+      'The restaurant’s AI is busy. Basic menu search is available.',
+      'ریستوران کی اے آئی مصروف ہے۔ مینو میں تلاش جاری ہے۔',
+      'Restaurant ka AI masroof hai. Menu mein talash kar sakte hain.',
+    ),
+    'app-day' => t(
+      'Daily restaurant chat allowance used. You can still search the menu.',
+      'چیٹ کی روزانہ حد پوری ہو گئی۔ مینو میں تلاش جاری ہے۔',
+      'Chat ki rozana limit poori ho gayi. Menu mein talash kar sakte hain.',
     ),
     'unavailable' => t(
       'AI is offline. I’m using basic menu search.',
@@ -315,7 +333,8 @@ String answer(WaiterTurn turn, List<MenuItem> items, Language lang, bool live) {
       'Sirf khanay ka chhota sawal bhejein.',
     );
   }
-  if (!live || turn.notice == 'offline') {
+  if ((!live || turn.notice == 'offline') &&
+      !const {'identity', 'greet', 'welcome', 'thanks'}.contains(turn.intent)) {
     return t(
       'I need a live menu to check that. Please reconnect and ask again.',
       'مینو کے لیے دوبارہ رابطہ کریں۔',
@@ -348,8 +367,15 @@ String answer(WaiterTurn turn, List<MenuItem> items, Language lang, bool live) {
           'غذائی معلومات درج نہیں',
           'Ghizai maloomat maujood nahi',
         )
-      else
+      else ...[
         metrics.join(' · '),
+        if (metrics.length < Nutrition.metrics.length)
+          t(
+            'Other values not provided',
+            'باقی معلومات درج نہیں',
+            'Baqi maloomat darj nahi',
+          ),
+      ],
     ].join('\n');
   }
 
@@ -362,11 +388,27 @@ String answer(WaiterTurn turn, List<MenuItem> items, Language lang, bool live) {
         );
   final String text;
   switch (turn.intent) {
-    case 'greet':
+    case 'identity':
       text = t(
-        'Welcome! $prompt',
-        'خوش آمدید! $prompt',
-        'Khush aamdeed! $prompt',
+        'I’m Smart Restaurant’s AI waiter. I can find dishes within your budget and compare prices and published nutrition. What are you in the mood for?',
+        'میں سمارٹ ریسٹورنٹ کا اے آئی ویٹر ہوں۔ بجٹ کے مطابق کھانا تجویز کر سکتا ہوں اور قیمتوں اور دستیاب غذائی معلومات کا موازنہ کر سکتا ہوں۔ کیا پسند کریں گے؟',
+        'Main Smart Restaurant ka AI waiter hoon. Aap ke budget mein khana dhoond sakta hoon aur qeemat aur darj shuda ghizai maloomat ka muqabla kar sakta hoon. Kya khana pasand karein ge?',
+      );
+    case 'welcome':
+      text = t(
+        'Ready to help you choose! What do you feel like eating?',
+        'میں آپ کی مدد کے لیے حاضر ہوں۔ کیا کھانا پسند کریں گے؟',
+        'Main aap ki madad ke liye hazir hoon! Aaj kya khanay ka dil hai?',
+      );
+    case 'greet':
+      final salaam = RegExp(
+        r'sala+m|سلام',
+        caseSensitive: false,
+      ).hasMatch(turn.message);
+      text = t(
+        '${salaam ? "Wa alaikum assalam" : "Hello"}! $prompt',
+        '${salaam ? "وعلیکم السلام" : "خوش آمدید"}! $prompt',
+        '${salaam ? "Wa alaikum assalam" : "Khush aamdeed"}! $prompt',
       );
     case 'thanks':
       text = t(
@@ -390,11 +432,17 @@ String answer(WaiterTurn turn, List<MenuItem> items, Language lang, bool live) {
           : prompt;
     default:
       if (items.isEmpty) {
-        text = t(
-          'I can’t verify a match on the live menu. Would you like to change your preferences?',
-          'مینو پر کوئی تصدیق شدہ نتیجہ نہیں ملا۔ پسند بدلیں؟',
-          'Menu par tasdeeq shuda match nahi mila. Pasand badlein?',
-        );
+        text = turn.preferences.limits.isNotEmpty
+            ? t(
+                'I can’t confirm a dish within those nutrition limits. I need published values to check them. Would you like to change the limits?',
+                'درج شدہ معلومات سے ان غذائی حدود کی تصدیق نہیں ہو سکی۔ کیا حدود بدلیں؟',
+                'Darj shuda maloomat se in ghizai hadon ki tasdeeq nahi ho saki. Kya aap limits badalna chahein ge?',
+              )
+            : t(
+                'I can’t verify a match on the live menu. Would you like to change your preferences?',
+                'مینو پر کوئی تصدیق شدہ نتیجہ نہیں ملا۔ پسند بدلیں؟',
+                'Menu par tasdeeq shuda match nahi mila. Pasand badlein?',
+              );
       } else {
         final first = items.first;
         final name = line(first);
@@ -420,6 +468,14 @@ String answer(WaiterTurn turn, List<MenuItem> items, Language lang, bool live) {
             'کیا آپ $name پسند کریں گے؟',
             'Kya aap $name pasand karein ge?',
           ),
+          _ when turn.preferences.sort == 'price' => t(
+            'The lowest price I found is $name.',
+            'سب سے کم قیمت $name ہے۔',
+            'Sab se kam qeemat $name ki hai.',
+          ),
+          _ when Nutrition.metrics.contains(turn.preferences.sort) => summary(
+            first,
+          ),
           _ => t(
             'I’d start with $name.',
             'میری تجویز $name ہے۔',
@@ -427,6 +483,12 @@ String answer(WaiterTurn turn, List<MenuItem> items, Language lang, bool live) {
           ),
         };
         text = [
+          if (turn.unranked != null)
+            t(
+              'No published values for ${lang.label(turn.unranked!).toLowerCase()}. Here are available options without that ranking.',
+              '${lang.label(turn.unranked!)} درج نہیں۔ یہ دستیاب کھانے اس لحاظ سے ترتیب نہیں دیے گئے۔',
+              '${lang.label(turn.unranked!)} darj nahi. Ye khanay dastiyab hain lekin is hisaab se rank nahi kiye gaye.',
+            ),
           selection,
           if (followUp.isNotEmpty)
             followUp
@@ -439,5 +501,14 @@ String answer(WaiterTurn turn, List<MenuItem> items, Language lang, bool live) {
         ].join('\n');
       }
   }
-  return [if (notice.isNotEmpty) notice, text].join('\n');
+  return [
+    if (notice.isNotEmpty) notice,
+    if (seconds != null && seconds > 0 && seconds <= 120)
+      t(
+        'Try AI again in about $seconds seconds.',
+        'تقریباً $seconds سیکنڈ بعد دوبارہ کوشش کریں۔',
+        'Taqreeban $seconds second baad dobara koshish karein.',
+      ),
+    text,
+  ].join('\n');
 }

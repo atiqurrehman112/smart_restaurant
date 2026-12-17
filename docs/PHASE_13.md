@@ -4,6 +4,10 @@ This is a coordinated API, Web and Android update on `feature/free-cloud-deploym
 Publishing a Git backup does not authorize deployment, a cloud build or signing.
 The assistant is for menu discovery. **Table Services** still handles real waiter calls.
 
+The conversation and quota patch follows the original 1.1.0+11 build.
+Do not rerun its one-use Android workflow. A new APK needs a separately
+approved higher build number, updated release checks and the existing signing key.
+
 ## What diners see
 
 1. Open **Smart AI Waiter** from the round gold button. The chat fills a phone
@@ -35,6 +39,17 @@ The assistant reuses the signed-in customer's menu subscription. Availability,
 prices and filters are evaluated locally on each menu update. Archived items,
 unavailable sizes and foreign items are excluded. Cached or failed snapshots
 are not offered as live results. If ordering is paused, adding is disabled.
+
+Common greetings, identity questions, thank-yous, broad suggestions, simple
+rankings and follow-ups such as “kuch aur” can be resolved locally. Try
+“Assalam o alaikum”, “Ap ka nam kia hy?”, “Kuch acha suggest karo”,
+“Haan” after an offer to compare, and “Doosra wala”. Only successful
+provider turns can enter the next API history. No dish text is added to it.
+
+When none of the otherwise eligible items publish a requested ranking
+metric, chat labels the suggestions unranked. It keeps every explicit
+price, nutrition and ingredient restriction. A request for at least 20 g
+of protein needs a verified value. Advanced filters retain strict matching.
 
 ## Publishing nutrition
 
@@ -76,12 +91,22 @@ cap is still 120 minutes from connection by default. `TABLE_SESSION_MINUTES`
 accepts an integer from 1 to 240 for new sessions. The earlier deadline wins.
 
 Foreground taps, scrolling, key events and cart edits can send activity.
-The client throttles ordinary input and sends cart changes promptly. It sends
+Ordinary input is coalesced for 20 seconds. Going from an empty to a nonempty
+cart or back sends a prompt update. Quantity edits follow the ordinary limit.
+The client sends
 only the current session ID and a cart-present flag. The server checks ownership,
 versions, status and expiry first and limits activity to 20 calls per UID per
 minute. A fresh quote records a cart and successful submission clears the flag.
 Passive checks, app resume and same-table resume requests grant no renewal.
 Activity cannot revive an expired session or move its absolute deadline.
+
+Both passive and activity requests use `validateTableSession`. On success,
+the next passive check is due in 30 seconds for an active foreground session.
+An unavailable session retries in 60 seconds. Background, disconnected and
+terminal states have no periodic polling. Sign-in, foreground resume, explicit
+refresh and deadlines can still trigger checks. A verified cart skips the
+extra preflight before entering checkout. Checkout still refreshes the session,
+and quote and submission each enforce it independently on the server.
 
 At the idle boundary only a matching open order for that UID, session,
 restaurant and table protects the diner from idle expiry. If the order closes
@@ -137,11 +162,36 @@ as model text. Other phrasing falls back to localized prompts. Flutter supplies
 factual answers from the current menu, keeping references by dish ID. The
 model cannot supply prices, nutrition facts, image URLs or executable actions.
 The message-only contract remains supported for earlier clients.
-Check the [free plan limits](https://console.groq.com/docs/rate-limits) before
-activation. The app caps requests at three per UID per minute. Persistent
-Firestore reservations cap provider attempts at eight per minute and 100 per
-UTC day globally, with 20 per UID per day. Failed provider attempts still count.
-Other apps may consume the same quota. App limits do not control provider billing.
+Groq's [published free limits](https://console.groq.com/docs/rate-limits) for
+`openai/gpt-oss-20b` are 10 requests and 8,000 tokens per minute, 100 requests
+and 200,000 tokens per day. Check the actual organization's limits before
+rollout. A 30-day usage total cannot rule out bursts or other applications.
+
+The original per-UID window rejected the fourth request within 60 seconds.
+The revised endpoint admits eight per UID per 60-second window. An independent
+Firestore transaction in `functions/waiter_quota.js` reserves space before
+each provider call, even with multiple serverless instances.
+
+| Scope | Maximum |
+| --- | --- |
+| Customer | 20 provider attempts per UTC day |
+| Shared, rolling minute | 8 attempts and 7,500 estimated tokens |
+| Shared, rolling 24 hours | 100 attempts and 190,000 estimated tokens |
+| Shared, UTC day | Existing 100-attempt counter retained |
+
+The shared `_operationLimits/ai-global` document stores timestamps, random
+reservation IDs, token costs and a provider cooldown. The token estimate
+uses serialized UTF-8 bytes, framing allowance and maximum output. Reported
+Groq usage replaces the estimate. Missing usage or a failed reconciliation
+leaves the reservation in place. Long messages, overlapping requests or other
+customers can therefore exhaust the shared allowance before turn eight.
+The new rolling ledger starts at rollout. Avoid overlap with the previous API
+and check earlier provider usage. Only the provider sees organization-wide usage.
+
+An endpoint throttle returns HTTP 429 with app details. A provider 429
+returns a successful transport response with `state=limited` and a shared
+cooldown from Retry-After (60 seconds by default). See [API errors](API_REFERENCE.md).
+Check `limitSource` in structured API logs without recording messages or tokens.
 
 Emulators never call Groq. Missing opt-in, a timeout or quota exhaustion leaves
 manual filters usable. A small local parser handles simple price, dish and sort
