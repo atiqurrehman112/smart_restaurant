@@ -67,6 +67,7 @@ class DiningSession {
     required this.tableId,
     required this.tableLabel,
     required this.expiresAt,
+    this.validUntil,
   });
   final String sessionId;
   final String uid;
@@ -75,6 +76,8 @@ class DiningSession {
   final String tableId;
   final String tableLabel;
   final DateTime expiresAt;
+  final DateTime? validUntil;
+  DateTime get deadline => validUntil ?? expiresAt;
   factory DiningSession.fromMap(Map<String, dynamic> map) => DiningSession(
     sessionId: map['sessionId'] as String,
     uid: map['uid'] as String,
@@ -82,6 +85,12 @@ class DiningSession {
     restaurantName: map['restaurantName'] as String,
     tableId: map['tableId'] as String,
     tableLabel: map['tableLabel'] as String,
+    validUntil: map['validUntil'] == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(
+            (map['validUntil'] as num).toInt(),
+            isUtc: true,
+          ),
     expiresAt: DateTime.fromMillisecondsSinceEpoch(
       (map['expiresAt'] as num).toInt(),
       isUtc: true,

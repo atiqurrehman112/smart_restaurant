@@ -1,4 +1,5 @@
 import { staffActor, membership } from './staff_security.js';
+import { holdsSession, openStatuses, orderHold, sessionDeadline } from './session_expiry.js';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/v2/https';
@@ -55,21 +56,22 @@ export function createTableService(db, { clock = Date.now, durationMinutes = 120
         expiresAt: Timestamp.fromMillis(now + 300000) });
     });
   }
-  function status(session, restaurant, table, now) {
+  function status(session, restaurant, table, now, held) {
     if (!session) return 'disconnected';
     if (session.status === 'expired') return 'expired';
     if (session.status !== 'active') return session.status === 'ended' ? 'disconnected' : 'revoked';
-    if (session.expiresAt.toMillis() <= now) return 'expired';
+    if (sessionDeadline(session, held) <= now) return 'expired';
     if (!restaurant?.active || !table?.active) return 'inactive';
     if (table.restaurantId !== session.restaurantId || table.authVersion !== session.tableVersion ||
         (restaurant.authVersion ?? 1) !== session.restaurantVersion) return 'revoked';
     return 'active';
   }
-  function publicSession(session, restaurant, table, now) {
-    return { status: status(session, restaurant, table, now), serverNow: now,
+  function publicSession(session, restaurant, table, now, held = false) {
+    return { status: status(session, restaurant, table, now, held), serverNow: now,
       session: session ? { sessionId: session.sessionId, uid: session.uid,
         restaurantId: session.restaurantId, restaurantName: restaurant?.name ?? session.restaurantName,
         tableId: session.tableId, tableLabel: table?.label ?? session.tableLabel,
+        validUntil: sessionDeadline(session, held),
         expiresAt: session.expiresAt.toMillis(), createdAt: session.startedAt.toMillis() } : null };
   }
   async function related(tx, session) {
@@ -132,8 +134,9 @@ export function createTableService(db, { clock = Date.now, durationMinutes = 120
       return { reference, tableId: data.tableId, version };
     },
     async connectTableSession(context, data) {
-      const user = actor(context); input(data, ['reference', 'replaceSessionId', 'requestId']);
+      const user = actor(context); input(data, ['reference', 'replaceSessionId', 'requestId', 'hasCart']);
       if (typeof data.reference !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(data.reference) ||
+          (data.hasCart !== undefined && typeof data.hasCart !== 'boolean') ||
           !validId(data.requestId) || (data.replaceSessionId != null && !validId(data.replaceSessionId))) {
         fail('invalid-argument', 'This is not a valid table QR reference.');
       }
@@ -150,29 +153,47 @@ export function createTableService(db, { clock = Date.now, durationMinutes = 120
         if (table.restaurantId !== qr.restaurantId || table.authVersion !== qr.version || table.qrHash !== hash) {
           fail('not-found', 'This QR reference is invalid or has been revoked.');
         }
-        if (status(old, oldRestaurant, oldTable, now) === 'active') {
+        const held = await orderHold(tx, db, old, now);
+        if (status(old, oldRestaurant, oldTable, now, held) === 'active') {
           if (old.tableId === qr.tableId && old.restaurantId === qr.restaurantId) {
-            return { ...publicSession(old, restaurant, table, now), resumed: true };
+            return { ...publicSession(old, restaurant, table, now, held), resumed: true };
           }
           if (data.replaceSessionId !== old.sessionId) fail('failed-precondition', 'Confirm before replacing your active table session.', {
-            reason: 'switch-required', current: publicSession(old, oldRestaurant, oldTable, now),
+            reason: 'switch-required', current: publicSession(old, oldRestaurant, oldTable, now, held),
           });
         }
+        if (old?.requestId === data.requestId) fail('failed-precondition', 'Scan the current QR again.');
         const session = { sessionId: randomUUID(), uid: user.uid, restaurantId: qr.restaurantId,
           restaurantName: restaurant.name, tableId: qr.tableId, tableLabel: table.label,
           tableVersion: table.authVersion, restaurantVersion: restaurant.authVersion ?? 1,
           status: 'active', startedAt: Timestamp.fromMillis(now), expiresAt: Timestamp.fromMillis(now + durationMinutes * 60000),
+          lastActivityAt: Timestamp.fromMillis(now), hasCart: data.hasCart === true,
           requestId: data.requestId, createdAt: stamp(), updatedAt: stamp() };
         tx.set(sessionRef(user.uid), session);
         return { ...publicSession(session, restaurant, table, now), resumed: false };
       });
     },
     async validateTableSession(context, data) {
-      const user = actor(context); input(data, []); await rate(user, 'validate', 90);
+      const user = actor(context); input(data, ['sessionId','hasCart']);
+      const activity = Object.keys(data).length > 0;
+      if (activity && (!validId(data.sessionId) || typeof data.hasCart !== 'boolean')) {
+        fail('invalid-argument', 'Invalid session activity.');
+      }
+      await rate(user, activity ? 'activity' : 'validate', activity ? 20 : 90);
       return db.runTransaction(async tx => {
         const session = (await tx.get(sessionRef(user.uid))).data();
+        if (activity && (session?.uid !== user.uid || session.sessionId !== data.sessionId)) {
+          fail('failed-precondition', 'The session changed. Refresh first.');
+        }
         const [restaurant, table] = await related(tx, session);
-        const result = publicSession(session, restaurant, table, clock());
+        const now = clock();
+        const held = await orderHold(tx, db, session, now);
+        const result = publicSession(session, restaurant, table, now, held);
+        if (activity && result.status === 'active') {
+          const patch = {lastActivityAt: Timestamp.fromMillis(now), hasCart: data.hasCart};
+          tx.update(sessionRef(user.uid), {...patch, updatedAt: stamp()});
+          return publicSession({...session, ...patch}, restaurant, table, now);
+        }
         if (result.status === 'expired' && session.status === 'active') {
           tx.update(sessionRef(user.uid), { status: 'expired', updatedAt: stamp() });
         }
@@ -215,21 +236,26 @@ export function createTableService(db, { clock = Date.now, durationMinutes = 120
           tx.get(db.collection('tableSessions').where('restaurantId', '==', user.restaurantId).where('status', '==', 'active')
             .where('expiresAt', '>', Timestamp.fromMillis(clock())).limit(1001)),
           tx.get(db.collection('orders').where('restaurantId','==',user.restaurantId)
-            .where('status','in',['pending','accepted','preparing','ready','served'])
+              .where('status','in',openStatuses)
             .orderBy('createdAt','desc').limit(1001)),
         ]);
         if (tables.size > 200 || sessions.size > 1000 || open.size > 1000) fail('resource-exhausted', 'This overview exceeds the initial table/session limit.');
         const now = clock();
         const tableMap = new Map(tables.docs.map(doc => [doc.id, doc.data()]));
-        const active = sessions.docs.map(doc => doc.data()).filter(session => status(session, restaurant, tableMap.get(session.tableId), now) === 'active');
+        const orders = open.docs.map(doc => doc.data());
+        const active = sessions.docs.map(doc => {
+          const session = doc.data();
+          const held = orders.some(order => holdsSession(order, session));
+          return publicSession(session, restaurant, tableMap.get(session.tableId), now, held);
+        }).filter(result => result.status === 'active').map(result => result.session);
         return { restaurant: { id: user.restaurantId, name: restaurant.name, active: restaurant.active }, serverNow: now,
           tables: tables.docs.map(doc => { const table = doc.data(); return { id: doc.id, restaurantId: user.restaurantId,
             label: table.label, capacity: table.capacity, active: table.active, version: table.authVersion,
             hasQr: !!table.qrHash,
-            openOrders: open.docs.filter(order => order.get('tableId') === doc.id).length,
+            openOrders: orders.filter(order => order.tableId === doc.id).length,
             activeSessions: active.filter(session => session.tableId === doc.id).length }; })
             .sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true })),
-          sessions: active.map(session => publicSession(session, restaurant, tableMap.get(session.tableId), now).session),
+          sessions: active,
         };
       });
     },

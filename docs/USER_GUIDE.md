@@ -9,7 +9,9 @@ Avoid entering personal details. Only published nutrition is shown, per base
 serving. Check allergies directly with staff. Choose a size and quantity and
 tap Add to Cart. The budget covers that selection before charges.
 
-If your session expires, scan again before a new order. Existing orders and
+Without an open order, your table connection expires after 10 idle minutes
+or 15 with food in your cart. The usual maximum is two hours. Scan the current
+table QR again and review your cart before a new order. Existing orders and
 bills remain open for staff to finish. Do not resubmit them.
 
 ## At the table

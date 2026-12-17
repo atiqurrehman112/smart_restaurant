@@ -66,6 +66,7 @@ export function createOrderService(db, { clock = Date.now } = {}) {
       const value = await db.runTransaction(async tx => {
         const priced = await price(tx, user.uid, request);
         const quote = { uid: user.uid, request, priced, fingerprint: hash(priced), expiresAt: Timestamp.fromMillis(clock() + 300000), createdAt: stamp(), orderId: null };
+        tx.update(db.doc(`tableSessions/${user.uid}`), {hasCart:true, lastActivityAt: stamp(), updatedAt: stamp()});
         tx.create(ref, quote); return quote;
       });
       return publicQuote(ref.id, value);
@@ -97,6 +98,7 @@ export function createOrderService(db, { clock = Date.now } = {}) {
         const metrics = await prepareMetrics(tx, db, priced.restaurantId, [{ type: 'created', order, now: clock() }]);
         order.businessDay = metrics.day; order.timeZone = metrics.zone;
         tx.create(ref, order);
+        tx.update(db.doc(`tableSessions/${user.uid}`), {hasCart:false, lastActivityAt: stamp(), updatedAt: stamp()});
         writeOrderNotifications(tx, db, order, 'submitted');
         tx.create(db.doc(`operationalOrders/${ref.id}`), operational(order));
         metrics.write();

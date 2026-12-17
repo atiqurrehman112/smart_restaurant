@@ -89,15 +89,28 @@ class HttpBackend implements Backend {
     }
     final body = jsonEncode({'data': data});
     final key = jsonEncode([owner, name, body]);
+    // Validation carrying a user activity signal updates a server timestamp.
+    final safeRead =
+        name == 'validateTableSession' && data.isEmpty ||
+        const {
+          'listRestaurantTables',
+          'getOrderOutcome',
+          'getOperationsContext',
+        }.contains(name);
     return _pending.putIfAbsent(
       key,
-      () => _send(owner, name, body).whenComplete(() {
+      () => _send(owner, name, body, safeRead).whenComplete(() {
         _pending.remove(key);
       }),
     );
   }
 
-  Future<Json> _send(String owner, String name, String body) async {
+  Future<Json> _send(
+    String owner,
+    String name,
+    String body,
+    bool safeRead,
+  ) async {
     const unavailable = BackendFailure('unavailable');
     final connection = client();
     final abort = Completer<void>();
@@ -132,12 +145,7 @@ class HttpBackend implements Backend {
       );
       if (abort.isCompleted || uid() != owner) throw unavailable;
       // Only retry safe reads on transient gateway failures.
-      if (const {
-            'validateTableSession',
-            'listRestaurantTables',
-            'getOrderOutcome',
-            'getOperationsContext',
-          }.contains(name) &&
+      if (safeRead &&
           const {502, 503, 504}.contains(response.statusCode) &&
           retries < 2) {
         await Future<void>.delayed(Duration(milliseconds: 500 << retries));

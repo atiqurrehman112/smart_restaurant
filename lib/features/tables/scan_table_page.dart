@@ -231,7 +231,17 @@ class _ScanTablePageState extends State<ScanTablePage>
                         '${session.restaurantName} · ${session.tableLabel}',
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
-                      Text('Expires ${displayTime(session.expiresAt)}'),
+                      if (tables.status == TableSessionStatus.active) ...[
+                        Text(
+                          'Session ends by ${displayTime(session.expiresAt)}',
+                        ),
+                        const Text(
+                          'Idle limit: 10 minutes, or 15 with an unsubmitted cart. Open orders stay protected.',
+                        ),
+                      ] else if (tables.status == TableSessionStatus.expired)
+                        const Text(
+                          'Scan the current table QR again. Your cart and previous orders are safe.',
+                        ),
                     ],
                     const SizedBox(height: 12),
                     const Text(

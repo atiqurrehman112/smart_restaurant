@@ -1,5 +1,6 @@
 import { HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
+import { orderHold, sessionDeadline } from './session_expiry.js';
 export const fail = (code, message, reason) => { throw new HttpsError(code, message, reason ? { reason } : undefined); };
 export const stamp = () => FieldValue.serverTimestamp();
 export const validId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value)
@@ -42,7 +43,8 @@ export async function activeSession(tx, db, uid, restaurantId, sessionId, now) {
   if (!session || session.uid !== uid || session.restaurantId !== restaurantId || session.sessionId !== sessionId) fail('failed-precondition', 'Reconnect to the intended table.', 'session-invalid');
   const [restaurantDoc, tableDoc] = await tx.getAll(db.doc(`restaurants/${restaurantId}`), db.doc(`tables/${session.tableId}`));
   const restaurant = restaurantDoc.data(); const table = tableDoc.data();
-  if (session.status !== 'active' || session.expiresAt.toMillis() <= now || !restaurant?.active || !table?.active ||
+  const held = await orderHold(tx, db, session, now);
+  if (session.status !== 'active' || sessionDeadline(session, held) <= now || !restaurant?.active || !table?.active ||
       table.restaurantId !== restaurantId || table.authVersion !== session.tableVersion || (restaurant.authVersion ?? 1) !== session.restaurantVersion) {
     fail('failed-precondition', 'Your table session is expired, inactive or revoked. Reconnect without deleting your cart.', 'session-invalid');
   }

@@ -86,6 +86,7 @@ void main() {
     String uid = 'guest',
     String restaurant = 'smart-restaurant-sample',
     String id = 'session-one',
+    int? idle,
   }) => TableSessionResult(
     status: TableSessionStatus.active,
     serverNow: 1000,
@@ -97,9 +98,101 @@ void main() {
       tableId: 'table-01',
       tableLabel: 'Table 01',
       expiresAt: DateTime.fromMillisecondsSinceEpoch(7201000),
+      validUntil: idle == null
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(idle),
     ),
   );
 
+  testWidgets(
+    'a real guest menu tap records activity but automatic screen refresh does not',
+    (tester) async {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      final guest = FakeAuthRepository(
+        account: const AuthAccount(uid: 'guest', isAnonymous: true),
+      );
+      addTearDown(guest.close);
+      final repository = FakeTableRepository()..result = active(idle: 601000);
+      await tester.pumpWidget(
+        testApp(
+          initialize: () async {},
+          repository: guest,
+          menuRepository: LocalMenuRepository(),
+          tables: repository,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(repository.activity, isEmpty);
+      await tester.tap(find.byKey(const ValueKey('nav-menu')));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(repository.activity, [('session-one', false)]);
+      await tester.pump(const Duration(seconds: 31));
+      await tester.pumpAndSettle();
+      expect(repository.activity.length, 1);
+    },
+  );
+  testWidgets(
+    'passive checks do not signal activity, input and cart edits do',
+    (tester) async {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await start(tester);
+      repo.result = active(idle: 601000);
+      await tables.refresh();
+      await tester.pump(const Duration(seconds: 31));
+      tables.userInput();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(repo.activity, isEmpty);
+      tables.userInput();
+      tables.userInput();
+      await tester.pump(const Duration(seconds: 1));
+      expect(repo.activity, [('session-one', false)]);
+      final item = customer.catalogue!.items.firstWhere(
+        (i) => i.available && i.sizes.isEmpty,
+      );
+      customer.cart.save(itemId: item.id, quantity: 1);
+      await tester.pump(const Duration(seconds: 1));
+      expect(repo.activity.last, ('session-one', true));
+      customer.cart.clear();
+      await tester.pump(const Duration(seconds: 1));
+      expect(repo.activity.last, ('session-one', false));
+      expect(repo.activity.length, 3);
+      await tester.pump(const Duration(seconds: 32));
+      expect(repo.activity.length, 3);
+      tables.userInput();
+      authRepo.emit(null);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(repo.activity.length, 3);
+    },
+  );
+  testWidgets(
+    'idle deadline wins before hard expiry, QR re-entry keeps the same restaurant cart',
+    (tester) async {
+      await start(tester);
+      final item = customer.catalogue!.items.firstWhere(
+        (i) => i.available && i.sizes.isEmpty,
+      );
+      customer.cart.save(itemId: item.id, quantity: 2);
+      repo.result = active(idle: 2000);
+      await tables.refresh();
+      expect(tables.verified, isTrue);
+      repo.result = const TableSessionResult(
+        status: TableSessionStatus.expired,
+        serverNow: 2000,
+      );
+      await tester.pump(const Duration(milliseconds: 1001));
+      expect(tables.verified, isFalse);
+      expect(tables.status, TableSessionStatus.expired);
+      repo.result = active(id: 'fresh');
+      expect(await tables.connectLink(codec.link(reference)), isTrue);
+      expect(repo.connectedWithCart, isTrue);
+      expect(tables.session!.sessionId, 'fresh');
+      expect(customer.cart.quantity, 2);
+    },
+  );
   testWidgets('verified session loses access at its exact server deadline', (
     tester,
   ) async {

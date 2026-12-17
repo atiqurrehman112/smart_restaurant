@@ -1,4 +1,26 @@
-# Phase 13 | Release candidate 1.1.0+11
+# Phase 13 | Inactivity correction for 1.1.0+11
+
+Local regression results for the timeout change follow. These supersede the
+earlier counts for the affected suites. Do not add them to the baseline below.
+
+| Check | Result |
+| --- | --- |
+| Dart format check and Flutter analysis | 127 files unchanged, no issues |
+| Flutter VM | 209 passed |
+| Node top-level tests | 28 passed |
+| Table functions, commerce and hospitality on Firebase callables | 45 passed |
+| Same three emulator suites through local Express | 45 passed |
+| Same suites through local Vercel entry with require(ESM) disabled | 45 passed |
+
+372 passing executions include the same 45 scenarios through three adapters.
+Tests used isolated emulator records and simulated elapsed time. They covered
+idle boundaries, old records, passive checks, foreground activity, cart changes,
+shared tables, open and paid orders, expiry before checkout, stale quote denial,
+QR re-entry, rotation and dashboard refresh. The dashboard widget test used a
+fake repository. Separate emulator tests checked actual occupancy transactions.
+No hosted, physical-device, signed-build or live QR checks were run for this fix.
+
+# Phase 13 | Earlier release candidate 1.1.0+11
 
 Local Windows validation used the [Phase 13 commands](PHASE_13.md#local-validation).
 Counts below include repeated scenarios on different adapters.

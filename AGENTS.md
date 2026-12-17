@@ -14,6 +14,10 @@
 - A table remains occupied with any valid diner or open order, even after expiry.
   Keep payment and completion independent of session expiry. No paid scheduler.
   Do not delete order history or authorize anything from a countdown.
+- Use functions/session_expiry.js across commerce, QR and admin occupancy.
+  Keep 10 idle minutes for empty carts and 15 for unsubmitted carts. Never
+  renew on passive validation. Only the same diner's current visit can hold
+  their session open for an order, and never beyond the absolute deadline.
 - Keep feature pushes separate from the owner-only ci/phase13-arm64-11 build.
   No release build, signing, deployment or live data changes without approval.
 

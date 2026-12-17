@@ -276,13 +276,24 @@ class _SessionHostState extends State<SessionHost> {
                       },
                     ),
                     Expanded(
-                      child: Navigator(
-                        key: _navigator,
-                        initialRoute: widget.initialRoute,
-                        onGenerateInitialRoutes: (navigator, name) => [
-                          _route(RouteSettings(name: name)),
-                        ],
-                        onGenerateRoute: _route,
+                      child: Listener(
+                        onPointerDown: (_) => _tables.userInput(),
+                        onPointerSignal: (_) => _tables.userInput(),
+                        child: Focus(
+                          canRequestFocus: false,
+                          onKeyEvent: (_, event) {
+                            _tables.userInput();
+                            return KeyEventResult.ignored;
+                          },
+                          child: Navigator(
+                            key: _navigator,
+                            initialRoute: widget.initialRoute,
+                            onGenerateInitialRoutes: (navigator, name) => [
+                              _route(RouteSettings(name: name)),
+                            ],
+                            onGenerateRoute: _route,
+                          ),
+                        ),
                       ),
                     ),
                   ],

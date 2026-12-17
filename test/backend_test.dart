@@ -118,6 +118,18 @@ void main() {
       expect(identical(a, api.call('redeemLoyaltyReward', {})), true);
       await expectLater(a, offline);
       expect(count, 1);
+      await expectLater(
+        api.call('validateTableSession', {
+          'sessionId': 'current',
+          'hasCart': true,
+        }),
+        offline,
+      );
+      expect(
+        count,
+        2,
+        reason: 'Activity must not be replayed on a gateway failure.',
+      );
     },
   );
   test('safe lookup backs off during simulated startup', () async {

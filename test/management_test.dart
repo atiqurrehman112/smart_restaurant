@@ -6,6 +6,7 @@ import 'package:smart_restaurant/features/auth/models/auth_account.dart';
 import 'package:smart_restaurant/features/management/staff_repository.dart';
 import 'package:smart_restaurant/features/management/analytics.dart';
 import 'package:smart_restaurant/features/management/order_actions.dart';
+import 'package:smart_restaurant/features/tables/models/table_models.dart';
 
 import 'helpers/fake_auth_repository.dart';
 import 'helpers/fake_order_repository.dart';
@@ -110,7 +111,73 @@ Record workOrder({String status = 'pending', String payment = 'unpaid'}) => {
   'preparationMinutes': 20,
 };
 
+class _OccupancyRepo extends FakeTableRepository {
+  int orders = 1, diners = 0;
+  @override
+  Future<TableOverview> overview() async => TableOverview(
+    restaurant: (await super.overview()).restaurant,
+    tables: [
+      RestaurantTable(
+        id: 'one',
+        restaurantId: 'smart-restaurant-sample',
+        label: 'Table 01',
+        capacity: 4,
+        active: true,
+        activeSessions: diners,
+        openOrders: orders,
+      ),
+    ],
+    sessions: const [],
+  );
+}
+
 void main() {
+  testWidgets(
+    'admin occupancy refresh holds the table for orders or diners and releases only after both clear',
+    (tester) async {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1440, 1200);
+      addTearDown(tester.view.reset);
+      final auth = FakeAuthRepository(account: staffAccount('admin'));
+      final repo = FakeStaffRepository('admin');
+      final tables = _OccupancyRepo();
+      addTearDown(auth.close);
+      addTearDown(repo.close);
+      await tester.pumpWidget(
+        testApp(
+          initialize: () async {},
+          repository: auth,
+          staff: repo,
+          tables: tables,
+        ),
+      );
+      await tester.pumpAndSettle();
+      void check(String label, String count) {
+        final metric = find
+            .ancestor(of: find.text(label), matching: find.byType(Card))
+            .first;
+        expect(
+          find.descendant(of: metric, matching: find.text(count)),
+          findsOneWidget,
+        );
+      }
+
+      check('Occupied tables', '1');
+      check('Available tables', '0');
+      tables.orders = 0;
+      tables.diners = 1;
+      await tester.pump(const Duration(minutes: 1));
+      await tester.pumpAndSettle();
+      check('Occupied tables', '1');
+      check('Available tables', '0');
+      tables.diners = 0;
+      await tester.pump(const Duration(minutes: 1));
+      await tester.pumpAndSettle();
+      check('Occupied tables', '0');
+      check('Available tables', '1');
+    },
+  );
   test(
     'operational controls follow roles and terminal/payment prerequisites',
     () {

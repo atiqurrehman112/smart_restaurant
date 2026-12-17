@@ -72,6 +72,68 @@ test('multiple diners share a table while each UID has its own session', async (
   await denied(b.call('endTableSession', { sessionId: first.session.sessionId }), 'failed-precondition');
   await denied(a.call('validateTableSession', { uid: b.uid }), 'invalid-argument');
 });
+
+test('unused session expires after 10 minutes without a poll, valid QR re-entry creates a fresh ID', async () => {
+  const t = await table();
+  const guest = await client(), other = await client();
+  const requestId = randomUUID();
+  const first = await connect(guest, t.reference, {requestId});
+  const oldId = first.session.sessionId;
+  assert.equal(first.session.validUntil - first.serverNow, 600000);
+  const ref = db.doc('tableSessions/'+guest.uid);
+  const read = () => guest.call('validateTableSession');
+  const current = async () => (await manager.call('listRestaurantTables')).tables.find(v => v.id === t.tableId);
+  await ref.update({lastActivityAt:Timestamp.fromMillis(Date.now()-540000)});
+  const before = (await ref.get()).get('lastActivityAt').toMillis();
+  assert.equal((await read()).session.validUntil, before + 600000);
+  assert.equal((await connect(guest,t.reference)).session.validUntil, before + 600000);
+  assert.equal((await current()).activeSessions,1);
+  await ref.update({lastActivityAt:Timestamp.fromMillis(Date.now()-600000)});
+  assert.equal((await current()).activeSessions,0);
+  assert.equal((await ref.get()).get('status'),'active');
+  assert.equal((await guest.call('validateTableSession',{sessionId:oldId,hasCart:true})).status,'expired');
+  assert.equal((await ref.get()).get('status'),'expired');
+  await denied(connect(guest,t.reference,{requestId}),'failed-precondition');
+  const next = await connect(guest,t.reference,{hasCart:true});
+  assert.notEqual(next.session.sessionId,oldId);
+  assert.equal(next.session.validUntil-next.serverNow,900000);
+  assert.equal(next.resumed,false);
+  await denied(guest.call('validateTableSession',{sessionId:oldId,hasCart:false}),'failed-precondition');
+  await denied(other.call('validateTableSession',{sessionId:next.session.sessionId,hasCart:true}),'failed-precondition');
+  await denied(guest.call('endTableSession',{sessionId:oldId}),'failed-precondition');
+  assert.equal((await current()).activeSessions,1);
+  await manager.call('rotateTableQr',{tableId:t.tableId});
+  await denied(connect(guest,t.reference),'not-found');
+  assert.equal((await current()).activeSessions,0);
+});
+
+test('cart activity changes the idle window without changing the security cap', async () => {
+  const t = await table(), guest = await client(), second = await client();
+  const first = await connect(guest,t.reference);
+  const sessionId = first.session.sessionId;
+  const touch = hasCart => guest.call('validateTableSession',{sessionId,hasCart});
+  await connect(second,t.reference);
+  const ref = db.doc('tableSessions/'+guest.uid);
+  for (const payload of [{sessionId}, {sessionId,hasCart:1}, {sessionId,hasCart:true,lastActivityAt:Date.now()}]) {
+    await denied(guest.call('validateTableSession',payload),'invalid-argument');
+  }
+  const cart = await touch(true);
+  assert.equal(cart.session.validUntil-cart.serverNow,900000);
+  assert.equal(cart.session.expiresAt,first.session.expiresAt);
+  await ref.update({lastActivityAt:Timestamp.fromMillis(Date.now()-840000)});
+  assert.equal((await guest.call('validateTableSession')).status,'active');
+  const cleared = await touch(false);
+  assert.equal(cleared.session.validUntil-cleared.serverNow,600000);
+  await touch(true);
+  await ref.update({lastActivityAt:Timestamp.fromMillis(Date.now()-900000)});
+  assert.equal((await touch(true)).status,'expired');
+  assert.equal((await second.call('validateTableSession')).status,'active');
+  const overview = await manager.call('listRestaurantTables');
+  assert.equal(overview.tables.find(v => v.id===t.tableId).activeSessions,1);
+  await db.doc('tableSessions/'+second.uid).update({expiresAt:Timestamp.fromMillis(Date.now()+30000)});
+  const last = await second.call('validateTableSession');
+  assert.equal(last.session.validUntil,last.session.expiresAt);
+});
 test('unknown, malformed and revoked references fail safely; rotation immediately revokes sessions', async () => {
   const t = await table(); const guest = await client(); await connect(guest, t.reference);
   await denied(connect(guest, 'https://evil.example'), 'invalid-argument');

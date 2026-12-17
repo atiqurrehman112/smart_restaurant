@@ -12,7 +12,7 @@ IDs and references join these records. All money is integer paisa. All authorita
 | restaurants/{rid}/orderingSettings/current | Enabled, chargesMinor and PKR currency. Internal menuMetadata/current tracks revisions. |
 | tables/{id} | Restaurant ID, label, capacity, active, authVersion and reference hash. |
 | tableQrReferences/{digest} | SHA-256 reference lookup, table, restaurant, version and active/revoked state. Backend only. |
-| tableSessions/{uid} | Independent sessionId, UID, restaurant/table IDs, versions, status and fixed expiresAt. Multiple users may share a table. Expiry is enforced on access and persisted on validation. Admin activeSessions and openOrders are derived counts. |
+| tableSessions/{uid} | Independent sessionId, UID, restaurant/table IDs, versions, status, startedAt, lastActivityAt, hasCart and fixed expiresAt. Server derives validUntil from activity (10 minutes empty, 15 with cart), same-visit open orders and the hard cap. Older documents use startedAt and an empty cart. Validation persists observed expiry. Admin activeSessions and openOrders are independent derived counts. |
 | _operationLimits/{id} | Private request counters. Smart Waiter reserves per-user and global windows transactionally. No message history. |
 | orders/{id} | Customer, session, restaurant and table snapshots, orderNumber, dish lines/options/notes, instructions, totals, currency, status and payment snapshot. |
 | orders/{id}/statusHistory/{event} | Creation, transitions or payment, actor, previous/current status, reason and timestamp. |

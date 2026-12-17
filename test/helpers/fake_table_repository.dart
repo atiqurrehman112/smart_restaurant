@@ -5,6 +5,17 @@ import 'package:smart_restaurant/features/tables/models/table_models.dart';
 
 class FakeTableRepository implements TableRepository {
   int connects = 0, validations = 0;
+  final activity = <(String, bool)>[];
+  bool connectedWithCart = false;
+  @override
+  Future<TableSessionResult> recordActivity(
+    String sessionId, {
+    required bool hasCart,
+  }) {
+    activity.add((sessionId, hasCart));
+    return _result();
+  }
+
   String? replaced;
   Object? error;
   Completer<TableSessionResult>? pending;
@@ -27,7 +38,9 @@ class FakeTableRepository implements TableRepository {
   Future<TableSessionResult> connect(
     String reference, {
     String? replaceSessionId,
+    bool hasCart = false,
   }) {
+    connectedWithCart = hasCart;
     connects++;
     replaced = replaceSessionId;
     return _result();

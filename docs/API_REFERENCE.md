@@ -11,15 +11,15 @@ The [Vercel entry](VERCEL.md) serves the same paths directly, without an /api pr
 - C means anonymous or verified customer. V requires a verified registered customer. A, W and K mean verified admin, waiter and kitchen with current versioned staffMembers membership in the assigned restaurant. UID is always derived from verified auth. A target UID is never the actor.
 - T means a Firestore transaction. R means reads. Rate checks separately use _operationLimits. Staff transactions recheck membership. Admin changes may also write auditLogs. Menu, settings and loyalty account paths are children of restaurants. All use firebase-admin Firestore and shared HttpsError types. The local wrapper checks Auth account existence. HTTP uses Admin verifyIdToken with revocation and disabled-user checks. Only the staff account operations also mutate Auth.
 - Each row gives inputs, returned result fields, primary collections and retry semantics. No notification unless stated. Order events create notifications for the owner and restaurantNotifications for admin, plus waiter for submitted/accepted/preparing/ready/served and kitchen for accepted/preparing/ready. Assistance and redemption events reach owner, waiter and admin. Earn/unlock events are private. Deterministic IDs and writes in the same transaction prevent duplicate notifications.
-- Session means status, serverNow and nullable session with table, restaurant and expiry. Draft lines contain itemId, quantity, optional sizeId, addOnIds and notes. Monetary values are integer paisa.
+- Session means status, serverNow and nullable session with table, restaurant, validUntil (current deadline) and expiresAt (hard cap) in epoch milliseconds. Draft lines contain itemId, quantity, optional sizeId, addOnIds and notes. Monetary values are integer paisa.
 
 | Operation and purpose | Role | data fields | result | Storage and retry behavior |
 |---|---|---|---|---|
 | createRestaurantTable · add | A | label,capacity,active | tableId | T restaurants,tables. Refresh first, new ID per creation |
 | updateRestaurantTable · edit | A | tableId,label,capacity,active | updated | T restaurants,tables. Inspect current version before repeating |
 | rotateTableQr · replace invitation | A | tableId | reference,tableId,version | T tables,restaurants,tableQrReferences. Never replay automatically, revokes prior QR |
-| connectTableSession · scan/resume | C | reference,requestId,optional replaceSessionId | Session,resumed | T tableQrReferences,restaurants,tables,tableSessions. Same table resumes without extension, switching requires confirmation |
-| validateTableSession · restore | C | none | Session | T tableSessions,tables,restaurants. Records observed expiry once |
+| connectTableSession · scan/resume | C | reference,requestId,optional replaceSessionId and hasCart | Session,resumed | T tableQrReferences,restaurants,tables,tableSessions,orders. Same table resumes without extension, switching requires confirmation. Rescan after expiry with a fresh requestId |
+| validateTableSession · restore or report activity | C | {} for passive check or both sessionId and boolean hasCart | Session | T tableSessions,tables,restaurants,orders. Records observed expiry once. Only valid current-session activity updates the server clock for 10 or 15 idle minutes. Do not replay ambiguous activity |
 | endTableSession · disconnect | C | sessionId | Session | T tableSessions. Only matching session |
 | revokeTableSession · invalidate | A | uid,sessionId | revoked | T tableSessions. Refresh before retry |
 | listRestaurantTables · overview | A | none | restaurant,serverNow,tables,sessions | T restaurants,tables,tableSessions,orders. Each table includes activeSessions and openOrders |

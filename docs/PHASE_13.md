@@ -60,12 +60,26 @@ Do not treat a result as medical advice or a safety certification.
 
 ## Expiration and release
 
-The default lifetime is 120 minutes from the trusted start time.
-`TABLE_SESSION_MINUTES` accepts an integer from 1 to 240 for new sessions.
-Rescanning an active table does not extend it. The client uses the server time
-and a deadline timer alongside resume and periodic validation. Every protected
-operation still checks server-side expiry, UID, session and authorization
-versions. A failed connection cannot extend access.
+A session without an open order expires after **10 minutes of inactivity**,
+or **15 minutes** if the diner has an unsubmitted cart. The server measures
+from the last accepted activity, initially the QR connection. The absolute
+cap is still 120 minutes from connection by default. `TABLE_SESSION_MINUTES`
+accepts an integer from 1 to 240 for new sessions. The earlier deadline wins.
+
+Foreground taps, scrolling, key events and cart edits can send activity.
+The client throttles ordinary input and sends cart changes promptly. It sends
+only the current session ID and a cart-present flag. The server checks ownership,
+versions, status and expiry first and limits activity to 20 calls per UID per
+minute. A fresh quote records a cart and successful submission clears the flag.
+Passive checks, app resume and same-table resume requests grant no renewal.
+Activity cannot revive an expired session or move its absolute deadline.
+
+At the idle boundary only a matching open order for that UID, session,
+restaurant and table protects the diner from idle expiry. If the order closes
+after the idle window, the next check releases the idle session immediately.
+The hard cap, QR revocation and deactivation still end access. A fresh scan of
+the current QR after expiry gives a new session ID. Requote any retained cart.
+Old quotes and stale activity cannot authorize new orders or affect the new visit.
 
 Authorization ends at the deadline even if every device is offline. The next
 validation persists `expired` transactionally for that active record. No scheduled
@@ -85,7 +99,14 @@ Visible admin overview and table screens refresh occupancy every minute.
 Use Refresh for immediate confirmation. Counts are bounded to 200 tables,
 1,000 candidate sessions and 1,000 open orders. An over-limit result fails
 instead of showing partial availability. The queries use the existing
-restaurant/status/expiry and restaurant/status/creation-time indexes.
+restaurant/status/expiry and restaurant/status/creation-time indexes. Individual
+idle checks reuse the customer/status/creation-time index and fail closed above
+100 open orders per customer.
+
+After approval, update the API first, then Web and Android together. Older
+records use `startedAt` when `lastActivityAt` is missing. Older clients cannot
+signal browsing or local cart edits and may require a new scan after ten minutes.
+No migration, new index or rules change is needed for the timeout correction.
 
 ## Groq boundary and cost controls
 

@@ -431,7 +431,7 @@ class _AdminTablesScreenState extends State<AdminTablesScreen> {
                           isThreeLine: true,
                           title: Text(session.tableLabel),
                           subtitle: Text(
-                            'Diner ${session.uid}\nExpires ${displayTime(session.expiresAt)}',
+                            'Diner ${session.uid}\nNext expiry check ${displayTime(session.deadline)}',
                           ),
                           trailing: IconButton(
                             tooltip: 'Revoke session',

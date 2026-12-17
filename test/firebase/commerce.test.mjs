@@ -52,7 +52,7 @@ async function fixture() {
   const draft = { restaurantId: rid, sessionId: connection.session.sessionId, instructions: 'Please bring water.', lines: [
     { itemId: item.id, quantity: 2, sizeId: 'double', addOnIds: ['cheese'], notes: 'No onions' },
   ] };
-  return { rid, root, admin, guest, item, draft, tableId };
+  return { rid, root, admin, guest, item, draft, tableId, reference };
 }
 async function quote(f) { return f.guest.call('createCheckoutQuote', f.draft); }
 async function submit(f, q, key = randomUUID()) { return f.guest.call('submitOrder', { quoteId: q.quoteId, key }); }
@@ -267,4 +267,53 @@ test('expiring one diner preserves other sessions and rotation still revokes the
   assert.equal((await second.call('validateTableSession')).status, 'revoked');
   const released = await snapshot();
   assert.equal(released.activeSessions + released.openOrders, 0);
+});
+
+test('abandoned quote cannot become an order or be submitted after QR re-entry', async () => {
+  const f = await fixture();
+  const ref = db.doc('tableSessions/'+f.guest.uid);
+  const q = await quote(f);
+  assert.equal((await ref.get()).get('hasCart'),true);
+  await ref.update({lastActivityAt:Timestamp.fromMillis(Date.now()-900000)});
+  await denied(submit(f,q),'failed-precondition');
+  await denied(quote(f),'failed-precondition');
+  const fresh = await f.guest.call('connectTableSession',{reference:f.reference,requestId:randomUUID()});
+  assert.notEqual(fresh.session.sessionId,f.draft.sessionId);
+  await denied(submit(f,q),'failed-precondition');
+  assert.equal((await db.collection('orders').where('restaurantId','==',f.rid).get()).size,0);
+  f.draft.sessionId = fresh.session.sessionId;
+  assert.equal((await submit(f,await quote(f))).order.status,'pending');
+});
+
+test('idle grace is confined to the diner with an open order and ends after settlement', async () => {
+  const f = await fixture();
+  const other = await client();
+  await other.call('connectTableSession',{reference:f.reference,requestId:randomUUID()});
+  const {order} = await submit(f,await quote(f));
+  const ref = db.doc('tableSessions/'+f.guest.uid);
+  assert.equal((await ref.get()).get('hasCart'),false);
+  for (const guest of [f.guest, other]) {
+    await db.doc('tableSessions/'+guest.uid).update({lastActivityAt:Timestamp.fromMillis(Date.now()-1200000)});
+  }
+  const overview = async () => (await f.admin.call('listRestaurantTables')).tables[0];
+  const status = async () => (await f.guest.call('validateTableSession')).status;
+  assert.equal(await status(),'active');
+  assert.equal((await other.call('validateTableSession')).status,'expired');
+  let from='pending';
+  for (const to of ['accepted','preparing','ready','served','completed']) {
+    const current = await overview();
+    assert.equal(current.activeSessions,1);
+    assert.equal(current.openOrders,1);
+    if (to==='completed') {
+      assert.equal(await status(),'active');
+      await f.admin.call('confirmRestaurantPayment',{orderId:order.id,method:'cash',note:'',requestId:randomUUID()});
+      assert.equal(await status(),'active');
+    }
+    await f.admin.call('transitionOrder',{orderId:order.id,from,to,reason:'',requestId:randomUUID()});
+    from=to;
+  }
+  const released = await overview();
+  assert.equal(released.activeSessions + released.openOrders,0);
+  assert.equal(await status(),'expired');
+  assert.equal((await db.doc('restaurantPayments/'+order.id).get()).exists,true);
 });

@@ -9,8 +9,9 @@
   Manual filters and basic local requests work without a Groq key.
 - **Menu Management** accepts optional per-serving nutrition, ingredients and
   allergens. Supply only verified restaurant information. Missing values are unknown.
-- **Table Management** counts open orders as well as active diners. An expired
-  session cannot authorize another order. A served bill holds its table until completion.
+- **Table Management** releases unused sessions after 10 idle minutes, or
+  15 with an unsubmitted cart. The two-hour maximum still applies. Other diners
+  and open orders keep the table occupied, including a served bill until completion.
 
 The owner confirmed Phase 11 on Android and published the web UI. Phase 13
 is a source release candidate. The deployed app, signing identity and billing
@@ -1380,7 +1381,7 @@ says real submission is unfinished until Phase 5; no orders are created.
 | `restaurants/{id}` | id, name, active, authVersion, timestamps | Authenticated get of active restaurant; assigned admin can get inactive; no lists/writes |
 | `tables/{id}` | id, restaurantId, label, capacity, active, authVersion, qrHash, timestamps | Assigned verified admin reads only; no client writes |
 | `tableQrReferences/{sha256}` | restaurantId, tableId, version, active, createdAt, revokedAt | No client reads/writes, including admins; raw reference never stored |
-| `tableSessions/{uid}` | random sessionId, uid, restaurantId/name, tableId/label, restaurantVersion, tableVersion, status, startedAt, expiresAt, requestId, timestamps | Owner get or assigned verified admin reads; no client writes |
+| `tableSessions/{uid}` | random sessionId, uid, restaurantId/name, tableId/label, restaurantVersion, tableVersion, status, startedAt, lastActivityAt, hasCart, expiresAt, requestId, timestamps | Owner get or assigned verified admin reads; no client writes |
 | `auditLogs/{id}` | actorUid, restaurantId, action, tableId, sessionId, createdAt | Assigned verified admin reads; no client writes; no QR data |
 | `_operationLimits/{uid-operation}` | count, windowStart, expiresAt | Server only |
 

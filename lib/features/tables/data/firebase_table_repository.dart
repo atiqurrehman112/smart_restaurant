@@ -46,9 +46,20 @@ class FirebaseTableRepository implements TableRepository {
   Future<TableSessionResult> validateSession() async =>
       TableSessionResult.fromMap(await _call('validateTableSession'));
   @override
+  Future<TableSessionResult> recordActivity(
+    String sessionId, {
+    required bool hasCart,
+  }) async => TableSessionResult.fromMap(
+    await _call('validateTableSession', {
+      'sessionId': sessionId,
+      'hasCart': hasCart,
+    }),
+  );
+  @override
   Future<TableSessionResult> connect(
     String reference, {
     String? replaceSessionId,
+    bool hasCart = false,
   }) async {
     final random = Random.secure();
     final id = base64UrlEncode(List.generate(16, (_) => random.nextInt(256)))
@@ -57,6 +68,7 @@ class FirebaseTableRepository implements TableRepository {
       await _call('connectTableSession', {
         'reference': reference,
         'requestId': id,
+        if (hasCart) 'hasCart': true,
         'replaceSessionId': ?replaceSessionId,
       }),
     );
