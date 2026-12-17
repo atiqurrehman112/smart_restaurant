@@ -1,5 +1,17 @@
 # Smart Restaurant user guide
 
+## Smart AI Waiter
+
+From Home or Menu select **Smart AI Waiter**. Choose English, اردو or Roman Urdu.
+Try “chicken under PKR 900” and then “high protein”. Check the filters you see.
+Tap Reset to start over. Use the manual filters to keep your message local.
+Avoid entering personal details. Only published nutrition is shown, per base
+serving. Check allergies directly with staff. Choose a size and quantity and
+tap Add to Cart. The budget covers that selection before charges.
+
+If your session expires, scan again before a new order. Existing orders and
+bills remain open for staff to finish. Do not resubmit them.
+
 ## At the table
 
 1. Choose **Get Started**. Register with a name and email, open the verification link and sign in again. Forgot password sends a reset link. For a short visit choose **Continue as Guest**. Guests should link an email in Profile before signing out if they want to keep access.

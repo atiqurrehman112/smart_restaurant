@@ -19,7 +19,7 @@ async function guest(){
 
 test('HTTP surface matches callable exports and requires authentication',async()=>{
   const names = [...readFileSync('functions/index.js','utf8').matchAll(/= callable\('([A-Za-z]+)'\)/g)].map(m=>m[1]);
-  assert.equal(names.length,26);
+  assert.equal(names.length,27);
   assert.deepEqual(Object.keys(createServices({})).sort(),names.sort());
   for(const name of names) assert.equal((await post('invalid',undefined,name)).status,401,name);
   assert.equal((await post('invalid',undefined,'constructor')).status,404);

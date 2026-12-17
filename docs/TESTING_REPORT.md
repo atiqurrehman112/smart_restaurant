@@ -1,3 +1,58 @@
+# Phase 13 | Release candidate 1.1.0+11
+
+Local Windows validation used the [Phase 13 commands](PHASE_13.md#local-validation).
+Counts below include repeated scenarios on different adapters.
+
+| Check | Result |
+| --- | --- |
+| Formatting and analysis | 127 Dart files unchanged, no analyzer issues |
+| Flutter VM | 205 passed |
+| Node | 26 passed, including mocked Groq requests, opt-in, malformed output and counters |
+| Isolated Firebase security and callable suite | 96 passed |
+| Standalone Express with local Auth and Firestore | 100 passed |
+| Vercel entry with local emulators | 100 passed |
+| Chrome JS widget checks | 26 passed across Smart Waiter and table suites |
+| Chrome WebAssembly widget checks | The same 26 passed in Wasm mode |
+| Release-mode Web with emulator defines | Passed with normal icon subsetting and local CanvasKit |
+| Android release configuration only | 1.1.0, build 11, production plugin registration and lockfile checked |
+| Isolated Android debug build | Passed, emulator defines, 186,379,089 bytes |
+
+The 527 core test executions plus 52 browser reruns total 579 passes. Coverage
+includes expiry with a served bill, multiple diners, QR revocation, legacy
+nutrition edits, missing information, filtered sizes, live repricing, quantity,
+cart navigation, quota handling and three languages. Waiter widget widths were
+320, 375, 390, 768 and 1440 logical pixels. Synthetic nutrition values appear
+in tests only and are not restaurant data.
+
+The Windows Flutter browser test host initially stalled loading rendering
+assets. The probe found HTTP 404 for the renderer scripts. In the isolated
+client copy, placing the matching locally built CanvasKit directory under
+the test server's static root resolved the loading failure. No SDK edit.
+Hashes matched for 146 checked client inputs including the two test suites.
+For a repeat in a **fresh disposable checkout** after building the emulator web app,
+run these commands only if the destination does not already exist.
+
+```powershell
+if (Test-Path test/canvaskit) { throw 'Use a fresh checkout' }
+Copy-Item -LiteralPath build/web/canvaskit -Destination test -Recurse
+flutter test --no-pub --platform chrome -r expanded test/smart_waiter_test.dart test/table_test.dart
+flutter test --no-pub --platform chrome --wasm -r expanded test/smart_waiter_test.dart test/table_test.dart
+```
+
+A separate headless Chrome walkthrough used the compiled Web app with fresh
+loopback Auth, Firestore and Functions emulators. A guest opened Smart AI Waiter,
+asked for biryani under PKR 1,500, saw the local fallback and added two portions.
+The guard observed zero rendering exceptions and zero attempts to the guarded
+production Firebase, Vercel or Groq endpoints. This is not system-wide packet capture.
+
+The debug APK is under `build/p13-native/build/app/outputs/flutter-apk/app-debug.apk`.
+Android Build Tools confirmed package `com.smartrestaurant.smart_restaurant`,
+1.1.0+11, debuggable, ARM64, ARMv7 and x86-64. The previous debug output was
+preserved. `build/web` targets emulators and must never be deployed.
+ADB could not start its local server. Android integration and physical-device
+tests were not run. Hosted Groq accuracy, production credentials, signed upgrade
+and live deployment remain unverified. No cloud build or signing took place.
+
 # Phase 12 first hosted attempt · 17 December 2026
 
 [Run 49893161731](https://github.com/atiqurrehman112/smart_restaurant/actions/runs/49893161731/job/153759291569)
@@ -60,7 +115,7 @@ The eight 1000 × 750 food JPEGs total 1,108,420 bytes on disk. They were
 retained without another lossy encode. The signed ARM64, universal, other
 split APKs and AAB do not yet have measured sizes or verified fingerprints.
 The proposed release name and code are 1.0.0 and 10. See the
-[owner instructions](DEPLOYMENT_GUIDE.md#phase-12-android-signing).
+[owner instructions](DEPLOYMENT_GUIDE.md#android-signing).
 
 ## Local regression checks
 

@@ -100,6 +100,25 @@ void main() {
     ),
   );
 
+  testWidgets('verified session loses access at its exact server deadline', (
+    tester,
+  ) async {
+    await start(tester);
+    repo.result = TableSessionResult(
+      status: TableSessionStatus.active,
+      serverNow: 7200000,
+      session: active().session,
+    );
+    await tables.refresh();
+    expect(tables.verified, isTrue);
+    repo.result = const TableSessionResult(
+      status: TableSessionStatus.expired,
+      serverNow: 7201000,
+    );
+    await tester.pump(const Duration(milliseconds: 1001));
+    expect(tables.verified, isFalse);
+    expect(tables.status, TableSessionStatus.expired);
+  });
   testWidgets(
     'pending QR survives guest login and is consumed only after server success',
     (tester) async {

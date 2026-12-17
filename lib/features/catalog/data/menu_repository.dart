@@ -7,3 +7,7 @@ abstract class MenuRepository {
 abstract interface class LiveMenuRepository implements MenuRepository {
   Stream<MenuCatalogue> watch();
 }
+
+abstract interface class WaiterMenu {
+  Future<Map<String, dynamic>> interpret(String message);
+}

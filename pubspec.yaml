@@ -1,7 +1,7 @@
 name: smart_restaurant
 description: "Smart Restaurant for dine-in ordering, table service and restaurant operations."
 publish_to: 'none'
-version: 1.0.0-rc.1+9
+version: 1.1.0+11
 
 environment:
   sdk: ^3.14.0

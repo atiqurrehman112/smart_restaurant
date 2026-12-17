@@ -1,0 +1,197 @@
+# Smart Restaurant 1.1.0+11
+
+This is a coordinated API, Web and Android update on `feature/free-cloud-deployment`.
+Publishing a Git backup does not authorize deployment, a cloud build or signing.
+The assistant is for menu discovery. **Table Services** still handles real waiter calls.
+
+## What diners see
+
+1. Open **Smart AI Waiter** from Home or Menu. Choose English, اردو or Roman Urdu.
+   The assistant controls and responses change language. Dish names, ingredients
+   and other restaurant text stay as published. Urdu uses right-to-left layout.
+2. Try “chicken under PKR 900”, “۹۰۰ روپے تک چکن” or “900 rupay tak chicken”.
+   Follow up with “high protein”. Each new constraint updates the filters.
+   Previous constraints remain unless replaced, cleared manually or reset.
+   Exclusions accumulate. Check **Your filters** before choosing.
+3. Review the matching live dishes, prices, sizes and base-serving information.
+   Choose an available size where required, adjust portions and tap **Add to Cart**.
+   The cart icon returns to the existing cart. Use its editor for extras and notes.
+   No conversation can place an order or alter a price.
+4. The budget applies to the current card selection in PKR before extras and
+   charges. It is not a spending cap on the whole cart. Checkout still requires
+   a valid table and a fresh server quote. Prices use integer paisa.
+
+The first four matches appear initially. Show more reveals another four.
+The assistant reuses the signed-in customer's menu subscription. Availability,
+prices and filters are evaluated locally on each menu update. Archived items,
+unavailable sizes and foreign items are excluded. Cached or failed snapshots
+are not offered as live results. If ordering is paused, adding is disabled.
+
+## Publishing nutrition
+
+Under **Admin → Menu Management**, add or edit a dish and expand
+**Nutrition & allergens**. Use restaurant-approved values per **base serving**.
+These values are not adjusted for portion size, add-ons or preparation changes.
+Leave unknowns blank. No nutrition is seeded or estimated by the model.
+
+The optional `nutrition` map on `restaurants/{rid}/menuItems/{id}` contains
+only the following fields.
+
+| Field | Accepted value | Filter |
+| --- | --- | --- |
+| calories | kcal | maximum |
+| protein | grams | minimum |
+| carbs, fat | grams | maximum |
+| weight | serving grams, greater than zero | minimum |
+| ingredients | up to 600 characters | keyword match |
+| allergens | up to 300 characters | exclusion |
+
+Numeric entries are finite, nonnegative and at most 10,000. An explicit zero
+is different from an unknown. The API rechecks admin membership, restaurant
+and category inside the write transaction. Older clients omit the map, which
+preserves existing values on edit. An explicit empty map clears it. No bulk
+backfill or security rule change is required.
+
+Missing metrics exclude dishes from the corresponding filters and rankings.
+Ingredient exclusions require both ingredient and allergen text and perform
+literal, case-insensitive matching. They cannot detect synonyms, translations,
+cross-contact or incomplete kitchen records. **Always confirm allergies with staff.**
+Do not treat a result as medical advice or a safety certification.
+
+## Expiration and release
+
+The default lifetime is 120 minutes from the trusted start time.
+`TABLE_SESSION_MINUTES` accepts an integer from 1 to 240 for new sessions.
+Rescanning an active table does not extend it. The client uses the server time
+and a deadline timer alongside resume and periodic validation. Every protected
+operation still checks server-side expiry, UID, session and authorization
+versions. A failed connection cannot extend access.
+
+Authorization ends at the deadline even if every device is offline. The next
+validation persists `expired` transactionally for that active record. No scheduled
+cleanup, paid TTL, background worker or deletion is required.
+
+Admin occupancy reads the assigned restaurant, tables, valid unexpired sessions
+and open orders in one transaction. An active table is available only once
+both counts reach zero. Pending, accepted, preparing, ready and served orders
+hold it, including a served unpaid bill and a paid order awaiting completion.
+Order processing and payment remain independent of the diner's expired session.
+Rejected and cancelled orders are terminal and do not create outstanding bills.
+Another valid diner continues to hold the table. Rotation and deactivation
+invalidate access without rewriting financial records. Multiple diners may
+still scan the same invitation. Occupancy does not grant access to their orders.
+
+Visible admin overview and table screens refresh occupancy every minute.
+Use Refresh for immediate confirmation. Counts are bounded to 200 tables,
+1,000 candidate sessions and 1,000 open orders. An over-limit result fails
+instead of showing partial availability. The queries use the existing
+restaurant/status/expiry and restaurant/status/creation-time indexes.
+
+## Groq boundary and cost controls
+
+Both transports expose `interpretMenuRequest`. The server accepts one food
+preference message of up to 300 characters from an authenticated guest or
+verified customer. It rejects extra fields, staff callers and some obvious
+personal details. Never include contact information, secrets or medical history.
+Only the current message and fixed instructions go to Groq. The previous
+three successful questions remain in page memory. The app does not store
+chat transcripts in Firestore or send account, order, table or catalogue
+objects to the provider. User-entered text is still shared with a third party.
+
+The server uses [GPT-OSS 20B](https://console.groq.com/docs/model/openai/gpt-oss-20b)
+in JSON mode with an eight-second timeout and no redirects. Only validated
+filter keys, bounds and sort values reach Flutter. No model prose, nutrition,
+image URLs, payment instructions or executable actions are accepted.
+Check the [free plan limits](https://console.groq.com/docs/rate-limits) before
+activation. The app caps requests at three per UID per minute. Persistent
+Firestore reservations cap provider attempts at eight per minute and 100 per
+UTC day globally, with 20 per UID per day. Failed provider attempts still count.
+Other apps may consume the same quota. App limits do not control provider billing.
+
+Emulators never call Groq. Missing opt-in, a timeout or quota exhaustion leaves
+manual filters usable. A small local parser handles simple price, dish and sort
+phrases, including Urdu digits. Unsupported prompts keep current filters with
+an explanatory notice. Natural-language interpretation can be wrong.
+The assistant does not automatically retry a provider failure.
+
+## Local validation
+
+Use Node 22 and the project's Flutter 3.50 toolchain. See [demo setup](DEMO_GUIDE.md)
+for dependencies and local staff. Use separate terminals for long-running commands.
+
+```powershell
+npm run emulators
+```
+
+```powershell
+$env:FIRESTORE_EMULATOR_HOST='127.0.0.1:8085'
+$env:FIREBASE_AUTH_EMULATOR_HOST='127.0.0.1:9099'
+npm run seed:tables
+npm run seed:menu
+npm run seed:operations
+npm run seed:hospitality
+flutter run -d chrome --web-port=5001 --no-web-resources-cdn --dart-define=FIREBASE_ENV=emulator --dart-define=QR_WEB_BASE_URL=http://localhost:5001
+```
+
+```powershell
+flutter run -d emulator-5554 --dart-define=FIREBASE_ENV=emulator --dart-define=QR_WEB_BASE_URL=http://localhost:5001
+```
+
+Run the suites sequentially in a fresh shell without demo service variables.
+The backend tests use a separate disposable project. See [results](TESTING_REPORT.md).
+
+```powershell
+dart format --output=none --set-exit-if-changed lib test integration_test
+flutter analyze --no-pub
+flutter test --no-pub --concurrency=2 -r expanded
+node --test test/*.test.mjs
+npm run test:security
+npm run test:http
+npm run test:vercel
+git diff --check
+```
+
+## Release sequence after separate owner approval
+
+1. Check the reviewed feature SHA, last good Vercel and Hosting releases,
+   free quotas, privacy disclosure and eligibility for non-commercial Hobby use.
+   Stop at a payment prompt. Leave main, signing credentials and cloud data alone.
+2. For live AI, confirm the model is enabled on a free Groq project. In the
+   existing **smart-restaurant-api** project set `GROQ_API_KEY` as a sensitive
+   **Production only** server variable and `GROQ_ENABLED=true` in Production only.
+   No Preview, Development, client define, GitHub secret or source file gets the key.
+   Keep the current Firebase variables. Without opt-in the local fallback remains.
+3. Deploy the **API first** from the approved feature commit using Vercel's
+   manual Create Deployment for Production. Keep root `functions`, Express,
+   Node 22, `npm ci --omit=dev` and automatic Git deployments disabled.
+   Confirm the SHA and `https://smart-restaurant-api-theta.vercel.app/health`.
+   A health response alone cannot prove token checks, Groq access or Firestore
+   IAM. Test permission denial and approved customer requests separately.
+   The old API rejects nutrition writes. No Firebase Functions, rules, indexes,
+   IAM, billing or database migration is part of this release.
+4. After approval, make a **fresh** Web build. Never publish emulator output.
+   Verify the HTTPS origins and client configuration before the Hosting-only step.
+
+```powershell
+flutter build web --release --no-web-resources-cdn --dart-define=FIREBASE_ENV=production --dart-define=BACKEND=vercel --dart-define=API_URL=https://smart-restaurant-api-theta.vercel.app --dart-define=QR_WEB_BASE_URL=https://smart-restaurant-cfc8a.web.app
+if ($LASTEXITCODE) { throw 'Build failed. Do not publish.' }
+# Only after separate approval for Hosting
+firebase deploy --only hosting --project smart-restaurant-cfc8a
+```
+
+5. After a separate build approval follow [the ARM64 runbook](ANDROID_UNSIGNED_CI.md).
+   Verify free allowance and the unused `ci/phase13-arm64-11` ref. Check the
+   unsigned digest, package, ABI, version and plugin registration. Use only
+   the original owner identity locally after signing approval. Verify the
+   public certificate and test an in-place upgrade on a compatible device.
+   Never reuse a previous build's pinned signing wrapper or uninstall a debug app.
+6. Verify all three languages, no-data and quota states, price changes, cart,
+   QR rotation, multiple diners, expiry during service and bill completion
+   using approved test data. Publish verified nutrition only with restaurant
+   authorization. This checklist does not authorize live test orders.
+
+For rollback disable the Groq switch and manually redeploy the approved API
+if authorized. Roll Hosting back to its prior release if necessary. Keep the
+nutrition-aware API in place for installed clients. If a full backend rollback
+is necessary, pause menu edits first because older writers can drop nutrition.
+Never reset the database or replace the signing identity during rollback.

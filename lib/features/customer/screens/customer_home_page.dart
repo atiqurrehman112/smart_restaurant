@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../smart_waiter/waiter_page.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../catalog/widgets/food_widgets.dart';
 import '../customer_scope.dart';
@@ -34,6 +35,7 @@ class CustomerHomePage extends StatelessWidget {
         const ActiveOrdersSection(),
         const SizedBox(height: 14),
         const MenuSearchField(),
+        const WaiterLink(),
         const SizedBox(height: 16),
         if (state.query.trim().isNotEmpty) ...[
           const SectionHeading('Search results'),

@@ -46,6 +46,26 @@ class MenuOption {
   final bool available;
 }
 
+class Nutrition {
+  const Nutrition({this.values = const {}, this.ingredients, this.allergens});
+  final Map<String, num> values;
+  final String? ingredients, allergens;
+  static const metrics = ['calories', 'protein', 'carbs', 'fat', 'weight'];
+  factory Nutrition.fromMap(Map raw) => Nutrition(
+    values: {
+      for (final field in metrics)
+        if (raw[field] is num) field: raw[field] as num,
+    },
+    ingredients: raw['ingredients'] as String?,
+    allergens: raw['allergens'] as String?,
+  );
+  Map<String, dynamic> toMap() => {
+    ...values,
+    if (ingredients != null) 'ingredients': ingredients,
+    if (allergens != null) 'allergens': allergens,
+  };
+}
+
 class MenuItem {
   const MenuItem({
     required this.id,
@@ -60,6 +80,7 @@ class MenuItem {
     this.featured = false,
     this.popular = false,
     this.chefSpecial = false,
+    this.nutrition = const Nutrition(),
     this.options = const [],
     this.archived = false,
   });
@@ -75,6 +96,7 @@ class MenuItem {
   final bool featured;
   final bool popular;
   final bool chefSpecial;
+  final Nutrition nutrition;
   final List<MenuOption> options;
   final bool archived;
   Iterable<MenuOption> get sizes =>

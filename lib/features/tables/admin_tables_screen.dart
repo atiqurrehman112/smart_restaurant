@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../shared/display_time.dart';
 import '../auth/widgets/staff_access.dart';
 
@@ -21,11 +23,28 @@ class _AdminTablesScreenState extends State<AdminTablesScreen> {
   bool _busy = false;
   bool _qrFlow = false;
   bool _started = false;
+  Timer? _occupancy;
+  @override
+  void dispose() {
+    _occupancy?.cancel();
+    super.dispose();
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (!_started) {
       _started = true;
+      _occupancy = Timer.periodic(const Duration(minutes: 1), (_) {
+        if (mounted &&
+            !_busy &&
+            !_qrFlow &&
+            ModalRoute.of(context)?.isCurrent == true &&
+            WidgetsBinding.instance.lifecycleState ==
+                AppLifecycleState.resumed) {
+          _load();
+        }
+      });
       _load();
     }
   }
@@ -41,12 +60,18 @@ class _AdminTablesScreenState extends State<AdminTablesScreen> {
       final overview = await repo.overview();
       if (mounted) setState(() => _overview = overview);
     } on TableOperationException catch (error) {
-      if (mounted) setState(() => _error = error.message);
+      if (mounted) {
+        setState(() {
+          _overview = null;
+          _error = error.message;
+        });
+      }
     } catch (_) {
       if (mounted) {
-        setState(
-          () => _error = 'Table management is unavailable. Retry the local backend connection.',
-        );
+        setState(() {
+          _overview = null;
+          _error = 'Table management is unavailable. Check your connection and retry.';
+        });
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -288,8 +313,8 @@ class _AdminTablesScreenState extends State<AdminTablesScreen> {
                   if (overview != null) ...[
                     const SizedBox(height: 24),
                     Text(
-                      '${overview.tables.where((t) => t.active && t.activeSessions == 0).length} available · '
-                      '${overview.tables.where((t) => t.active && t.activeSessions > 0).length} in use · '
+                      '${overview.tables.where((t) => t.active && !t.occupied).length} available · '
+                      '${overview.tables.where((t) => t.active && t.occupied).length} in use · '
                       '${overview.tables.where((t) => !t.active).length} inactive',
                     ),
                     const SizedBox(height: 16),
@@ -328,7 +353,7 @@ class _AdminTablesScreenState extends State<AdminTablesScreen> {
                                                   ? Theme.of(context)
                                                         .colorScheme
                                                         .outline
-                                                  : table.activeSessions > 0
+                                                  : table.occupied
                                                   ? Theme.of(context)
                                                         .colorScheme
                                                         .primary
@@ -350,13 +375,15 @@ class _AdminTablesScreenState extends State<AdminTablesScreen> {
                                       Text(
                                         '${table.capacity} seats · ${!table.active
                                             ? 'Inactive'
-                                            : table.activeSessions > 0
+                                            : table.occupied
                                             ? 'In use'
                                             : 'Available'}',
                                       ),
                                       Text(
                                         '${table.activeSessions} active diners',
                                       ),
+                                      if (table.openOrders > 0)
+                                        Text('${table.openOrders} open orders'),
                                       const SizedBox(height: 8),
                                       Wrap(
                                         spacing: 8,

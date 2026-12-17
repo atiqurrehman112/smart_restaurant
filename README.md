@@ -1,29 +1,24 @@
 # Smart Restaurant
 
-## Phase 12 Android release preparation
+## Phase 13 | 1.1.0+11 release preparation
 
-The [unsigned ARM64 Linux build proposal](docs/ANDROID_UNSIGNED_CI.md)
-needs owner approval before creating a build branch. No signing secrets
-belong in GitHub. Verify the approved run and APK locally before a separate
-signing decision. Normal release builds still require owner credentials.
+[Setup, testing and rollout](docs/PHASE_13.md) | [Test report](docs/TESTING_REPORT.md) | [API](docs/API_REFERENCE.md)
 
-The owner reports that Phase 11 passed physical Android review and is live on
-[Firebase Hosting](https://smart-restaurant-cfc8a.web.app). The approved UI,
-Vercel API, Firebase configuration and package ID are unchanged.
+- **Smart AI Waiter** opens from Home and Menu in English, Urdu and Roman Urdu.
+  Ask for a dish or budget, refine the results and add a live selection to the cart.
+  Manual filters and basic local requests work without a Groq key.
+- **Menu Management** accepts optional per-serving nutrition, ingredients and
+  allergens. Supply only verified restaurant information. Missing values are unknown.
+- **Table Management** counts open orders as well as active diners. An expired
+  session cannot authorize another order. A served bill holds its table until completion.
 
-The proposed signed build is **1.0.0+10**. The default remains
-`1.0.0-rc.1+9` until approval. Preview the ARM64 plan without credentials:
-
-```powershell
-.\tools\build_android_release.ps1 -Target Arm64 -Plan
-```
-
-Release builds require the owner's external PKCS12 identity. There is no
-debug-key fallback. Windows Application Control blocked ARM64 AOT compilation
-on this machine. No signed release artifact is available yet. See the
-[owner procedure](docs/DEPLOYMENT_GUIDE.md#phase-12-android-signing) for
-secure creation, backup, builds, signature verification and installation,
-and [validation results](docs/TESTING_REPORT.md) for remaining checks.
+The owner confirmed Phase 11 on Android and published the web UI. Phase 13
+is a source release candidate. The deployed app, signing identity and billing
+are outside this change. Groq is opt-in on the verified production server only.
+Follow the [ARM64 approval procedure](docs/ANDROID_UNSIGNED_CI.md) before any
+hosted build. A credential-free plan is available with
+`./tools/build_android_release.ps1 -Target Arm64 -Plan`.
+Older phase sections are historical records.
 
 ## Phase 11 mobile review
 

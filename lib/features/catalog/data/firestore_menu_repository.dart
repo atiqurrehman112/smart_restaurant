@@ -2,15 +2,22 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../../core/services/backend.dart';
 import '../models/menu_models.dart';
 import 'menu_codec.dart';
 import 'menu_repository.dart';
 
-class FirestoreMenuRepository implements LiveMenuRepository {
+class FirestoreMenuRepository implements LiveMenuRepository, WaiterMenu {
   FirestoreMenuRepository(
     this.firestore, {
+    this.backend,
     this.restaurantId = 'smart-restaurant-sample',
   });
+  final Backend? backend;
+  @override
+  Future<Json> interpret(String message) async => backend == null
+      ? {'state': 'unavailable'}
+      : await backend!.call('interpretMenuRequest', {'message': message});
   final FirebaseFirestore firestore;
   final String restaurantId;
   @override

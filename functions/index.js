@@ -56,3 +56,5 @@ export const submitCustomerReview = callable('submitCustomerReview');
 export const saveLoyaltySettings = callable('saveLoyaltySettings');
 export const redeemLoyaltyReward = callable('redeemLoyaltyReward');
 export const fulfilLoyaltyReward = callable('fulfilLoyaltyReward');
+
+export const interpretMenuRequest = callable('interpretMenuRequest');

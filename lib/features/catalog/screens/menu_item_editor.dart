@@ -22,6 +22,12 @@ class MenuItemEditor extends StatefulWidget {
 }
 
 class _MenuItemEditorState extends State<MenuItemEditor> {
+  late final _facts = {
+    for (final name in [...Nutrition.metrics, 'ingredients', 'allergens'])
+      name: TextEditingController(
+        text: widget.item?.nutrition.toMap()[name]?.toString() ?? '',
+      ),
+  };
   final _form = GlobalKey<FormState>();
   late final _name = TextEditingController(text: widget.item?.name ?? '');
   late final _description = TextEditingController(
@@ -49,6 +55,9 @@ class _MenuItemEditorState extends State<MenuItemEditor> {
   late final List<MenuOption> _options = [...?widget.item?.options];
   @override
   void dispose() {
+    for (final field in _facts.values) {
+      field.dispose();
+    }
     _name.dispose();
     _description.dispose();
     _price.dispose();
@@ -91,7 +100,18 @@ class _MenuItemEditorState extends State<MenuItemEditor> {
       archived: _archived,
       options: _options,
     );
-    Navigator.pop(context, itemToMap(item));
+    final facts = {
+      for (final e in _facts.entries)
+        if (e.value.text.trim().isNotEmpty)
+          e.key: Nutrition.metrics.contains(e.key)
+              ? num.parse(e.value.text.trim())
+              : e.value.text.trim(),
+    };
+    Navigator.pop(context, <String, dynamic>{
+      ...itemToMap(item),
+      if (facts.isNotEmpty || widget.item?.nutrition.toMap().isNotEmpty == true)
+        'nutrition': facts,
+    });
   }
 
   @override
@@ -169,6 +189,54 @@ class _MenuItemEditorState extends State<MenuItemEditor> {
                   },
                 ),
                 const SizedBox(height: 20),
+                ExpansionTile(
+                  title: const Text('Nutrition & allergens'),
+                  subtitle: const Text(
+                    'Per base serving. Leave unknowns blank.',
+                  ),
+                  maintainState: true,
+                  children: [
+                    for (final entry in const {
+                      'calories': 'Calories (kcal)',
+                      'protein': 'Protein (g)',
+                      'carbs': 'Carbohydrates (g)',
+                      'fat': 'Fat (g)',
+                      'weight': 'Serving weight (g)',
+                      'ingredients': 'Ingredients',
+                      'allergens': 'Allergens',
+                    }.entries)
+                      TextFormField(
+                        controller: _facts[entry.key],
+                        decoration: InputDecoration(labelText: entry.value),
+                        keyboardType: Nutrition.metrics.contains(entry.key)
+                            ? const TextInputType.numberWithOptions(
+                                decimal: true,
+                              )
+                            : TextInputType.text,
+                        maxLength: Nutrition.metrics.contains(entry.key)
+                            ? 10
+                            : entry.key == 'ingredients'
+                            ? 600
+                            : 300,
+                        validator: (v) {
+                          if (!Nutrition.metrics.contains(entry.key) ||
+                              v == null ||
+                              v.trim().isEmpty) {
+                            return null;
+                          }
+                          final n = num.tryParse(v.trim());
+                          return n == null ||
+                                  !n.isFinite ||
+                                  n < 0 ||
+                                  n > 10000 ||
+                                  entry.key == 'weight' && n == 0
+                              ? 'Enter a valid amount up to 10000.'
+                              : null;
+                        },
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 16),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(20),
                   child: Image.asset(_image, height: 200, fit: BoxFit.cover),

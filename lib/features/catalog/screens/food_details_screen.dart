@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../smart_waiter/recommendations.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../cart/cart_controller.dart';
 import '../../cart/cart_item.dart';
@@ -177,6 +178,7 @@ class _FoodDetailsScreenState extends State<FoodDetailsScreen> {
         ),
         const SizedBox(height: 14),
         Text(item.description, style: Theme.of(context).textTheme.bodyLarge),
+        if (item.nutrition.toMap().isNotEmpty) NutritionPanel(item: item),
         const SizedBox(height: 18),
         Wrap(
           spacing: 20,

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../auth/auth_scope.dart';
@@ -59,12 +61,42 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
   String? _error;
   String _start = '', _end = '';
   bool _started = false, _busy = false;
+  Timer? _occupancy;
+  @override
+  void dispose() {
+    _occupancy?.cancel();
+    super.dispose();
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (!_started) {
       _started = true;
+      if (widget.overview) {
+        _occupancy = Timer.periodic(const Duration(minutes: 1), (_) {
+          if (mounted &&
+              !_busy &&
+              ModalRoute.of(context)?.isCurrent == true &&
+              WidgetsBinding.instance.lifecycleState ==
+                  AppLifecycleState.resumed) {
+            _refreshOccupancy();
+          }
+        });
+      }
       _load();
+    }
+  }
+
+  Future<void> _refreshOccupancy() async {
+    final repo = TableScope.of(context).repository;
+    if (repo == null) return;
+    try {
+      final current = await repo.overview();
+      if (mounted && !_busy) setState(() => _tables = current);
+    } catch (_) {
+      // A stale count should never advertise a table as available.
+      if (mounted) setState(() => _tables = null);
     }
   }
 
@@ -88,9 +120,10 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
       });
     } catch (_) {
       if (mounted) {
-        setState(
-          () => _error = 'Summary unavailable. Check active membership and the emulator connection.',
-        );
+        setState(() {
+          _tables = null;
+          _error = 'Summary unavailable. Check your connection and retry.';
+        });
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -167,10 +200,10 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
             }
             final days = snapshot.data!, summary = OperationsSummary(days);
             final occupied = _tables?.tables
-                .where((t) => t.active && t.activeSessions > 0)
+                .where((t) => t.active && t.occupied)
                 .length;
             final available = _tables?.tables
-                .where((t) => t.active && t.activeSessions == 0)
+                .where((t) => t.active && !t.occupied)
                 .length;
             final popular = summary.popular.keys.toList()
               ..sort(
@@ -202,6 +235,8 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
                         'Confirmed payments': '${summary.paid}',
                         'Rejected / cancelled':
                             '${summary.counts['rejected'] ?? 0} / ${summary.counts['cancelled'] ?? 0}',
+                        if (widget.overview && occupied == null)
+                          'Tables': 'Refresh needed',
                         if (occupied != null) 'Occupied tables': '$occupied',
                         if (available != null) 'Available tables': '$available',
                         'Average preparation':

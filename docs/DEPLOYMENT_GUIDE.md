@@ -1,6 +1,8 @@
 # Local release candidate and future deployment
 
-## Phase 12 Android signing
+## Android signing
+
+Follow [Phase 13 release gates](PHASE_13.md) first. No signing or publication is authorized by this guide.
 
 For the Windows compiler block see the [proposed Linux-only ARM64 build
 and local signing procedure](ANDROID_UNSIGNED_CI.md). It replaces the local
@@ -8,9 +10,9 @@ compiler check and build step only after approval. Use the key creation and
 backup instructions here only with separate owner authorization.
 
 The owner confirmed Phase 11 on physical Android and published the web UI.
-Keep `com.smartrestaurant.smart_restaurant`. The project default remains
-`1.0.0-rc.1+9`. The build helper proposes `1.0.0+10` via explicit flags only.
-Before using it, confirm code 10 is unused and above any previous distribution.
+Keep `com.smartrestaurant.smart_restaurant`. The project and build helper both target
+`1.1.0+11`. Use the existing owner signing identity.
+Before using it, confirm code 11 is unused and above any previous distribution.
 If a release certificate already exists, **recover it instead of generating a
 replacement**. Debug APKs do not establish the release identity.
 
@@ -79,7 +81,7 @@ file hashes without printing the key. Validate the backup with keytool and
 compare its certificate fingerprint to the original.
 
 ```powershell
-$backup = 'E:\SmartRestaurant-release-10.p12'
+$backup = 'E:\SmartRestaurant-release-11.p12'
 [IO.File]::Copy($key, $backup, $false)
 if ((Get-FileHash $key).Hash -ne (Get-FileHash $backup).Hash) { throw 'Backup mismatch.' }
 & "$jdk\keytool.exe" -list -v -keystore $backup -storetype PKCS12 -alias smart-restaurant-release
@@ -358,7 +360,7 @@ Regeneration invalidates old invitations and sessions.
 
 ### 6. Android signing
 
-Use the [Phase 12 procedure](#phase-12-android-signing) above.
+Use the [Android signing procedure](#android-signing) above.
 
 ### 7. Pilot, monitor and roll back
 

@@ -8,11 +8,12 @@ IDs and references join these records. All money is integer paisa. All authorita
 | staffMembers/{uid} | Restaurant ID, role, version, active, protected and staff contact information. Must match verified claims. |
 | restaurants/{rid} | Name, active, authVersion, timezone and currency configuration. |
 | restaurants/{rid}/menuCategories/{id} | Stable category ID, name, sortOrder, archived. |
-| restaurants/{rid}/menuItems/{id} | Category, name, description, imageAsset, priceMinor, preparationMinutes, display flags, availability, archive flag and embedded size/add-on options with priceDeltaMinor. |
+| restaurants/{rid}/menuItems/{id} | Category, name, description, imageAsset, priceMinor, preparationMinutes, display flags, availability, archive flag and embedded size/add-on options with priceDeltaMinor. Optional [nutrition](PHASE_13.md#publishing-nutrition) includes calories, protein, carbs, fat, weight, ingredients and allergens. |
 | restaurants/{rid}/orderingSettings/current | Enabled, chargesMinor and PKR currency. Internal menuMetadata/current tracks revisions. |
 | tables/{id} | Restaurant ID, label, capacity, active, authVersion and reference hash. |
 | tableQrReferences/{digest} | SHA-256 reference lookup, table, restaurant, version and active/revoked state. Backend only. |
-| tableSessions/{uid} | Independent sessionId, UID, restaurant/table IDs, versions, status and fixed expiresAt. Multiple users may share a table. |
+| tableSessions/{uid} | Independent sessionId, UID, restaurant/table IDs, versions, status and fixed expiresAt. Multiple users may share a table. Expiry is enforced on access and persisted on validation. Admin activeSessions and openOrders are derived counts. |
+| _operationLimits/{id} | Private request counters. Smart Waiter reserves per-user and global windows transactionally. No message history. |
 | orders/{id} | Customer, session, restaurant and table snapshots, orderNumber, dish lines/options/notes, instructions, totals, currency, status and payment snapshot. |
 | orders/{id}/statusHistory/{event} | Creation, transitions or payment, actor, previous/current status, reason and timestamp. |
 | operationalOrders/{id} | Restricted service projection for the assigned staff queue. |

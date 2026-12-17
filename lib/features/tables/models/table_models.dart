@@ -34,6 +34,7 @@ class RestaurantTable {
     this.version = 1,
     this.hasQr = false,
     this.activeSessions = 0,
+    this.openOrders = 0,
   });
   final String id;
   final String restaurantId;
@@ -42,7 +43,8 @@ class RestaurantTable {
   final bool active;
   final int version;
   final bool hasQr;
-  final int activeSessions;
+  final int activeSessions, openOrders;
+  bool get occupied => activeSessions > 0 || openOrders > 0;
   factory RestaurantTable.fromMap(Map<String, dynamic> map) => RestaurantTable(
     id: map['id'] as String,
     restaurantId: map['restaurantId'] as String,
@@ -51,6 +53,7 @@ class RestaurantTable {
     active: map['active'] as bool,
     version: (map['version'] as num).toInt(),
     hasQr: map['hasQr'] as bool,
+    openOrders: (map['openOrders'] as num?)?.toInt() ?? 0,
     activeSessions: (map['activeSessions'] as num).toInt(),
   );
 }

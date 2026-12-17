@@ -10,14 +10,14 @@ plugins {
 // A single, isolated Linux build may omit signing. These are build guardrails,
 // not proof of identity. The owner must check the run and APK before signing.
 val unsignedRequest = providers.environmentVariable("SMART_RESTAURANT_CI_UNSIGNED").orNull
-val unsignedCi = unsignedRequest == "arm64-10"
+val unsignedCi = unsignedRequest == "arm64-11"
 if (unsignedRequest != null) {
     val required = mapOf(
         "GITHUB_ACTIONS" to "true",
         "GITHUB_REPOSITORY" to "atiqurrehman112/smart_restaurant",
         "GITHUB_REPOSITORY_ID" to "1494229687",
         "GITHUB_ACTOR_ID" to "234456683",
-        "GITHUB_REF" to "refs/heads/ci/phase12-arm64-10-r2",
+        "GITHUB_REF" to "refs/heads/ci/phase13-arm64-11",
         "GITHUB_EVENT_NAME" to "push",
         "RUNNER_ENVIRONMENT" to "github-hosted",
         "RUNNER_OS" to "Linux",

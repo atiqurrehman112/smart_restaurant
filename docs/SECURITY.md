@@ -1,5 +1,15 @@
 # Security model and local audit
 
+## Smart AI Waiter
+
+Only authenticated customers can request interpretation. The Groq secret
+belongs exclusively to the verified Vercel production environment. Never log
+messages, provider bodies or headers. Use manual filters for private searches.
+Provider text is untrusted. The adapter accepts only bounded filters, and
+the client builds recommendations from the current authorized menu.
+The model cannot alter orders, cart, table access, nutrition, payment or
+permissions. See [limits, privacy and fallback](PHASE_13.md#groq-boundary-and-cost-controls).
+
 ## Trust boundaries
 
 Development requires FIREBASE_ENV=emulator and the demo-smart-restaurant project. A missing or invalid mode stops startup. The selected backend, Auth and Firestore are configured before repositories start. Web Auth is connected before persisted-session restoration. The debug manifest permits local HTTP. Android emulation defaults to 10.0.2.2. An explicit override accepts only USB loopback or canonical private IPv4 in Android emulator-backend mode. Web stays on localhost. Do not share the emulator suite publicly. Anyone with network access to administrative emulator APIs may have control over local fixtures.

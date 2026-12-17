@@ -26,6 +26,7 @@ void main() {
       createTables: () => FirebaseTableRepository(services.functions),
       createMenu: () => FirestoreMenuRepository(
         services.firestore,
+        backend: services.functions,
         restaurantId: FirebaseEnvironment.configured.restaurantId,
       ),
       createOrders: () =>

@@ -57,6 +57,7 @@ export function createTableService(db, { clock = Date.now, durationMinutes = 120
   }
   function status(session, restaurant, table, now) {
     if (!session) return 'disconnected';
+    if (session.status === 'expired') return 'expired';
     if (session.status !== 'active') return session.status === 'ended' ? 'disconnected' : 'revoked';
     if (session.expiresAt.toMillis() <= now) return 'expired';
     if (!restaurant?.active || !table?.active) return 'inactive';
@@ -171,7 +172,11 @@ export function createTableService(db, { clock = Date.now, durationMinutes = 120
       return db.runTransaction(async tx => {
         const session = (await tx.get(sessionRef(user.uid))).data();
         const [restaurant, table] = await related(tx, session);
-        return publicSession(session, restaurant, table, clock());
+        const result = publicSession(session, restaurant, table, clock());
+        if (result.status === 'expired' && session.status === 'active') {
+          tx.update(sessionRef(user.uid), { status: 'expired', updatedAt: stamp() });
+        }
+        return result;
       });
     },
     async endTableSession(context, data) {
@@ -201,24 +206,32 @@ export function createTableService(db, { clock = Date.now, durationMinutes = 120
     },
     async listRestaurantTables(context, data) {
       const user = await staffActor(db, context, ['admin']); input(data, []); await rate(user, 'list', 90);
-      const restaurant = (await restaurantRef(user.restaurantId).get()).data();
-      if (!restaurant) fail('not-found', 'The assigned restaurant has not been configured.');
-      const [tables, sessions] = await Promise.all([
-        db.collection('tables').where('restaurantId', '==', user.restaurantId).limit(201).get(),
-        db.collection('tableSessions').where('restaurantId', '==', user.restaurantId).where('status', '==', 'active')
-          .where('expiresAt', '>', Timestamp.fromMillis(clock())).limit(1001).get(),
-      ]);
-      if (tables.size > 200 || sessions.size > 1000) fail('resource-exhausted', 'This overview exceeds the initial table/session limit.');
-      const now = clock();
-      const tableMap = new Map(tables.docs.map(doc => [doc.id, doc.data()]));
-      const active = sessions.docs.map(doc => doc.data()).filter(session => status(session, restaurant, tableMap.get(session.tableId), now) === 'active');
-      return { restaurant: { id: user.restaurantId, name: restaurant.name, active: restaurant.active }, serverNow: now,
-        tables: tables.docs.map(doc => { const table = doc.data(); return { id: doc.id, restaurantId: user.restaurantId,
-          label: table.label, capacity: table.capacity, active: table.active, version: table.authVersion,
-          hasQr: !!table.qrHash, activeSessions: active.filter(session => session.tableId === doc.id).length }; })
-          .sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true })),
-        sessions: active.map(session => publicSession(session, restaurant, tableMap.get(session.tableId), now).session),
-      };
+      return db.runTransaction(async tx => {
+        await membership(tx, db, user);
+        const restaurant = (await tx.get(restaurantRef(user.restaurantId))).data();
+        if (!restaurant) fail('not-found', 'The assigned restaurant has not been configured.');
+        const [tables, sessions, open] = await Promise.all([
+          tx.get(db.collection('tables').where('restaurantId', '==', user.restaurantId).limit(201)),
+          tx.get(db.collection('tableSessions').where('restaurantId', '==', user.restaurantId).where('status', '==', 'active')
+            .where('expiresAt', '>', Timestamp.fromMillis(clock())).limit(1001)),
+          tx.get(db.collection('orders').where('restaurantId','==',user.restaurantId)
+            .where('status','in',['pending','accepted','preparing','ready','served'])
+            .orderBy('createdAt','desc').limit(1001)),
+        ]);
+        if (tables.size > 200 || sessions.size > 1000 || open.size > 1000) fail('resource-exhausted', 'This overview exceeds the initial table/session limit.');
+        const now = clock();
+        const tableMap = new Map(tables.docs.map(doc => [doc.id, doc.data()]));
+        const active = sessions.docs.map(doc => doc.data()).filter(session => status(session, restaurant, tableMap.get(session.tableId), now) === 'active');
+        return { restaurant: { id: user.restaurantId, name: restaurant.name, active: restaurant.active }, serverNow: now,
+          tables: tables.docs.map(doc => { const table = doc.data(); return { id: doc.id, restaurantId: user.restaurantId,
+            label: table.label, capacity: table.capacity, active: table.active, version: table.authVersion,
+            hasQr: !!table.qrHash,
+            openOrders: open.docs.filter(order => order.get('tableId') === doc.id).length,
+            activeSessions: active.filter(session => session.tableId === doc.id).length }; })
+            .sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true })),
+          sessions: active.map(session => publicSession(session, restaurant, tableMap.get(session.tableId), now).session),
+        };
+      });
     },
   };
 }

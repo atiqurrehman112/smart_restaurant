@@ -1,6 +1,6 @@
 # Smart Restaurant API v1
 
-All 26 Firebase exports in functions/index.js and the Express adapter in functions/api.js call the same seven factories in functions/services.js. Each operation below uses POST /v1/{exactName}. Only GET /health is public and returns {"ok":true} for process liveness. Browser OPTIONS is a transport preflight. No seeds, background jobs or database administration routes exist.
+All 27 Firebase exports in functions/index.js and the Express adapter in functions/api.js call the same eight factories in functions/services.js. Each operation below uses POST /v1/{exactName}. Only GET /health is public and returns {"ok":true} for process liveness. Browser OPTIONS is a transport preflight. No seeds, background jobs or database administration routes exist.
 
 Send Content-Type application/json, Authorization Bearer followed by a current Firebase ID token, and a single JSON object such as `{"data":{}}`. Keep credentials out of URLs. Success returns HTTP 200 with `{"result":{...}}`. Errors have an error object with status (e.g. FAILED_PRECONDITION), message and optional details such as reason or a session switch challenge. Protocol errors include 400 malformed, 401 invalid token, 403 forbidden, 404 unknown, 409 conflict, 413 oversized, 429 limited, 500 internal and 504 deadline. Express applies a shared process limit of 600 requests per minute before authentication. An interrupted response can mean a committed transaction. Check authoritative state before repeating it.
 
@@ -19,13 +19,14 @@ The [Vercel entry](VERCEL.md) serves the same paths directly, without an /api pr
 | updateRestaurantTable · edit | A | tableId,label,capacity,active | updated | T restaurants,tables. Inspect current version before repeating |
 | rotateTableQr · replace invitation | A | tableId | reference,tableId,version | T tables,restaurants,tableQrReferences. Never replay automatically, revokes prior QR |
 | connectTableSession · scan/resume | C | reference,requestId,optional replaceSessionId | Session,resumed | T tableQrReferences,restaurants,tables,tableSessions. Same table resumes without extension, switching requires confirmation |
-| validateTableSession · restore | C | none | Session | T reads tableSessions,tables,restaurants. Repeatable |
+| validateTableSession · restore | C | none | Session | T tableSessions,tables,restaurants. Records observed expiry once |
 | endTableSession · disconnect | C | sessionId | Session | T tableSessions. Only matching session |
 | revokeTableSession · invalidate | A | uid,sessionId | revoked | T tableSessions. Refresh before retry |
-| listRestaurantTables · overview | A | none | restaurant,serverNow,tables,sessions | R restaurants,tables,tableSessions. Repeatable |
-| saveMenuItem · publish/edit | A | id,categoryId,name,description,priceMinor,imageAsset,preparationMinutes,available,featured,popular,chefSpecial,archived,options | saved,id | T menuItems,menuCategories,menuMetadata. Same ID replaces, revision advances |
+| listRestaurantTables · overview | A | none | restaurant,serverNow,tables,sessions | T restaurants,tables,tableSessions,orders. Each table includes activeSessions and openOrders |
+| saveMenuItem · publish/edit | A | id,categoryId,name,description,priceMinor,imageAsset,preparationMinutes,available,featured,popular,chefSpecial,archived,options,optional nutrition | saved,id | T menuItems,menuCategories,menuMetadata. Same ID replaces, revision advances |
 | saveMenuCategory · organize | A | id,name,sortOrder,archived | saved,id | T menuCategories,menuMetadata. Revision advances |
 | saveOrderingSettings · charges | A | enabled,chargesMinor,currency | saved,id | T orderingSettings,menuMetadata. Revision advances |
+| interpretMenuRequest | C | message (1-300 characters) | state, optional filters | T _operationLimits. One provider attempt at most per invocation. No automatic retries |
 | createCheckoutQuote · price draft | C | restaurantId,sessionId,lines,instructions | quoteId,restaurantId,restaurantName,tableId,tableLabel,sessionId,items,instructions,subtotalMinor,chargesMinor,totalMinor,currency,expiresAt,serverNow | T session,table,restaurant,menu,orderingSettings,_checkoutQuotes. New quote, no order |
 | submitOrder · place | C | quoteId,key | order | T reprice as above, _orderRequests,_orderCounters,orders/statusHistory,operationalOrders,restaurantDaily. Same UID/key and quote return original. Submitted event |
 | getOrderOutcome · recover | C | quoteId,key | state,order if confirmed | R _orderRequests,orders. Repeat same intent |
@@ -41,6 +42,13 @@ The [Vercel entry](VERCEL.md) serves the same paths directly, without an /api pr
 | saveLoyaltySettings · configure | A | enabled,requiredStamps,minimumTotalMinor,rewardName,description,menuItemId | saved | T menuItems,loyaltySettings. Policy version advances |
 | redeemLoyaltyReward · spend | V | restaurantId,sessionId,configVersion,key | redemptionId | T session,table,restaurant,menuItems,loyaltySettings,loyaltyAccounts,loyaltyTransactions,_redemptionAttempts,_rewardLocks,rewardRedemptions,restaurantLoyaltyStats. Same key per intent, redeemed event |
 | fulfilLoyaltyReward · deliver | A/W | id | applied | T rewardRedemptions,restaurantLoyaltyStats. Fulfilled once, event |
+
+See the [Phase 13 guide](PHASE_13.md) for units, validation and quotas.
+The waiter returns state ok with a subset of term, avoid, budget (PKR),
+calories, protein, carbs, fat, weight and sort in filters. The other states
+are clarify, limited and unavailable. Local rate exhaustion returns HTTP 429
+or callable resource-exhausted. No nutrition data or recommendations are
+stored by this endpoint.
 
 Options contain id,name,kind,priceDeltaMinor,available. Assistance types are waiter,water,bill,other. Ratings can include food,service,cleanliness,ambience. Payment methods are cash,card_counter,other. Waiters can accept or serve. Kitchen can start preparation or mark ready. Admin can perform those steps, reject pending or cancel eligible unpaid orders with a reason and complete paid served orders. See [schema](DATABASE_SCHEMA.md) for relationships.
 

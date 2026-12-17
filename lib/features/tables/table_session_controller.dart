@@ -45,7 +45,7 @@ class TableSessionController extends ChangeNotifier
   String? _uid;
   bool _disposed = false;
   int _revision = 0;
-  Timer? _timer;
+  Timer? _timer, _deadline;
   Future<bool>? _refreshing;
   int _serverNow = 0;
   final _elapsed = Stopwatch();
@@ -62,6 +62,7 @@ class TableSessionController extends ChangeNotifier
         ? account.uid
         : null;
     if (next == _uid) return;
+    _deadline?.cancel();
     _uid = next;
     _revision++;
     _refreshing = null;
@@ -87,6 +88,22 @@ class TableSessionController extends ChangeNotifier
         session?.restaurantId != result.session?.restaurantId &&
         customer.catalogue?.restaurant.id != result.session?.restaurantId) {
       customer.cart.clear();
+    }
+    _deadline?.cancel();
+    final active = result.session;
+    if (active != null && result.status == TableSessionStatus.active) {
+      _deadline = Timer(
+        Duration(
+          milliseconds:
+              active.expiresAt.millisecondsSinceEpoch - result.serverNow,
+        ),
+        () {
+          if (_disposed || session?.sessionId != active.sessionId) return;
+          status = TableSessionStatus.expired;
+          notifyListeners();
+          if (!busy) unawaited(refresh());
+        },
+      );
     }
     session = result.session;
     status = result.status;
@@ -205,6 +222,7 @@ class TableSessionController extends ChangeNotifier
     _disposed = true;
     _revision++;
     _timer?.cancel();
+    _deadline?.cancel();
     _elapsed.stop();
     auth.removeListener(_authChanged);
     WidgetsBinding.instance.removeObserver(this);

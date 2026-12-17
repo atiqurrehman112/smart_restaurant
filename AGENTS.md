@@ -1,6 +1,23 @@
 # Smart Restaurant project guidelines
 
-## Phase 12 Android signing safeguards
+## Phase 13 safeguards
+
+- Read docs/PHASE_13.md before working on the 1.1.0+11 release. Keep the
+  27th operation interpretMenuRequest in the shared service. Authenticate
+  customers and enforce persistent limits. Only validated production Vercel
+  may use the server secret with explicit opt-in. Never send emulator data,
+  identity, orders or the catalogue to Groq. Mock provider responses in tests.
+- AI produces filter intent only. Use live restaurant-scoped records for facts.
+  Never guess nutrition, imply allergy safety or permit model-driven cart or
+  checkout actions. Missing nutrition is unknown. Omission on save preserves
+  existing facts. An explicit empty map clears them.
+- A table remains occupied with any valid diner or open order, even after expiry.
+  Keep payment and completion independent of session expiry. No paid scheduler.
+  Do not delete order history or authorize anything from a countdown.
+- Keep feature pushes separate from the owner-only ci/phase13-arm64-11 build.
+  No release build, signing, deployment or live data changes without approval.
+
+## Android signing safeguards
 
 - Read docs/ANDROID_UNSIGNED_CI.md. Only the restricted hosted Linux
   assembleRelease ARM64 job may produce an unsigned APK. Keep signing local.
@@ -11,8 +28,8 @@
 - The owner confirmed Phase 11 physical Android validation and Firebase
   Hosting deployment. Preserve the UI, application ID, Firebase and Vercel
   endpoints. Keep all work on feature/free-cloud-deployment.
-- See docs/DEPLOYMENT_GUIDE.md and docs/TESTING_REPORT.md. The proposed
-  1.0.0+10 is a build override only. Keep normal debug and emulator builds
+- See docs/DEPLOYMENT_GUIDE.md and docs/TESTING_REPORT.md. Version 1.1.0+11 must
+  match pubspec.yaml, workflow, helper and both APK verifiers. Keep normal debug and emulator builds
   independent of signing. Release APKs and bundles must fail closed.
 - Only the owner may create or handle the external PKCS12 key and enter
   credentials interactively. Never retrieve secrets, use command-line

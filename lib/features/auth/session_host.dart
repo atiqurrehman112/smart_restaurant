@@ -1,3 +1,4 @@
+import '../smart_waiter/waiter_page.dart';
 import '../management/staff_repository.dart';
 import '../notifications/notification_controller.dart';
 import '../notifications/notification_repository.dart';
@@ -153,7 +154,7 @@ class _SessionHostState extends State<SessionHost> {
       '/signup' => (const SignupScreen(), null),
       '/forgot-password' => (const ForgotPasswordScreen(), null),
       '/customer' => (const LoginScreen(), AppRole.customer),
-      '/food' => (const LoginScreen(), AppRole.customer),
+      '/smart-waiter' || '/food' => (const LoginScreen(), AppRole.customer),
       '/checkout' => (const LoginScreen(), AppRole.customer),
       '/orders' => (const LoginScreen(), AppRole.customer),
       '/incoming-orders' => (const LoginScreen(), AppRole.admin),
@@ -178,6 +179,7 @@ class _SessionHostState extends State<SessionHost> {
         requiredRole: requiredRole,
         allowGuestSignup: settings.name == '/signup',
         protectedContent: switch (settings.name) {
+          '/smart-waiter' => const WaiterPage(),
           '/checkout' => const CheckoutPage(),
           '/orders' => const OrdersListPage(),
           '/incoming-orders' => const OrdersListPage(staff: true),

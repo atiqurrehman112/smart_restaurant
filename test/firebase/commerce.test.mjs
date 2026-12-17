@@ -197,3 +197,74 @@ test('live menu reads require permitted accounts and active records; archived it
   assert.equal((await getDoc(doc(f.admin.fs,path))).data().archived,true);
   await denied(updateDoc(doc(f.guest.fs,`restaurants/${f.rid}/orderingSettings/current`),{chargesMinor:0}));
 });
+
+test('nutrition is optional, admin-only, validated and survives legacy edits', async () => {
+  const f = await fixture();
+  const ref = f.root.collection('menuItems').doc(f.item.id);
+  const nutrition = { calories: 100, protein: 2.5, weight: 55, ingredients:'test', allergens:'test' };
+  await denied(f.guest.call('saveMenuItem',{...f.item,nutrition}), 'permission-denied');
+  for (const bad of [{weight:0},{protein:-1},{fat:'high'},{sodium:1},{allergens:'x'.repeat(301)}]) {
+    await denied(f.admin.call('saveMenuItem',{...f.item,nutrition:bad}),'invalid-argument');
+  }
+  await f.admin.call('saveMenuItem',{...f.item,nutrition});
+  await f.admin.call('saveMenuItem',f.item);
+  assert.deepEqual((await ref.get()).get('nutrition'),nutrition);
+  await denied(updateDoc(doc(f.guest.fs,ref.path),{nutrition:{}}));
+  await f.admin.call('saveMenuItem',{...f.item,nutrition:{}});
+  assert.deepEqual((await ref.get()).get('nutrition'),{});
+});
+
+test('expiry releases the diner, never an outstanding order or served bill', async () => {
+  const f=await fixture();
+  const {order}=await submit(f,await quote(f));
+  const session=db.doc('tableSessions/'+f.guest.uid);
+  await session.update({expiresAt:Timestamp.fromMillis(1)});
+  const overview=async()=> (await f.admin.call('listRestaurantTables')).tables[0];
+  assert.equal((await overview()).activeSessions,0);
+  assert.equal((await overview()).openOrders,1);
+  assert.equal((await f.guest.call('validateTableSession')).status,'expired');
+  assert.equal((await session.get()).get('status'),'expired');
+  await denied(quote(f),'failed-precondition');
+  let from='pending';
+  for (const to of ['accepted','preparing','ready','served','completed']) {
+    if(to==='completed'){
+      assert.equal((await overview()).openOrders,1);
+      await f.admin.call('confirmRestaurantPayment',{orderId:order.id,method:'cash',note:'',requestId:randomUUID()});
+      assert.equal((await overview()).openOrders,1);
+    }
+    await f.admin.call('transitionOrder',{orderId:order.id,from,to,reason:'',requestId:randomUUID()});
+    from=to;
+  }
+  assert.equal((await overview()).openOrders,0);
+  assert.equal((await db.doc('orders/'+order.id).get()).get('paymentStatus'),'paid');
+});
+
+test('smart waiter customer access, isolated fallback, input and persistent limits',async()=>{
+  const f=await fixture();
+  const op='interpretMenuRequest';
+  await denied(f.admin.call(op,{message:'pizza'}),'permission-denied');
+  await denied(f.guest.call(op,{message:'x'.repeat(301)}),'invalid-argument');
+  await denied(f.guest.call(op,{message:'pizza',role:'admin'}),'invalid-argument');
+  for(const message of ['pizza','پیزا','sasta khana']){
+    assert.equal((await f.guest.call(op,{message})).state,'unavailable');
+  }
+  await denied(f.guest.call(op,{message:'more'}),'resource-exhausted');
+});
+
+test('expiring one diner preserves other sessions and rotation still revokes them', async () => {
+  const f = await fixture();
+  const {reference} = await f.admin.call('rotateTableQr', {tableId:f.tableId});
+  const second = await client();
+  for (const diner of [f.guest,second]) {
+    await diner.call('connectTableSession', {reference, requestId:randomUUID()});
+  }
+  const snapshot = async () => (await f.admin.call('listRestaurantTables')).tables[0];
+  assert.equal((await snapshot()).activeSessions, 2);
+  await db.doc('tableSessions/'+f.guest.uid).update({expiresAt:Timestamp.fromMillis(1)});
+  assert.equal((await snapshot()).activeSessions, 1);
+  assert.equal((await second.call('validateTableSession')).status, 'active');
+  await f.admin.call('rotateTableQr', {tableId:f.tableId});
+  assert.equal((await second.call('validateTableSession')).status, 'revoked');
+  const released = await snapshot();
+  assert.equal(released.activeSessions + released.openOrders, 0);
+});

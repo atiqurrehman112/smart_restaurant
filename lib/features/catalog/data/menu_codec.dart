@@ -21,6 +21,7 @@ MenuItem itemFromMap(Map<String, dynamic> value) => MenuItem(
   featured: value['featured'] as bool,
   popular: value['popular'] as bool,
   chefSpecial: value['chefSpecial'] as bool,
+  nutrition: Nutrition.fromMap(value['nutrition'] as Map? ?? const {}),
   options: (value['options'] as List).map((raw) {
     final option = Map<String, dynamic>.from(raw as Map);
     return MenuOption(
@@ -45,6 +46,7 @@ Map<String, dynamic> itemToMap(MenuItem item) => {
   'featured': item.featured,
   'popular': item.popular,
   'chefSpecial': item.chefSpecial,
+  if (item.nutrition.toMap().isNotEmpty) 'nutrition': item.nutrition.toMap(),
   'options': [
     for (final option in item.options)
       {
