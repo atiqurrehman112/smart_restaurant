@@ -1,6 +1,6 @@
 # Smart Restaurant
 
-## Phase 13 | 1.1.0+11 release preparation
+## Phase 13 | 1.1.1+12 release preparation
 
 [Setup, testing and rollout](docs/PHASE_13.md) | [Test report](docs/TESTING_REPORT.md) | [API](docs/API_REFERENCE.md)
 

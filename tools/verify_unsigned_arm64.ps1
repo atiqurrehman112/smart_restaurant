@@ -17,7 +17,7 @@ $windowsHost = $env:OS -eq 'Windows_NT'
 $aapt = if ($windowsHost) { 'aapt.exe' } else { 'aapt' }
 $signer = if ($windowsHost) { 'apksigner.bat' } else { 'apksigner' }
 $info = & (Join-Path $BuildTools $aapt) dump badging $file.FullName
-if ($LASTEXITCODE -ne 0 -or !($info -match "^package: name='com\.smartrestaurant\.smart_restaurant' versionCode='11' versionName='1\.1\.0'") -or
+if ($LASTEXITCODE -ne 0 -or !($info -match "^package: name='com\.smartrestaurant\.smart_restaurant' versionCode='12' versionName='1\.1\.1'") -or
     $info -match '^application-debuggable' -or !($info -match "^native-code:\s+'arm64-v8a'\s*$")) {
     throw 'Unexpected Android package, version, debug flag or ABI.'
 }

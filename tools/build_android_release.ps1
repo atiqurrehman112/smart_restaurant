@@ -12,7 +12,7 @@ $root = Split-Path $PSScriptRoot -Parent
 $kind = if ($Target -eq 'Bundle') { 'appbundle' } else { 'apk' }
 $arguments = @(
     'build', $kind, '--release', '--no-pub', '--tree-shake-icons',
-    '--build-name=1.1.0', '--build-number=11',
+    '--build-name=1.1.1', '--build-number=12',
     '--dart-define=FIREBASE_ENV=production',
     '--dart-define=BACKEND=vercel',
     '--dart-define=API_URL=https://smart-restaurant-api-theta.vercel.app',

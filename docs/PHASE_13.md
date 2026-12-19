@@ -1,12 +1,12 @@
-# Smart Restaurant 1.1.0+11
+# Smart Restaurant 1.1.1+12
 
 This is a coordinated API, Web and Android update on `feature/free-cloud-deployment`.
 Publishing a Git backup does not authorize deployment, a cloud build or signing.
 The assistant is for menu discovery. **Table Services** still handles real waiter calls.
 
 The conversation and quota patch follows the original 1.1.0+11 build.
-Do not rerun its one-use Android workflow. A new APK needs a separately
-approved higher build number, updated release checks and the existing signing key.
+The owner approved an ARM64 build for 1.1.1+12 using the application from
+`cc2e365`. Preserve the original signing identity. Never reuse the build 11 ref.
 
 ## What diners see
 
@@ -374,7 +374,7 @@ firebase deploy --only hosting --project smart-restaurant-cfc8a
    “مشروب بدل دیں”. Check the same selection and language. No order is needed.
    Live labels distinguish provider interpretation from local matching.
    Only after owner approval follow [the ARM64 runbook](ANDROID_UNSIGNED_CI.md).
-   Verify free allowance and the unused `ci/phase13-arm64-11` ref. Check the
+   Verify free allowance and the unused `ci/phase13-arm64-12` ref. Check the
    unsigned digest, package, ABI, version and plugin registration. Use only
    the original owner identity locally after signing approval. Verify the
    public certificate and test an in-place upgrade on a compatible device.

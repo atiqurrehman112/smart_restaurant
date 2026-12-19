@@ -24,7 +24,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect APK.' }
 if ($info -match '^application-debuggable' -or $signature -match 'certificate DN: .*CN=Android Debug') {
     throw 'Debug builds and debug certificates cannot be distributed.'
 }
-if (!($info -match "^package: name='com\.smartrestaurant\.smart_restaurant' versionCode='11' versionName='1\.1\.0'")) {
+if (!($info -match "^package: name='com\.smartrestaurant\.smart_restaurant' versionCode='12' versionName='1\.1\.1'")) {
     throw 'Unexpected application ID or version.'
 }
 $wanted = if ($Abi -eq 'Universal') { 'arm64-v8a','armeabi-v7a','x86_64' } else { $Abi }

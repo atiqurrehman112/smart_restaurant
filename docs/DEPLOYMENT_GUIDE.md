@@ -11,8 +11,8 @@ backup instructions here only with separate owner authorization.
 
 The owner confirmed Phase 11 on physical Android and published the web UI.
 Keep `com.smartrestaurant.smart_restaurant`. The project and build helper both target
-`1.1.0+11`. Use the existing owner signing identity.
-Before using it, confirm code 11 is unused and above any previous distribution.
+`1.1.1+12`. Use the existing owner signing identity.
+Before using it, confirm code 12 is unused and above any previous distribution.
 If a release certificate already exists, **recover it instead of generating a
 replacement**. Debug APKs do not establish the release identity.
 

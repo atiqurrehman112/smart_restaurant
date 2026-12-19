@@ -1,7 +1,10 @@
 # Phase 13 | Linux compilation and owner signing
 
-**Approval pending.** The commands below are for the owner after separate
-approval of version 1.1.0+11, the exact feature commit and free usage.
+**Version 1.1.1+12** packages the approved application from `cc2e365`.
+The build SHA is the release metadata commit on top of that source.
+The owner approved one unsigned ARM64 build. Never repeat the branch
+creation below for an existing or previously used ref. The original
+`ci/phase13-arm64-11` belongs to 1.1.0+11.
 The Phase 12 build refs and external signing workflow belong to version
 1.0.0+10. Never reuse those refs or change a pinned verifier digest to
 make an old wrapper accept a different release. Historical tools remain at
@@ -10,7 +13,7 @@ make an old wrapper accept a different release. Historical tools remain at
 ## Cost and approval checklist
 
 1. Check the exact commit and diff on feature/free-cloud-deployment. Confirm
-   version code 11 is available. Review the public exposure of the APK.
+   version code 12 is available. Review the public exposure of the APK.
    Anyone with access to public artifacts may download the unsigned file,
    inspect the bundled client configuration and re-sign a copy. Treat only
    APKs signed with the independently recorded owner fingerprint as official.
@@ -33,7 +36,7 @@ make an old wrapper accept a different release. Historical tools remain at
    GitHub [manual dispatch](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_dispatch)
    needs the workflow on the default branch for the initial UI run. Leave
    main untouched. The workflow listens only for a push creating
-   `ci/phase13-arm64-11`. The job requires this public repository's ID,
+   `ci/phase13-arm64-12`. The job requires this public repository's ID,
    the owner actor ID, an owner trigger, no force/delete and attempt one.
    Feature pushes, pull requests and ordinary branch updates do not build.
    Recreating the branch could trigger another run. Never recreate it or
@@ -47,7 +50,7 @@ git fetch origin
 if ($LASTEXITCODE) { throw 'Cannot verify origin.' }
 $sha = Read-Host 'Approved full commit SHA'
 if ($sha -notmatch '^[a-f0-9]{40}$' -or $sha -ne (git rev-parse origin/feature/free-cloud-deployment)) { throw 'Review the exact feature tip.' }
-$ref = 'refs/heads/ci/phase13-arm64-11'
+$ref = 'refs/heads/ci/phase13-arm64-12'
 $existing = git ls-remote origin $ref
 if ($LASTEXITCODE -or $existing) { throw 'Stop and review the build ref.' }
 # This push triggers the approved build. Do not run during preparation.
@@ -73,13 +76,13 @@ The corrected workflow runs release configuration with --pub first, checks
 that the lockfile is unchanged and checks the registrant before compilation.
 
 Flutter uses release AOT, R8, resource shrinking, icon subsetting, ARM64
-only and version code 11 without ABI offsets. It uses FIREBASE_ENV=production,
+only and version code 12 without ABI offsets. It uses FIREBASE_ENV=production,
 BACKEND=vercel, API_URL=https://smart-restaurant-api-theta.vercel.app and
 QR_WEB_BASE_URL=https://smart-restaurant-cfc8a.web.app. The build never
 launches the app, runs deployment commands or uses a signing identity.
 No GitHub signing secrets, publishing permissions or cloud service account.
 
-Only the compile step sets SMART_RESTAURANT_CI_UNSIGNED=arm64-11. Gradle
+Only the compile step sets SMART_RESTAURANT_CI_UNSIGNED=arm64-12. Gradle
 checks Linux, hosted runner context, repository, actor, branch, task and
 ABI properties. Only that path sets release signing to null. These checks
 prevent mistakes, not a malicious runner spoofing environment variables.
@@ -100,20 +103,20 @@ $ErrorActionPreference = 'Stop'
 $bt = 'C:\Android\Sdk\build-tools\36.0.0'
 $sha = Read-Host 'Previously approved full commit SHA'
 if ($sha -notmatch '^[a-f0-9]{40}$') { throw 'Invalid revision.' }
-$apk = Join-Path $HOME "Downloads\SmartRestaurant-1.1.0-11-arm64-$sha-unsigned.apk"
+$apk = Join-Path $HOME "Downloads\SmartRestaurant-1.1.1-12-arm64-$sha-unsigned.apk"
 $hash = Read-Host 'APK SHA-256 from the approved run summary'
 .\tools\verify_unsigned_arm64.ps1 -Apk $apk -ExpectedSha256 $hash -BuildTools $bt
 if (!$?) { throw 'Stop before alignment.' }
 ```
 
-The verifier checks size, SHA-256, application ID, 1.1.0+11, non-debuggable
+The verifier checks size, SHA-256, application ID, 1.1.1+12, non-debuggable
 metadata, ARM64 native libraries and the expected unsigned state. It rejects
 unexpected signatures. Never install, redistribute or sign an unverified file.
 
 ## Separate local signing approval
 
-Pause again. Only the owner may recover an existing release key or authorize
-creation and backup through [the owner guide](DEPLOYMENT_GUIDE.md#android-signing).
+Use the original owner key and the independently verified public certificate
+from the previous signed release. Stop if either is unavailable or mismatched.
 The Linux build replaces local AOT compilation. The Windows SDK's zipalign
 and apksigner are separate tools. Do not disable security or move the key
 to a runner. The old debug certificate is not the release certificate.
@@ -126,7 +129,7 @@ local apksigner prompt. Never pass a password as an argument or in chat.
 $out = Join-Path $HOME "SmartRestaurant-release-$sha"
 New-Item -ItemType Directory -Path $out -ErrorAction Stop | Out-Null
 $aligned = Join-Path $out 'aligned-unsigned.apk'
-$signed = Join-Path $out 'SmartRestaurant-1.1.0-11-arm64.apk'
+$signed = Join-Path $out 'SmartRestaurant-1.1.1-12-arm64.apk'
 $key = Join-Path $HOME '.smart-restaurant\signing\release.p12'
 if ((Get-FileHash $apk -Algorithm SHA256).Hash -ne $hash) { throw 'Download changed.' }
 & "$bt\zipalign.exe" -P 16 -v 4 $apk $aligned

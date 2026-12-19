@@ -31,7 +31,7 @@
 - Passive checks never renew a session. Avoid disconnected/background polling,
   keep prompt cart-presence changes and revalidate all sensitive operations.
 
-- Read docs/PHASE_13.md before working on the 1.1.0+11 release. Keep the
+- Read docs/PHASE_13.md before working on the 1.1.1+12 release. Keep the
   27th operation interpretMenuRequest in the shared service. Authenticate
   customers and enforce persistent limits. Only validated production Vercel
   may use the server secret with explicit opt-in. Never send emulator data,
@@ -53,7 +53,7 @@
   Keep 10 idle minutes for empty carts and 15 for unsubmitted carts. Never
   renew on passive validation. Only the same diner's current visit can hold
   their session open for an order, and never beyond the absolute deadline.
-- Keep feature pushes separate from the owner-only ci/phase13-arm64-11 build.
+- Keep feature pushes separate from the owner-only ci/phase13-arm64-12 build.
   No release build, signing, deployment or live data changes without approval.
 
 ## Android signing safeguards
@@ -67,7 +67,7 @@
 - The owner confirmed Phase 11 physical Android validation and Firebase
   Hosting deployment. Preserve the UI, application ID, Firebase and Vercel
   endpoints. Keep all work on feature/free-cloud-deployment.
-- See docs/DEPLOYMENT_GUIDE.md and docs/TESTING_REPORT.md. Version 1.1.0+11 must
+- See docs/DEPLOYMENT_GUIDE.md and docs/TESTING_REPORT.md. Version 1.1.1+12 must
   match pubspec.yaml, workflow, helper and both APK verifiers. Keep normal debug and emulator builds
   independent of signing. Release APKs and bundles must fail closed.
 - Only the owner may create or handle the external PKCS12 key and enter

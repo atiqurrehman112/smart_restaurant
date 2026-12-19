@@ -23,7 +23,7 @@ test('Windows release plans use only approved origins and architectures', {
     assert.deepEqual(plan, [
       'flutter', 'build', target === 'Bundle' ? 'appbundle' : 'apk',
       '--release', '--no-pub', '--tree-shake-icons',
-      '--build-name=1.1.0', '--build-number=11',
+      '--build-name=1.1.1', '--build-number=12',
       '--dart-define=FIREBASE_ENV=production',
       '--dart-define=BACKEND=vercel',
       '--dart-define=API_URL=https://smart-restaurant-api-theta.vercel.app',
@@ -37,7 +37,9 @@ test('Windows release plans use only approved origins and architectures', {
 test('unsigned workflow is restricted to a new owner build branch and one APK', async () => {
   const workflow = await readFile('.github/workflows/phase13-arm64.yml', 'utf8');
   const gradle = await readFile('android/app/build.gradle.kts', 'utf8');
-  assert.match(workflow, /branches: \[ci\/phase13-arm64-11\]/);
+  assert.match(workflow, /branches: \[ci\/phase13-arm64-12\]/);
+  assert.match(workflow, /SMART_RESTAURANT_CI_UNSIGNED: arm64-12/);
+  assert.match(gradle, /unsignedRequest == "arm64-12"/);
   assert.match(workflow, /github\.event\.created && !github\.event\.deleted/);
   assert.match(workflow, /github\.event\.repository\.visibility == 'public'/);
   assert.match(workflow, /github\.actor_id == '234456683'/);
@@ -53,10 +55,10 @@ test('unsigned workflow is restricted to a new owner build branch and one APK', 
     'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9',
   ]);
   assert.match(workflow, /retention-days: 1/);
-  assert.match(workflow, /path: SmartRestaurant-1\.1\.0-11-arm64-\$\{\{ github\.sha \}\}-unsigned\.apk/);
+  assert.match(workflow, /path: SmartRestaurant-1\.1\.1-12-arm64-\$\{\{ github\.sha \}\}-unsigned\.apk/);
   assert.match(workflow, /--target-platform=android-arm64 --split-per-abi/);
   assert.match(gradle, /tasksRequested == listOf\("assembleRelease"\)/);
-  assert.match(gradle, /"GITHUB_REF" to "refs\/heads\/ci\/phase13-arm64-11"/);
+  assert.match(gradle, /"GITHUB_REF" to "refs\/heads\/ci\/phase13-arm64-12"/);
   assert.match(gradle, /"RUNNER_ENVIRONMENT" to "github-hosted"/);
   assert.match(gradle, /!providers.environmentVariable\("SMART_RESTAURANT_SIGNING_PASSWORD"\).isPresent/);
   const local = await readFile('tools/build_android_release.ps1', 'utf8');
@@ -77,9 +79,9 @@ test('locked dependency resolution is followed by release plugin generation befo
 });
 
 test('Phase 13 metadata and both APK verifiers require the same version', async () => {
-  assert.match(await readFile('pubspec.yaml', 'utf8'), /^version: 1\.1\.0\+11$/m);
+  assert.match(await readFile('pubspec.yaml', 'utf8'), /^version: 1\.1\.1\+12$/m);
   for (const name of ['verify_unsigned_arm64','verify_android_release']) {
     const script = await readFile('tools/'+name+'.ps1','utf8');
-    assert.ok(script.includes("versionCode='11' versionName='1\\.1\\.0'"));
+    assert.ok(script.includes("versionCode='12' versionName='1\\.1\\.1'"));
   }
 });
