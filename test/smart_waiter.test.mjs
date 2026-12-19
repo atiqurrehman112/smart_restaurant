@@ -138,6 +138,12 @@ test('Groq adapter validates contextual results in both languages and distinguis
   ];
   const send=t.mock.method(globalThis,'fetch',async (url,options)=>{
     const {messages}=JSON.parse(options.body);
+    if (turns.length===steps.length) {
+      assert.match(messages[0].content,/combined meal/);
+      assert.equal(messages.at(-1).content,'A spicy dinner with a drink under Rs. 1500');
+      const content=JSON.stringify({intent:'recommend',meal:{main:'any',drink:'any',spicy:true},filters:{budget:1500}});
+      return Response.json({usage:{total_tokens:500},choices:[{message:{content}}]});
+    }
     const [message,language,intent,filters,position,question]=steps[turns.length];
     assert.equal(url,'https://api.groq.com/openai/v1/chat/completions');
     assert.ok(messages[0].content.includes(language==='roman'?'Roman Urdu in Latin script':'in English'));
@@ -151,11 +157,29 @@ test('Groq adapter validates contextual results in both languages and distinguis
     assert.deepEqual(result,{state:'ok',intent,filters,position,remove:[],question});
     turns.push({message,intent});
   }
+  const pairing=await ask({message:'A spicy dinner with a drink under Rs. 1500',language:'english',turns:[]});
+  assert.deepEqual(pairing.meal,{main:'any',drink:'any',spicy:true});
+  assert.deepEqual(pairing.filters,{budget:1500});
+  assert.equal(logs.at(-1).waiterMode,'meal');
   process.env.GROQ_ENABLED='false';
   assert.deepEqual(await ask({message:'Under Rs. 1000',language:'english',turns:[]}),{state:'unavailable'});
-  assert.equal(send.mock.callCount(),4);
-  assert.deepEqual(logs.map(l=>l.waiterState),['ok','ok','ok','ok','unavailable']);
-  for(const entry of logs) assert.deepEqual(Object.keys(entry).sort(),['ms','operation','status','waiterState']);
+  assert.equal(send.mock.callCount(),5);
+  assert.deepEqual(logs.map(l=>l.waiterState),['ok','ok','ok','ok','ok','unavailable']);
+  for(const [index,entry] of logs.entries()) assert.deepEqual(Object.keys(entry).sort(),
+    ['ms','operation','status',...(index===4?['waiterMode']:[]),'waiterState']);
+});
+
+test('meal interpretation accepts components and a combined budget but never generated menu facts', async () => {
+  const query=meal=>interpret('A spicy dinner with a drink under Rs. 1500','fixture',async()=>Response.json({
+    choices:[{message:{content:JSON.stringify({intent:'recommend',meal,filters:{budget:1500}})}}],
+  }),{language:'english',messages:[]});
+  const meal={main:'any',drink:'any',spicy:true,side:'fries'};
+  assert.deepEqual(await query(meal),{state:'ok',intent:'recommend',filters:{budget:1500},
+    meal,position:0,remove:[],question:''});
+  for (const invalid of [null,[],{main:'dinner'}, {drink:'<img>'}, {...meal,price:1},
+    {...meal,calories:2},{...meal,addToCart:true},{...meal,spicy:'yes'},{...meal,drink:['tea']}]) {
+    assert.deepEqual(await query(invalid),{state:'clarify'});
+  }
 });
 
 test('provider opt-in is production-only and never forwards identity or previous messages', async t => {

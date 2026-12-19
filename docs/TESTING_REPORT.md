@@ -1,3 +1,51 @@
+# Phase 13 follow-up | Meal combinations
+
+| Local validation | Passed |
+| --- | ---: |
+| Full Flutter suite in Chrome WebAssembly | 236 |
+| Chrome JavaScript meal, waiter, cart and table regressions | 71 |
+| Node regressions | 35 |
+| Firebase security and callable emulators | 101 |
+| Express with emulators | 105 |
+| Vercel entry point with emulators | 105 |
+
+All six final runs passed. These 653 executions include repeated coverage
+across transports. The first full browser run passed 235 checks and exposed
+an Android-only host expectation. The corrected test requires localhost
+on Web, rejects Android host overrides in browsers and keeps the native
+assertions. Firebase configuration is unchanged.
+
+The previous single-dish search could accept Groq's interpretation and
+still find no dish satisfying both the main and drink terms. The new
+regression uses the project's 24-item, eight-category seed catalogue
+through a test menu stream. No production records are copied.
+
+| Conversation or action | Check |
+| --- | --- |
+| A spicy dinner with a drink under Rs. 1500 | Penne Arrabbiata at PKR 950 plus Mint Lemonade at PKR 300 totals PKR 1,250. The pasta description mentions chilli. Sold-out Peach Iced Tea is excluded. |
+| Doosra wala dikhao | The second combination retains its original dish and option IDs. |
+| Suggest something else | Previously dismissed combinations stay out of the shortlist. The total ceiling remains in effect. |
+| Add fries | Keep the drink, include the side and only suggest affordable combinations. Label uncertain spice levels. |
+| Under Rs. 1,600 | The same pasta and lemonade can now include House Seasoned Fries at PKR 350. |
+| Price and availability changes | Recalculate totals from current records. Remove over-budget, archived, unavailable, foreign or cached options. |
+| Cart | Add one item or one of each. Reject stale-menu and over-limit merges without partially changing the cart. |
+
+The expected prices above apply to the test catalogue. Restaurant edits can
+change live results. Additional nutrient values used in tests are synthetic
+inputs for arithmetic and missing-value cases, never published nutrition.
+
+The provider tests used mocked Groq output. The loopback HTTP test checked
+the structured meal, budget and privacy-safe log fields. Emulator requests
+used the provider-disabled path. Flutter tests also supplied a legacy
+single filter and simulated a provider limit. No credentials, production
+data, hosted API calls, live web deployment or APK build were needed.
+
+Windows Code Integrity blocked the native Flutter test runner before either
+focused suite could load. The Windows policy was left in place. Browser tests
+used a disposable directory with local CanvasKit. SHA-256 matched all 132
+checked client sources, test inputs and package files against the workspace.
+Formatting covered 134 Dart files and Flutter analysis reported no issues.
+
 # Phase 13 follow-up | Contextual shortlist and reply language
 
 Local checks passed on Windows. Dart formatting left all 130 files unchanged

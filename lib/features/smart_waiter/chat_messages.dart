@@ -4,6 +4,8 @@ import '../../core/theme/app_theme.dart';
 import '../catalog/models/menu_models.dart';
 import 'conversation.dart';
 import 'dish_pick.dart';
+import 'meal_card.dart';
+import 'meals.dart';
 import 'recommendations.dart';
 
 class Bubble extends StatelessWidget {
@@ -183,11 +185,17 @@ class _ChatExchangeState extends State<ChatExchange> {
     final t = lang.t;
     final menu = widget.menu;
     final picks = menu == null ? <MenuItem>[] : turn.available(menu);
-    final index = picks.indexWhere(
-      (dish) => dish.id == turn.picks[turn.selected],
-    );
+    final meals = menu == null ? <MealChoice>[] : turn.availableMeals(menu);
+    final keys = [for (final p in picks) p.id, for (final m in meals) m.key];
+    final index = keys.isEmpty ? -1 : keys.indexOf(turn.picks[turn.selected]);
     final show = widget.latest || expanded;
-    final response = answer(turn, picks, turn.language, menu != null);
+    final response = answer(
+      turn,
+      picks,
+      turn.language,
+      menu != null,
+      meals: meals,
+    );
     final direction = turn.language == Language.urdu
         ? TextDirection.rtl
         : TextDirection.ltr;
@@ -204,6 +212,29 @@ class _ChatExchangeState extends State<ChatExchange> {
           child: Directionality(
             textDirection: direction,
             child: Bubble(text: response),
+          ),
+        ),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(
+            switch (turn.source) {
+              'groq' =>
+                turn.localSplit
+                    ? t(
+                        'Groq + local matching',
+                        'گروک اور مقامی تلاش',
+                        'Groq aur local talash',
+                      )
+                    : 'Groq',
+              'fallback' => t(
+                'Local fallback',
+                'متبادل مقامی تلاش',
+                'Local madad',
+              ),
+              _ => t('Local', 'مقامی', 'Local'),
+            },
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: AppTheme.muted),
           ),
         ),
         if (widget.latest &&
@@ -227,7 +258,7 @@ class _ChatExchangeState extends State<ChatExchange> {
               label: Text(t('Discover more', 'مزید دکھائیں', 'Mazeed dikhao')),
             ),
           ),
-        if (picks.isNotEmpty) ...[
+        if (keys.isNotEmpty) ...[
           if (!widget.latest)
             TextButton(
               onPressed: () => setState(() => expanded = !expanded),
@@ -238,7 +269,7 @@ class _ChatExchangeState extends State<ChatExchange> {
               ),
             ),
           if (show) ...[
-            if (picks.length > 1)
+            if (keys.length > 1)
               Row(
                 children: [
                   IconButton(
@@ -248,24 +279,24 @@ class _ChatExchangeState extends State<ChatExchange> {
                         ? null
                         : () => setState(
                             () => turn.selected = turn.picks.indexOf(
-                              picks[index - 1].id,
+                              keys[index - 1],
                             ),
                           ),
                   ),
                   Expanded(
                     child: Text(
-                      '${index < 0 ? 1 : index + 1} / ${picks.length}',
+                      '${index < 0 ? 1 : index + 1} / ${keys.length}',
                       textAlign: TextAlign.center,
                     ),
                   ),
                   IconButton(
                     tooltip: t('Next dish', 'اگلا', 'Agla'),
                     icon: const Icon(Icons.chevron_right),
-                    onPressed: index + 1 >= picks.length
+                    onPressed: index + 1 >= keys.length
                         ? null
                         : () => setState(
                             () => turn.selected = turn.picks.indexOf(
-                              picks[index + 1].id,
+                              keys[index + 1],
                             ),
                           ),
                   ),
@@ -280,7 +311,7 @@ class _ChatExchangeState extends State<ChatExchange> {
             if (index == -1)
               TextButton(
                 onPressed: () => setState(
-                  () => turn.selected = turn.picks.indexOf(picks.first.id),
+                  () => turn.selected = turn.picks.indexOf(keys.first),
                 ),
                 child: Text(
                   t(
@@ -289,6 +320,14 @@ class _ChatExchangeState extends State<ChatExchange> {
                     'Doosra intikhab dekhein',
                   ),
                 ),
+              )
+            else if (turn.meal != null)
+              MealCard(
+                key: ValueKey(keys[index]),
+                choice: meals[index],
+                turn: turn,
+                menu: menu,
+                language: lang,
               )
             else
               DishPick(
@@ -304,7 +343,13 @@ class _ChatExchangeState extends State<ChatExchange> {
   }
 }
 
-String answer(WaiterTurn turn, List<MenuItem> items, Language lang, bool live) {
+String answer(
+  WaiterTurn turn,
+  List<MenuItem> items,
+  Language lang,
+  bool live, {
+  List<MealChoice> meals = const [],
+}) {
   final t = lang.t;
   final followUp = turn.language == lang && turn.unranked == null
       ? turn.question
@@ -359,6 +404,12 @@ String answer(WaiterTurn turn, List<MenuItem> items, Language lang, bool live) {
       'مینو کے لیے دوبارہ رابطہ کریں۔',
       'Menu ke liye dobara connect karein.',
     );
+  }
+  if (turn.meal != null) {
+    return [
+      if (notice.isNotEmpty) notice,
+      mealAnswer(turn, meals, lang),
+    ].join('\n');
   }
   String price(MenuItem dish) {
     final sizes = turn.preferences.sizes(dish);

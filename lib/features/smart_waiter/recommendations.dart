@@ -180,6 +180,13 @@ class Preferences {
   final String term, avoid, sort;
   final Map<String, num> limits;
   bool allowsPrice(int minor) => budget == null || minor <= budget!;
+  bool allowsNutrition(Map<String, num> facts) => limits.entries.every((entry) {
+    final actual = facts[entry.key];
+    if (actual == null) return false;
+    return ['weight', 'protein'].contains(entry.key)
+        ? actual >= entry.value
+        : actual <= entry.value;
+  });
   List<MenuOption> sizes(MenuItem item) => item.sizes
       .where(
         (s) => s.available && allowsPrice(item.priceMinor + s.priceDeltaMinor),
@@ -222,15 +229,7 @@ class Preferences {
               ))) {
         return false;
       }
-      for (final entry in limits.entries) {
-        final actual = n.values[entry.key];
-        if (actual == null) return false;
-        if (['weight', 'protein'].contains(entry.key)
-            ? actual < entry.value
-            : actual > entry.value) {
-          return false;
-        }
-      }
+      if (!allowsNutrition(n.values)) return false;
       return !Nutrition.metrics.contains(sort) || n.values.containsKey(sort);
     }).toList();
     num score(MenuItem item) {

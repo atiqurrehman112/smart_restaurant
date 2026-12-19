@@ -12,6 +12,9 @@
   Try “Under Rs. 1000”, “Doosra wala dikhao” and “Suggest something else”.
   Each shortlist contains up to four dishes. **Discover more** keeps your
   preferences. Replies follow English, Urdu and Roman Urdu language cues.
+  For a main with a drink or side, the waiter applies one budget to all
+  components together. Choose **Add to Cart** beside a single item or
+  **Add Entire Meal** for one of each. [Meal matching](docs/PHASE_13.md#meal-combinations)
   Chat handles common greetings and comparisons locally, labels unranked
   suggestions when nutrition is missing and distinguishes restaurant limits
   from Groq cooldowns. Explicit dietary limits still require published values.

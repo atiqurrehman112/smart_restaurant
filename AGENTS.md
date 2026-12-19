@@ -2,6 +2,13 @@
 
 ## Phase 13 safeguards
 
+- Keep meal suggestions as live combinations of ordinary menu IDs and sizes.
+  Check combined integer prices and only sum nutrition reported for every part.
+  Never relax ingredient exclusions or numeric bounds to get a recommendation.
+  Preserve atomic local cart merging, server quote checks and source labels.
+  Test the 24-dish fixture in test/meal_test.dart. Never send the catalogue
+  to Groq. The owner requires live Web validation before a new APK.
+
 - Preserve the reported budget → second dish → alternative regression in
   test/smart_waiter_test.dart. Match whole requests, keep the four-item limit
   and resolve ordinals by stable ID with a fresh availability check. Reset

@@ -21,7 +21,8 @@ export function createApi({app = express(), auth, services, origins, timeoutMs =
     res.once('close', () => clearTimeout(timer));
     res.once('finish', () => console.info(JSON.stringify({
       operation: res.locals.operation, status: res.statusCode, ms: Date.now()-start,
-      limitSource: res.locals.limitSource, waiterState: res.locals.waiterState
+      limitSource: res.locals.limitSource, waiterState: res.locals.waiterState,
+      waiterMode: res.locals.waiterMode
     })));
     const origin = req.get('origin');
     if (origin !== undefined) {
@@ -74,6 +75,7 @@ export function createApi({app = express(), auth, services, origins, timeoutMs =
         res.locals.waiterState = result.state;
       }
       if (result?.state === 'limited') res.locals.limitSource = 'groq';
+      if (result?.state === 'ok' && result.meal) res.locals.waiterMode = 'meal';
     }
     if (!res.writableEnded && !res.destroyed) res.json({result});
   });

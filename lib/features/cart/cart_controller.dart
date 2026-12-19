@@ -131,21 +131,76 @@ class CartController extends ChangeNotifier {
     if (editingId != null && entry(editingId) == null) {
       throw const CartValidationException('This cart entry no longer exists.');
     }
-    final matching = _items
+    _merge(_items, selected, editingId);
+    notifyListeners();
+  }
+
+  /// Validate every component against the same live snapshot before publishing
+  /// any change. A rejected portion or merge leaves the entire cart untouched.
+  void addMeal(MenuCatalogue menu, List<CartItem> portions, {int? budget}) {
+    if (!identical(menu, _catalogue) ||
+        menu.fromCache ||
+        !menu.restaurant.orderingEnabled ||
+        portions.isEmpty ||
+        portions.length > 3) {
+      throw const CartValidationException(
+        'The menu changed. Review this meal again.',
+      );
+    }
+    final pending = [..._items];
+    var amount = 0;
+    for (final portion in portions) {
+      final line = selection(
+        itemId: portion.item.id,
+        quantity: 1,
+        sizeId: portion.size?.id,
+      );
+      if (!identical(line.item, portion.item) ||
+          line.totalMinor != portion.totalMinor ||
+          !menu.categories.any(
+            (c) =>
+                c.id == line.item.categoryId &&
+                !c.archived &&
+                c.restaurantId == menu.restaurant.id,
+          )) {
+        throw const CartValidationException(
+          'A selection changed. Review this meal again.',
+        );
+      }
+      amount += line.totalMinor;
+      _merge(pending, line, null);
+    }
+    if (budget != null && amount > budget) {
+      throw const CartValidationException('This selection exceeds the budget.');
+    }
+    if (pending.length > 30 ||
+        pending.fold<int>(0, (sum, line) => sum + line.quantity) > 100) {
+      throw const CartValidationException(
+        'Reduce the number of items in your cart first.',
+      );
+    }
+    _items
+      ..clear()
+      ..addAll(pending);
+    notifyListeners();
+  }
+
+  void _merge(List<CartItem> items, CartItem selected, String? editingId) {
+    final matching = items
         .where(
           (line) => line.id != editingId && line.sameConfiguration(selected),
         )
         .firstOrNull;
-    final combined = (matching?.quantity ?? 0) + quantity;
+    final combined = (matching?.quantity ?? 0) + selected.quantity;
     if (combined > maxQuantity) {
       throw const CartValidationException(
         'A cart entry can contain at most 20 portions.',
       );
     }
-    _items.removeWhere(
+    items.removeWhere(
       (line) => line.id == editingId || line.id == matching?.id,
     );
-    _items.add(
+    items.add(
       CartItem(
         id: matching?.id ?? editingId ?? 'line-${++_nextId}',
         item: selected.item,
@@ -155,7 +210,6 @@ class CartController extends ChangeNotifier {
         notes: selected.notes,
       ),
     );
-    notifyListeners();
   }
 
   void setQuantity(String id, int quantity) {

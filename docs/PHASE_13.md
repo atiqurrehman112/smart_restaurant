@@ -76,6 +76,50 @@ metric, chat labels the suggestions unranked. It keeps every explicit
 price, nutrition and ingredient restriction. A request for at least 20 g
 of protein needs a verified value. Advanced filters retain strict matching.
 
+## Meal combinations
+
+Try “a spicy dinner with a drink under Rs. 1500”, “Add fries” and
+“Under Rs. 1600”. The existing interpreter can return separate meal
+preferences. A local parser also recognizes common combinations and
+budget refinements, including when the provider is unavailable or has
+compressed a whole meal into one search term. Unknown restrictions need
+clarification. No extra provider request is made to assemble the meal.
+
+The current catalogue subscription supplies the components. Drinks and
+starters or sides are recognized from category IDs and names. Desserts
+and extras are excluded from mains. For new categories check this mapping
+before publishing. Each course uses one portion and the least expensive
+available size, displayed on the card. No optional extras are assumed.
+The selection ceiling is the combined food subtotal before charges. It
+does not limit the existing cart. Only the server can authorize checkout.
+
+The planner checks the live restaurant, category, item, size and price.
+It prefers explicit chilli or spicy wording on the main, with no guarantee
+about heat. A less exact pairing is labelled. If the requested combination
+does not fit, a main alone may be shown with a clear explanation.
+Explicit nutrient limits require published values for every base serving.
+Ingredient exclusions apply to every part. Missing details produce a
+verification message. Check allergies with staff before ordering.
+
+**Add Entire Meal** validates all lines against the same menu snapshot
+and stages merges before updating the cart once. **Add to Cart** adds one
+component. Using both intentionally adds the individual portion again.
+Edit quantities or extras in the cart. There is no separate bundle price,
+order type, Firestore schema change or automatic checkout.
+
+### Diagnosing a reply
+
+| Label | Interpretation |
+| --- | --- |
+| Groq | The API returned accepted structured preferences. Flutter matches current menu records. |
+| Groq + local matching | The provider replied but supplied no separate courses. The app split the meal locally. |
+| Local | A recognized follow-up, preference or shortcut required no provider call. |
+| Local fallback | The app handled an unavailable, limited or unusable interpretation. Read any accompanying notice. |
+
+Use the [API log fields](API_REFERENCE.md) to distinguish successful meal
+interpretation from an API fallback. Logs do not establish which dishes were
+available or which ones the customer saw.
+
 ## Publishing nutrition
 
 Under **Admin → Menu Management**, add or edit a dish and expand

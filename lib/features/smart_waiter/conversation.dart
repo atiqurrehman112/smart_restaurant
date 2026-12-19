@@ -5,6 +5,8 @@ import '../catalog/data/menu_repository.dart';
 import '../catalog/models/menu_models.dart';
 import '../catalog/widgets/money_input.dart';
 import 'local_dialogue.dart';
+import 'meal_request.dart';
+import 'meals.dart';
 import 'recommendations.dart';
 
 /// Store references, never a snapshot of prices or nutrition.
@@ -22,6 +24,9 @@ class WaiterTurn {
     this.share = false,
     this.hasMore = false,
     this.ordinal = 0,
+    this.meal,
+    this.mealIssue,
+    this.localSplit = false,
   });
   final String message, intent, question, notice;
   final String? unranked;
@@ -31,6 +36,13 @@ class WaiterTurn {
   final List<String> picks;
   final bool share, hasMore;
   final int ordinal;
+  final MealRequest? meal;
+  final MealIssue? mealIssue;
+  final bool localSplit;
+  List<MealChoice> availableMeals(MenuCatalogue menu) =>
+      meal == null || picks.isEmpty
+      ? const []
+      : MealPlanner(menu, meal!, preferences).resolve(picks);
   // Only a successful provider interpretation can become Groq history.
   String get source => share
       ? 'groq'
@@ -57,7 +69,7 @@ class WaiterTurn {
   };
 
   List<MenuItem> available(MenuCatalogue menu) {
-    if (picks.isEmpty) return const [];
+    if (meal != null || picks.isEmpty) return const [];
     final live = {for (final item in preferences.matches(menu)) item.id: item};
     return [
       for (final id in picks)
@@ -78,6 +90,7 @@ class WaiterConversation extends ChangeNotifier {
   final _rejected = <String>{};
   final _paged = <String>{};
   final _shown = <String>{};
+  MealRequest? _meal;
   static const pageSize = 4;
   Preferences preferences = const Preferences();
   String draft = '';
@@ -94,6 +107,7 @@ class WaiterConversation extends ChangeNotifier {
     _rejected.clear();
     _paged.clear();
     _shown.clear();
+    _meal = null;
     _reply = language;
     preferences = const Preferences();
     if (resetLanguage) {
@@ -119,6 +133,7 @@ class WaiterConversation extends ChangeNotifier {
 
   void custom(Preferences criteria, MenuCatalogue menu) {
     if (busy) return;
+    _meal = null;
     _paged.clear();
     _shown.clear();
     preferences = criteria;
@@ -186,11 +201,23 @@ class WaiterConversation extends ChangeNotifier {
     final local = confirmsComparison ? 'compare' : shortcut;
     final ordinal = localPosition(query);
     final simple = localRequest(query);
+    final parsedMeal = localMeal(
+      query,
+      followUp: _meal != null || preferences.term.isNotEmpty,
+    );
+    final changingParts =
+        parsedMeal != null &&
+        (_meal != null || preferences.term.isNotEmpty) &&
+        RegExp(
+          r'^(add |include |with |also |plus |aur |fries|a drink|drink|a side|side)',
+        ).hasMatch(query);
     final remaining =
         ((_retryAt?.difference(DateTime.now()).inMilliseconds ?? 0) / 1000)
             .ceil();
     Map<String, dynamic> response;
-    if (local != null) {
+    if (changingParts) {
+      response = {'state': 'local', 'intent': 'recommend'};
+    } else if (local != null) {
       response = {'state': 'local', 'intent': local};
     } else if (ordinal != null) {
       response = {'state': 'local', 'intent': 'details', 'position': ordinal};
@@ -230,11 +257,24 @@ class WaiterConversation extends ChangeNotifier {
     }.contains(notice)) {
       response = basicReply(message);
     }
+    final modelMeal = response['meal'];
+    final canSplit =
+        parsedMeal != null &&
+        !const {'denied', 'invalid', 'offline'}.contains(notice) &&
+        const {
+          'recommend',
+          'clarify',
+          'alternative',
+        }.contains(response['intent']);
+    final split = canSplit && modelMeal == null;
+    if (split && response['intent'] == 'clarify') {
+      response = {'intent': 'recommend'};
+    }
     final position = response['position'] as int? ?? 0;
     final intent = position > 0
         ? 'details'
         : response['intent'] as String? ?? 'clarify';
-    final question = response['question'] as String? ?? '';
+    final question = split ? '' : response['question'] as String? ?? '';
     if (!const {
           'recommend',
           'details',
@@ -260,6 +300,28 @@ class WaiterConversation extends ChangeNotifier {
     final filters = Map<String, dynamic>.from(
       response['filters'] as Map? ?? {},
     );
+    MealRequest? meal;
+    if (changingParts) {
+      meal = (_meal ?? MealRequest(main: preferences.term)).withParts(
+        parsedMeal.request,
+      );
+    } else if (canSplit) {
+      // A complete phrase fixes the courses even if a model compresses
+      // them into one term. Keep all validated filters and exclusions.
+      meal = parsedMeal.request;
+    } else if (modelMeal is Map) {
+      meal = MealRequest.fromMap(modelMeal);
+    } else if (_meal != null &&
+        (intent != 'recommend' ||
+            filters.isNotEmpty && !filters.containsKey('term'))) {
+      meal = _meal;
+    }
+    if (meal != null) {
+      filters.remove('term');
+      if (canSplit && parsedMeal.budget != null) {
+        filters['budget'] = parsedMeal.budget;
+      }
+    }
     if (const {
       'food',
       'something',
@@ -271,7 +333,11 @@ class WaiterConversation extends ChangeNotifier {
       filters.remove('term');
     }
     final remove = List<String>.from(response['remove'] as List? ?? []);
-    final next = refine(preferences, filters, remove);
+    final unchanged = filters.isEmpty && remove.isEmpty;
+    final next = refine(preferences, filters, [
+      ...remove,
+      if (meal != null) 'term',
+    ]);
     final prior = turns.reversed.where((t) => t.picks.isNotEmpty).firstOrNull;
     final group = turns.reversed
         .where(
@@ -287,11 +353,26 @@ class WaiterConversation extends ChangeNotifier {
       _paged.clear();
       _shown.clear();
     }
+    _meal = meal;
     var display = next;
-    var ids = _ranked(next, menu);
+    final planner = meal == null ? null : MealPlanner(menu, meal, next);
+    final reference =
+        position > 0 ||
+        unchanged && const {'compare', 'details'}.contains(intent);
+    final plan = planner == null
+        ? null
+        : reference
+        ? MealResults(
+            planner.resolve(group?.meal == null ? const [] : group!.picks),
+          )
+        : planner.search({..._rejected, ..._paged}, limit: pageSize + 1);
+    var ids =
+        plan?.options.map((choice) => choice.key).toList() ??
+        _ranked(next, menu);
     // A ranking is optional. A requested numeric bound, ingredient exclusion,
     // budget, availability check or restaurant boundary is never optional.
-    if (ids.isEmpty &&
+    if (meal == null &&
+        ids.isEmpty &&
         Nutrition.metrics.contains(next.sort) &&
         next.matches(menu).isEmpty) {
       display = refine(next, {}, ['sort']);
@@ -300,12 +381,9 @@ class WaiterConversation extends ChangeNotifier {
     if (position > 0) {
       final ref = group?.picks.elementAtOrNull(position - 1);
       ids = ref != null && ids.contains(ref) ? [ref] : [];
-    } else if (intent == 'compare' &&
-        group != null &&
-        filters.isEmpty &&
-        remove.isEmpty) {
+    } else if (intent == 'compare' && group != null && unchanged) {
       ids = group.picks.take(2).where(ids.contains).toList();
-    } else if (intent == 'details' && filters.isEmpty && remove.isEmpty) {
+    } else if (intent == 'details' && unchanged) {
       final ref = prior == null ? null : prior.picks[prior.selected];
       ids = ids.where((id) => id == ref).toList();
     }
@@ -322,8 +400,11 @@ class WaiterConversation extends ChangeNotifier {
         unranked: next.sort == display.sort ? null : next.sort,
         preferences: display,
         ordinal: position,
+        meal: meal,
+        mealIssue: plan?.issue,
+        localSplit: split && ai,
         picks: ids.take(pageSize).toList(),
-        hasMore: ids.length > pageSize,
+        hasMore: ids.length > pageSize || plan?.hasAlternatives == true,
       ),
     );
   }

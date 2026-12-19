@@ -98,7 +98,12 @@ void main() {
   test('device endpoint accepts only explicit canonical private IPv4 in Android demo mode', () {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    expect(const FirebaseEnvironment('emulator').host, '10.0.2.2');
+    // A platform override emulates Android presentation, not its network
+    // namespace. A browser must still reject every Android host override.
+    expect(
+      const FirebaseEnvironment('emulator').host,
+      kIsWeb ? 'localhost' : '10.0.2.2',
+    );
     for (final ip in [
       '127.0.0.1',
       '192.168.1.2',
@@ -107,8 +112,13 @@ void main() {
       '172.31.255.12',
     ]) {
       final env = FirebaseEnvironment('emulator', androidHost: ip);
-      env.validate();
-      expect(env.host, ip);
+      if (kIsWeb) {
+        expect(env.validate, throwsStateError);
+        expect(env.host, 'localhost');
+      } else {
+        env.validate();
+        expect(env.host, ip);
+      }
       expect(
         FirebaseEnvironment('production', androidHost: ip).validate,
         throwsStateError,

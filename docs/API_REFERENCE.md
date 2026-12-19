@@ -82,6 +82,22 @@ ordinal or 1–4 for a previous pick) and `question` (short preference question
 or empty). Flutter resolves dish IDs and facts from the live menu. Nothing in
 this response authorizes a cart mutation, order, table session or payment.
 
+For a conversational recommendation or alternative, an optional `meal` object
+describes a main with a drink, side or both. A component is a short English
+keyword or `any`. Omit an unrequested course. The optional `spicy` flag is
+boolean. The only accepted fields are `main`, `drink`, `side` and `spicy`.
+The ordinary budget in `filters` applies once to the entire combination.
+
+```json
+{"state":"ok","intent":"recommend","meal":{"main":"any","drink":"any","spicy":true},"filters":{"budget":1500},"position":0,"remove":[],"question":""}
+```
+
+Express records `waiterMode=meal` for validated structured meal responses.
+The existing `waiterState=ok` indicates successful interpretation only.
+The server never receives a final match count or the customer's local
+selection through this operation. Older replies can still be separated
+into courses by the app. No new endpoints, permissions or quotas are needed.
+
 Options contain id,name,kind,priceDeltaMinor,available. Assistance types are waiter,water,bill,other. Ratings can include food,service,cleanliness,ambience. Payment methods are cash,card_counter,other. Waiters can accept or serve. Kitchen can start preparation or mark ready. Admin can perform those steps, reject pending or cancel eligible unpaid orders with a reason and complete paid served orders. See [schema](DATABASE_SCHEMA.md) for relationships.
 
 No callable needs a deployed trigger, Storage, scheduler, extension, phone authentication or FCM. The Firebase Functions library remains installed for local callable registration and typed errors. App Check is not enforced by Express. Cloud staff assignment requires an exact existing verified account. The account creation variant is emulator-only. The first administrator is provisioned outside the API. See [operator guide](PRODUCTION_SETUP.md). See [rollout constraints](FREE_CLOUD_DEPLOYMENT.md).

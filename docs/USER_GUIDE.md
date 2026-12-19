@@ -23,6 +23,13 @@ more** for the next group or **New conversation** to start over.
 The waiter follows clear language changes in your messages. The language
 chips control the interface and set a default for ambiguous replies.
 
+Try “a spicy dinner with a drink under Rs. 1500”. Check the item prices,
+sizes and combined subtotal. Ask “Add fries” to revise the suggestion.
+This message alone leaves your cart unchanged. **Add Entire Meal** adds
+one portion of each item. **Add to Cart** adds just the item beside it.
+Both actions add to existing quantities. The budget covers the proposed
+meal before charges. Check the final quote at checkout.
+
 For a general preference such as high protein, the waiter can still show
 available dishes when no protein numbers are listed. These suggestions
 are unranked. A specific minimum needs a published value. If you see a
