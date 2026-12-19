@@ -75,6 +75,34 @@ optional validated `question`. The server constructs chat roles. A client
 cannot supply system instructions, assistant prose, dish records or actions
 as additional fields.
 
+When a recommendation is in focus, a chat client can include an optional
+`focus` alongside `turns`. Example for the second meal in a carousel
+
+```json
+{"kind":"main+drink","selected":2,"part":"whole","previous":true,"topic":"protein"}
+```
+
+`kind` is one of `dish`, `main`, `main+drink`, `main+side` or
+`main+drink+side`. The one-based selection is bounded to 1–4. The boolean
+`previous` indicates another selection exists. `part` identifies the whole,
+main, drink or side. Optional `topic` is a metric key. No menu ID or value
+belongs here. These hints grant no authority.
+
+With focus, a `details` reply can contain a validated `followUp` instead of a
+new search. For example
+
+```json
+{"intent":"details","followUp":{"operation":"inspect","part":"drink","metric":"calories"}}
+```
+
+Operations are `inspect`, `recall`, `cheaper` and `replace`. Only inspection
+takes a metric (protein, calories, carbs, fat, weight or price). Replacement
+requires a single course. The optional boolean `previous` targets the prior
+distinct selection. A plan cannot include filter edits, meal generation or
+free-form facts. Flutter resolves the references locally. Update the API
+before publishing a client that sends `focus` because older servers reject
+unknown request fields. Existing clients can continue omitting the field.
+
 A successful conversational reply includes `intent` (greet, identity, recommend, details,
 compare, alternative, clarify, thanks or boundary), `filters` (changes only),
 `remove` (explicit withdrawals, never exclusions), `position` (0 for no

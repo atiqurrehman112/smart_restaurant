@@ -65,6 +65,7 @@ class _WaiterPageState extends State<WaiterPage> {
   final message = TextEditingController();
   final scroll = ScrollController();
   final last = GlobalKey();
+  final feedback = GlobalKey<ScaffoldMessengerState>();
   WaiterConversation? conversation;
   bool advanced = false;
   bool get motion => !MediaQuery.disableAnimationsOf(context);
@@ -264,6 +265,7 @@ class _WaiterPageState extends State<WaiterPage> {
                     ? TextDirection.rtl
                     : TextDirection.ltr,
                 child: ScaffoldMessenger(
+                  key: feedback,
                   child: Scaffold(
                     backgroundColor: AppTheme.charcoal,
                     body: ListenableBuilder(
@@ -368,7 +370,12 @@ class _WaiterPageState extends State<WaiterPage> {
                 minLines: 1,
                 maxLines: 2,
                 textInputAction: TextInputAction.send,
-                onChanged: (s) => chat.draft = s,
+                onChanged: (s) {
+                  // Cart feedback occupies the bottom edge of this panel.
+                  // Clear it as soon as the diner starts their next message.
+                  feedback.currentState?.removeCurrentSnackBar();
+                  chat.draft = s;
+                },
                 onSubmitted: send,
                 onTap: _follow,
                 decoration: InputDecoration(

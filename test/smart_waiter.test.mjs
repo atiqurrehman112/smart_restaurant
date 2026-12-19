@@ -51,6 +51,60 @@ function fakeCounters(){
   return db;
 }
 
+test('Groq receives symbolic focus across all five reported follow-ups, without private selections',async t=>{
+  const saved=process.env;
+  t.after(()=>{process.env=saved;});
+  process.env={API_MODE:'vercel',VERCEL_ENV:'production',GROQ_ENABLED:'true',GROQ_API_KEY:'fixture'};
+  const steps=[
+    ['is this high protein',{operation:'inspect',metric:'protein'}],
+    ['what about its calories',{operation:'inspect',metric:'calories'}],
+    ['you suggested me before',{operation:'recall'}],
+    ['make it cheaper',{operation:'cheaper'}],
+    ['replace the drink',{operation:'replace',part:'drink'}],
+  ];
+  const service=createWaiterService(fakeCounters());
+  const auth={uid:'private-diner',token:{email_verified:true}};
+  const focus={kind:'main+drink',selected:2,part:'whole',previous:true};
+  let step=0;
+  const send=t.mock.method(globalThis,'fetch',async(_,options)=>{
+    const {messages}=JSON.parse(options.body);
+    assert.equal(messages.at(-1).content,steps[step][0]);
+    assert.ok(messages[0].content.includes(JSON.stringify(focus)));
+    assert.equal(options.body.includes(auth.uid),false);
+    assert.ok(messages.length<=8);
+    const content=JSON.stringify({intent:'details',followUp:steps[step][1],
+      question:'Would you like a lighter option?'});
+    return Response.json({usage:{total_tokens:640},choices:[{message:{content}}]});
+  });
+  const turns=[];
+  for (const [message,plan] of steps){
+    const result=await service.interpretMenuRequest(auth,{language:'english',message,focus,turns:turns.slice(-3)});
+    assert.equal(result.state,'ok',message);
+    assert.deepEqual(result.followUp,plan);
+    assert.equal(result.question,'Would you like a lighter option?');
+    turns.push({message,intent:result.intent,question:result.question});
+    if(plan.metric) focus.topic=plan.metric;
+    step++;
+  }
+  assert.equal(send.mock.callCount(),5);
+});
+
+test('context cannot authorize cart actions, invent values, remove constraints or inject menu content',async()=>{
+  const followUp={operation:'inspect',metric:'protein'};
+  const focus={kind:'dish',part:'whole',selected:1,previous:false};
+  const ask=(data,context=focus)=>interpret('is this high protein','fixture',async()=>Response.json({
+    choices:[{message:{content:JSON.stringify({intent:'details',followUp,...data})}}],
+  }),{messages:[],language:'english',focus:context});
+  for(const candidate of [
+    {followUp:{...followUp,protein:20}}, {followUp:{operation:'order'}},
+    {followUp:{operation:'replace',part:'cart'}},{followUp:{...followUp,previous:'yes'}},
+    {followUp:{...followUp,metric:'arbitrary'}},{followUp:{...followUp,part:'mint'}},
+    {filters:{term:'egg'}},{remove:['budget']},{intent:'recommend'},{price:450},
+  ]) assert.deepEqual(await ask(candidate),{state:'clarify'});
+  assert.deepEqual(await ask({},null),{state:'clarify'});
+  assert.equal((await ask({question:'Would you like 20 g protein?'})).question,'');
+});
+
 test('global and customer reservations enforce limits across rolling windows',async()=>{
   const db=fakeCounters();
   for(let i=0;i<8;i++)await reserve(db,'uid'+i,0,700);

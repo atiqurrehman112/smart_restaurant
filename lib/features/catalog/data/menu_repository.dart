@@ -13,5 +13,6 @@ abstract interface class WaiterMenu {
     String message, {
     required String language,
     required List<Map<String, String>> turns,
+    Map<String, dynamic>? focus,
   });
 }

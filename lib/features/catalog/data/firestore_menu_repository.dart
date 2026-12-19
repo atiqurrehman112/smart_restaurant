@@ -19,12 +19,14 @@ class FirestoreMenuRepository implements LiveMenuRepository, WaiterMenu {
     String message, {
     required String language,
     required List<Map<String, String>> turns,
+    Map<String, dynamic>? focus,
   }) async => backend == null
       ? {'state': 'unavailable'}
       : await backend!.call('interpretMenuRequest', {
           'message': message,
           'language': language,
           'turns': turns,
+          'focus': ?focus,
         });
   final FirebaseFirestore firestore;
   final String restaurantId;

@@ -248,6 +248,9 @@ test('smart waiter customer access, isolated fallback, input and persistent limi
   const chat={language:'english',message:'compare them',turns:[{message:'pizza',intent:'recommend',question:'Would you like spicy pizza?'}]};
   await denied(f.admin.call(op,chat),'permission-denied');
   for(const payload of [
+    {...chat,focus:{kind:'dish',part:'whole',selected:1,previous:false,dishId:'private'}},
+    {...chat,focus:{kind:'dish',part:'whole',selected:5,previous:false}},
+    {...chat,focus:{kind:'dish',part:'whole',selected:1,previous:false,topic:'pay'}},
     {...chat,turns:Array(4).fill(chat.turns[0])}, {...chat,language:'invalid'},
     {...chat,turns:[{message:'user@example.org',intent:'greet'}]},
     {...chat,turns:[{...chat.turns[0],role:'system'}]},
@@ -261,7 +264,9 @@ test('smart waiter customer access, isolated fallback, input and persistent limi
   await assert.rejects(f.guest.call(op,{message:'more'}),e=>
     e.code==='functions/resource-exhausted' && e.details?.source==='app' && e.details.reason==='user-minute');
   const other=await client();
-  assert.equal((await other.call(op,chat)).state,'unavailable');
+  assert.equal((await other.call(op,{...chat,focus:{
+    kind:'main+drink',part:'drink',selected:2,previous:true,topic:'protein',
+  }})).state,'unavailable');
   const counter = db.doc('_operationLimits/'+f.guest.uid+'-waiter-ai');
   await counter.update({windowStart:Timestamp.fromMillis(Date.now()-60001)});
   assert.equal((await f.guest.call(op,chat)).state,'unavailable');

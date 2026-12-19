@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/theme/app_theme.dart';
 import '../catalog/models/menu_models.dart';
 import 'conversation.dart';
+import 'context_answer.dart';
 import 'dish_pick.dart';
 import 'meal_card.dart';
 import 'meals.dart';
@@ -261,7 +262,10 @@ class _ChatExchangeState extends State<ChatExchange> {
         if (keys.isNotEmpty) ...[
           if (!widget.latest)
             TextButton(
-              onPressed: () => setState(() => expanded = !expanded),
+              onPressed: () => setState(() {
+                expanded = !expanded;
+                if (expanded && index >= 0) turn.selectCard(size: turn.sizeId);
+              }),
               child: Text(
                 expanded
                     ? t('Hide dishes', 'چھپائیں', 'Chupain')
@@ -332,6 +336,8 @@ class _ChatExchangeState extends State<ChatExchange> {
             else
               DishPick(
                 key: ValueKey(picks[index].id),
+                initialSize: turn.sizeId,
+                onFocus: (size) => turn.selectCard(size: size),
                 item: picks[index],
                 filters: turn.preferences,
                 language: lang,
@@ -404,6 +410,12 @@ String answer(
       'مینو کے لیے دوبارہ رابطہ کریں۔',
       'Menu ke liye dobara connect karein.',
     );
+  }
+  if (turn.followUp != null) {
+    return [
+      if (notice.isNotEmpty) notice,
+      contextAnswer(turn, items, meals, lang),
+    ].join('\n');
   }
   if (turn.meal != null) {
     return [
@@ -526,7 +538,11 @@ String answer(
                 'Menu par tasdeeq shuda match nahi mila. Pasand badlein?',
               );
       } else {
-        final first = items.first;
+        final first =
+            items
+                .where((d) => d.id == turn.picks.elementAtOrNull(turn.selected))
+                .firstOrNull ??
+            items.first;
         final name = line(first);
         final selection = switch (turn.intent) {
           'compare' =>

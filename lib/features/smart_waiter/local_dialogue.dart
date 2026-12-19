@@ -19,13 +19,14 @@ Language replyLanguage(String query, Language current) {
     r'dikha\w*|dekhao|wala|wali|pehl[ai]|d(?:oo?|u)sr[ai]|teesra|chautha|'
     r'qeemat|keemat|kaunsa|konsa|iska|iski|isme|iss|kitne|btao|krdo|krna|'
     r'kitn[aiy]|karo|karein|karain|karna|khaun|khana|khanay|pasand|sasta|sasti|'
+    r'ismein|iske|uska|uski|pehle|pehlay|badal|badlo|badlein|pichla|pichli|'
     r'rupay\w*|tak|zyada|zyaada|kam|halka|haan|shukri?ya|shukria|sala+m|ass?ala+m|murghi|machli|mashhoor)\b',
   ).hasMatch(query)) {
     return Language.roman;
   }
   if (RegExp(
     r'\b(i|my|you|me|show|suggest|what|who|how|which|where|recommend|another|'
-    r'something|anything|please|thanks|want|would|under|below|within|cheaper|hello)\b',
+    r'something|anything|please|thanks|want|would|under|below|within|cheaper|hello|this|its|replace|swap|does)\b',
   ).hasMatch(query)) {
     return Language.english;
   }

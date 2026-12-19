@@ -1,3 +1,51 @@
+# Phase 13 follow-up | Conversational references
+
+| Final local check | Passed |
+| --- | ---: |
+| Flutter in Chrome WebAssembly, full suite | 247 |
+| Chrome JavaScript, conversation, meal, waiter, cart and table suites | 82 |
+| Node regressions, including intercepted Groq calls | 37 |
+| Isolated Firebase security and callable tests | 101 |
+| Express with emulators | 105 |
+| Vercel entry point with emulators | 105 |
+
+All six final runs passed. The 677 executions include overlapping tests.
+Dart formatting checked 139 files with zero changes. Flutter analysis found
+no issues. Both browser runs used an isolated copy with local CanvasKit.
+SHA-256 matched 137 checked project sources, tests and package files.
+The native Windows runner was not retried after the documented application
+control block. No Windows policies changed.
+
+We replayed the reported spicy dinner and drink under Rs. 1,500 followed
+by the five customer messages below. The wording comes from the issue
+report. No production transcript, private credentials or live menu were
+retrieved. The expected names and prices refer to the local 24-item fixture.
+
+| Message | Required behavior |
+| --- | --- |
+| is this high protein | Keep Penne Arrabbiata and Mint Lemonade. Explain missing protein instead of claiming a classification. |
+| what about its calories | Keep the same pair. Identify the missing facts without giving an estimate. |
+| you suggested me before | Show the original selection at PKR 1,250. |
+| make it cheaper | Show Daal Makhani and Mint Lemonade at PKR 900. Every option must cost less than the original. |
+| replace the drink | Keep Daal Makhani and substitute Mango Lassi for a total of PKR 950. Keep the original PKR 1,500 ceiling. |
+
+The same assertions run against simulated Groq plans, unavailability,
+cooldown and legacy clarification. Node tests check the outgoing focus,
+the response contract and rejection of unsafe model output using an
+intercepted provider call. The Firebase emulators keep Groq disabled.
+Other cases include typos, Urdu, Roman Urdu, previously viewed cards,
+three-course substitutions, selected sizes, stale replies and menu updates.
+
+The first full browser pass exposed two failed interactions. After adding
+a drink, the cart confirmation intercepted the next Send tap on 320 and
+1280 px layouts. Typing now clears the panel's temporary feedback. The
+regression checks the hit target, verifies the drink price in the reply
+and confirms that asking the question leaves the cart total unchanged.
+
+This is local evidence. Live model phrasing, production menu contents,
+physical devices and the hosted chat still require owner review. No APK
+or cloud release was created.
+
 # Phase 13 follow-up | Meal combinations
 
 | Local validation | Passed |

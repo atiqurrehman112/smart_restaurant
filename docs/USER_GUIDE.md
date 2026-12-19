@@ -15,6 +15,14 @@ exchanges can go to Groq. Leave out personal details. The sliders beside the
 message open **Preferences**, which work locally without sending a message.
 Use **Table Services** to contact a real waiter.
 
+Use the carousel arrows to choose a recommendation. Ask “Is this high
+protein?” or “What about its calories?” to check that selection. For a
+meal, you can ask about just the drink. “Replace the drink” keeps the other
+courses. “Make it cheaper” looks for a lower price. Try “Drink badal do”
+or “اس میں کتنی کیلوریز ہیں؟”. To return to an earlier suggestion, reopen
+its cards or ask for the previous one. Changing a suggestion leaves the
+cart alone. Minimize to keep your chat. Close it to clear its memory.
+
 Try “Kuch acha suggest karo”, “Dono compare karo” and “Doosra wala”.
 Send “Under Rs. 1000” to keep the selection within PKR 1,000. Chat shows
 up to four suggestions at once. “Doosra wala dikhao” selects number two.

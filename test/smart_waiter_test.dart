@@ -57,6 +57,7 @@ class LiveFake implements LiveMenuRepository, WaiterMenu {
   int calls = 0;
   BackendFailure? failure;
   List<Map<String, String>> history = [];
+  Map<String, dynamic>? lastFocus;
   Map<String, dynamic>? answer;
   Completer<Map<String, dynamic>>? waiting;
   String? languageCode;
@@ -69,7 +70,9 @@ class LiveFake implements LiveMenuRepository, WaiterMenu {
     String message, {
     required String language,
     required List<Map<String, String>> turns,
+    Map<String, dynamic>? focus,
   }) async {
+    lastFocus = focus;
     history = turns;
     languageCode = language;
     sent = message;

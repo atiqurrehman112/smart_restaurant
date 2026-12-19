@@ -2,6 +2,14 @@
 
 ## Phase 13 safeguards
 
+- Keep chat focus and selection history in customer memory, independent of
+  transcript trimming. Preserve shortlist order, component and size references.
+  Recheck menu records and all hard limits after asynchronous interpretation.
+  Never send selection IDs, menu facts, cart state or manual filters to Groq.
+  Only the validated symbolic focus and the existing bounded exchange history
+  may accompany a message. Test both paths in test/waiter_context_test.dart.
+  Changes to suggestions never change the cart without a customer tap.
+
 - Keep meal suggestions as live combinations of ordinary menu IDs and sizes.
   Check combined integer prices and only sum nutrition reported for every part.
   Never relax ingredient exclusions or numeric bounds to get a recommendation.

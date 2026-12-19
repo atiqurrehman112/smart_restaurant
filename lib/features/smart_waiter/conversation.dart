@@ -4,10 +4,14 @@ import '../../core/services/backend.dart';
 import '../catalog/data/menu_repository.dart';
 import '../catalog/models/menu_models.dart';
 import '../catalog/widgets/money_input.dart';
+import 'chat_context.dart';
+import 'follow_up.dart';
 import 'local_dialogue.dart';
 import 'meal_request.dart';
 import 'meals.dart';
 import 'recommendations.dart';
+
+part 'context_resolution.dart';
 
 /// Store references, never a snapshot of prices or nutrition.
 class WaiterTurn {
@@ -27,7 +31,20 @@ class WaiterTurn {
     this.meal,
     this.mealIssue,
     this.localSplit = false,
+    this.followUp,
+    this.focus,
+    this.failure,
   });
+  final FollowUp? followUp;
+  final ChatFocus? focus;
+  final String? failure;
+  void Function(ChatFocus)? _onSelect;
+  String? sizeId;
+  void selectCard({String part = 'whole', String? size}) {
+    sizeId = size;
+    _onSelect?.call(ChatFocus(picks, selected, meal, part: part, sizeId: size));
+  }
+
   final String message, intent, question, notice;
   final String? unranked;
   final int? retrySeconds;
@@ -55,6 +72,7 @@ class WaiterTurn {
   set selected(int index) {
     _viewed.add(picks[index]);
     _selected = index;
+    selectCard();
   }
 
   Iterable<String> get shown sync* {
@@ -80,6 +98,7 @@ class WaiterTurn {
 
 class WaiterConversation extends ChangeNotifier {
   final turns = <WaiterTurn>[];
+  final _memory = ChatMemory();
   Language _language = Language.english;
   Language _reply = Language.english;
   Language get language => _language;
@@ -103,7 +122,11 @@ class WaiterConversation extends ChangeNotifier {
     _revision++;
     draft = '';
     pending = null;
+    for (final turn in turns) {
+      turn._onSelect = null;
+    }
     turns.clear();
+    _memory.clear();
     _rejected.clear();
     _paged.clear();
     _shown.clear();
@@ -121,13 +144,27 @@ class WaiterConversation extends ChangeNotifier {
   @override
   void dispose() {
     _revision++;
+    _memory.clear();
+    for (final turn in turns) {
+      turn._onSelect = null;
+    }
     super.dispose();
   }
 
   void _append(WaiterTurn turn) {
     pending = null;
     turns.add(turn);
-    if (turns.length > 24) turns.removeAt(0);
+    if (turns.length > 24) turns.removeAt(0)._onSelect = null;
+    if (turn.picks.isNotEmpty) {
+      turn._onSelect = _memory.select;
+      final focus = turn.focus;
+      if (focus != null) {
+        _memory.select(focus);
+        turn.sizeId = focus.sizeId;
+      } else {
+        turn.selectCard();
+      }
+    }
     notifyListeners();
   }
 
@@ -189,6 +226,7 @@ class WaiterConversation extends ChangeNotifier {
       return;
     }
     final generation = ++_revision;
+    final memory = _memory.snapshot();
     pending = message;
     notifyListeners();
     final last = turns.lastOrNull;
@@ -228,7 +266,7 @@ class WaiterConversation extends ChangeNotifier {
     } else if (remaining > 0) {
       response = {'state': _limit, 'retryAfterSeconds': remaining};
     } else {
-      response = await _request(repository, message, lang);
+      response = await _request(repository, message, lang, memory.hint);
       if (generation != _revision) return;
       final seconds = response['retryAfterSeconds'];
       if (seconds is int && seconds > 0 && seconds <= 86400) {
@@ -238,6 +276,39 @@ class WaiterConversation extends ChangeNotifier {
     }
     final menu = live();
     final state = response['state'];
+    // Keep resolution tied to what the customer saw when sending, even if
+    // a refresh or a swipe occurs while the interpreter is responding.
+    final directive = FollowUp.parse(response['followUp']);
+    final fallback =
+        memory.current == null ||
+            (simple != null && simple['sort'] != 'price') ||
+            (local != null && local != 'details')
+        ? null
+        : localFollowUp(query);
+    final safe =
+        !const {'denied', 'invalid', 'offline'}.contains(state) &&
+        response['intent'] != 'boundary';
+    final follow = directive ?? fallback;
+    if (safe && follow != null && menu != null && !menu.fromCache) {
+      final ai = state == 'ok' && directive != null;
+      _respondToFocus(
+        memory,
+        follow,
+        menu,
+        message,
+        lang,
+        ordinal: ordinal ?? (response['position'] as int? ?? 0),
+        share: ai,
+        question: ai ? response['question'] as String? ?? '' : '',
+        notice: ai || state == 'local'
+            ? ''
+            : state == 'ok'
+            ? 'clarify'
+            : state as String? ?? 'unavailable',
+        retrySeconds: response['retryAfterSeconds'] as int?,
+      );
+      return;
+    }
     final localClarification =
         state == 'ok' && response['intent'] == 'clarify' && simple != null;
     final ai = state == 'ok' && !localClarification;
@@ -353,18 +424,20 @@ class WaiterConversation extends ChangeNotifier {
       _paged.clear();
       _shown.clear();
     }
-    _meal = meal;
-    var display = next;
-    final planner = meal == null ? null : MealPlanner(menu, meal, next);
     final reference =
         position > 0 ||
         unchanged && const {'compare', 'details'}.contains(intent);
+    if (reference && memory.current != null) {
+      meal = memory.current!.meal;
+    }
+    _meal = meal;
+    var display = next;
+    final planner = meal == null ? null : MealPlanner(menu, meal, next);
+    final original = memory.current?.keys ?? group?.picks ?? const <String>[];
     final plan = planner == null
         ? null
         : reference
-        ? MealResults(
-            planner.resolve(group?.meal == null ? const [] : group!.picks),
-          )
+        ? MealResults(planner.resolve(original))
         : planner.search({..._rejected, ..._paged}, limit: pageSize + 1);
     var ids =
         plan?.options.map((choice) => choice.key).toList() ??
@@ -379,12 +452,12 @@ class WaiterConversation extends ChangeNotifier {
       ids = _ranked(display, menu);
     }
     if (position > 0) {
-      final ref = group?.picks.elementAtOrNull(position - 1);
+      final ref = original.elementAtOrNull(position - 1);
       ids = ref != null && ids.contains(ref) ? [ref] : [];
-    } else if (intent == 'compare' && group != null && unchanged) {
-      ids = group.picks.take(2).where(ids.contains).toList();
+    } else if (intent == 'compare' && unchanged) {
+      ids = original.take(2).where(ids.contains).toList();
     } else if (intent == 'details' && unchanged) {
-      final ref = prior == null ? null : prior.picks[prior.selected];
+      final ref = memory.current?.key;
       ids = ids.where((id) => id == ref).toList();
     }
     preferences = next;
@@ -400,6 +473,9 @@ class WaiterConversation extends ChangeNotifier {
         unranked: next.sort == display.sort ? null : next.sort,
         preferences: display,
         ordinal: position,
+        focus: reference && ids.isNotEmpty
+            ? ChatFocus(original, original.indexOf(ids.first), meal)
+            : null,
         meal: meal,
         mealIssue: plan?.issue,
         localSplit: split && ai,
@@ -413,6 +489,7 @@ class WaiterConversation extends ChangeNotifier {
     MenuRepository repository,
     String message,
     Language lang,
+    Map<String, dynamic>? focus,
   ) async {
     try {
       final history = turns.reversed
@@ -424,6 +501,7 @@ class WaiterConversation extends ChangeNotifier {
           ? await (repository as WaiterMenu).interpret(
               message,
               language: lang.name,
+              focus: focus,
               turns: [for (final t in history) t.context(lang)],
             )
           : {'state': 'unavailable'};

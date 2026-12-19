@@ -111,7 +111,11 @@ class MealPlanner {
     return result;
   }
 
-  MealResults search(Set<String> skip, {required int limit}) {
+  MealResults search(
+    Set<String> skip, {
+    required int limit,
+    bool Function(MealChoice)? accept,
+  }) {
     final byRole = {for (final role in _roles) role: <CartItem>[]};
     for (final line in _eligible) {
       byRole[_courses[line.item.categoryId]]?.add(line);
@@ -161,6 +165,7 @@ class MealPlanner {
 
     void consider(List<CartItem> parts) {
       final meal = MealChoice(parts);
+      if (accept != null && !accept(meal)) return;
       if (!filters.allowsPrice(meal.total)) {
         over = true;
         return;
@@ -211,7 +216,7 @@ class MealPlanner {
         : MealIssue.unavailable;
     // Offer clearly labelled mains only when a complete meal cannot fit.
     // Never substitute a partial meal for a dietary requirement.
-    if (filters.limits.isEmpty && filters.avoid.isEmpty) {
+    if (accept == null && filters.limits.isEmpty && filters.avoid.isEmpty) {
       for (final main in byRole[_Course.main]!) {
         consider([main]);
       }

@@ -76,6 +76,34 @@ metric, chat labels the suggestions unranked. It keeps every explicit
 price, nutrition and ingredient restriction. A request for at least 20 g
 of protein needs a verified value. Advanced filters retain strict matching.
 
+## Conversation memory
+
+The waiter keeps an ordered list of up to 24 recent selections separate
+from the 24 displayed exchanges. The selected dish or combination, original
+shortlist, size, course and current topic survive greetings, minimizing
+the window and transcript trimming. The customer's active preferences keep
+the spending cap, exclusions and nutrient limits. A new chat, closing the
+window, changing accounts or changing restaurant clears private context.
+Nothing is written to local storage or Firestore for chat memory.
+
+The client captures the selection when a question is sent. Groq receives
+only a [structural hint](API_REFERENCE.md) in addition to the existing
+message history. It interprets the reference and can ask a short checked
+question. Flutter fills the reply from current menu records when the
+request finishes and again when the menu changes. The local fallback
+builds the same plan from recognized concepts in English, Urdu and Roman
+Urdu. It tolerates minor spelling errors without rewriting IDs or amounts.
+It cannot reliably interpret unrestricted language. No second provider
+call is needed. An unrecognized dietary edit needs clarification.
+
+“What about its calories?” follows the chosen meal or the course just
+discussed. Missing measurements are identified by item. A recorded zero
+counts as a value. No protein classification threshold is assumed. “Make
+it cheaper” uses a temporary ceiling one paisa below the current price.
+“Replace the drink” locks the other item and size IDs and applies the
+customer's original budget. Both operations change suggestions only.
+Review the card before using the existing cart controls.
+
 ## Meal combinations
 
 Try “a spicy dinner with a drink under Rs. 1500”, “Add fries” and
@@ -320,6 +348,8 @@ git diff --check
    manual Create Deployment for Production. Keep root `functions`, Express,
    Node 22, `npm ci --omit=dev` and automatic Git deployments disabled.
    Confirm the SHA and `https://smart-restaurant-api-theta.vercel.app/health`.
+   The new chat client sends a symbolic `focus` after the first selection.
+   Earlier API versions reject this field. The newer API accepts both clients.
    A health response alone cannot prove token checks, Groq access or Firestore
    IAM. Test permission denial and approved customer requests separately.
    The old API rejects nutrition writes. No Firebase Functions, rules, indexes,
@@ -334,7 +364,16 @@ if ($LASTEXITCODE) { throw 'Build failed. Do not publish.' }
 firebase deploy --only hosting --project smart-restaurant-cfc8a
 ```
 
-5. After a separate build approval follow [the ARM64 runbook](ANDROID_UNSIGNED_CI.md).
+5. **Hold Android builds for live web review.** Start a new chat and request
+   “A spicy dinner with a drink under Rs. 1500”. Check the current menu total
+   and source label. In sequence send “is this high protein”, “what about
+   its calories”, “you suggested me before”, “make it cheaper” and “replace
+   the drink”. Check that missing data is explained, the cheaper total is
+   lower, and the swap preserves the main and side or explains why it cannot.
+   Try a different carousel choice, then “iski calories kitni hain” and
+   “مشروب بدل دیں”. Check the same selection and language. No order is needed.
+   Live labels distinguish provider interpretation from local matching.
+   Only after owner approval follow [the ARM64 runbook](ANDROID_UNSIGNED_CI.md).
    Verify free allowance and the unused `ci/phase13-arm64-11` ref. Check the
    unsigned digest, package, ABI, version and plugin registration. Use only
    the original owner identity locally after signing approval. Verify the
@@ -345,8 +384,9 @@ firebase deploy --only hosting --project smart-restaurant-cfc8a
    using approved test data. Publish verified nutrition only with restaurant
    authorization. This checklist does not authorize live test orders.
 
-For rollback disable the Groq switch and manually redeploy the approved API
-if authorized. Roll Hosting back to its prior release if necessary. Keep the
+For a chat rollback restore the previous Hosting version before reverting
+an API that accepts `focus`. For a provider outage disable the Groq switch
+and manually redeploy the approved API only if authorized. Keep the
 nutrition-aware API in place for installed clients. If a full backend rollback
 is necessary, pause menu edits first because older writers can drop nutrition.
 Never reset the database or replace the signing identity during rollback.

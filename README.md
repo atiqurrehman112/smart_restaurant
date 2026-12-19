@@ -15,6 +15,10 @@
   For a main with a drink or side, the waiter applies one budget to all
   components together. Choose **Add to Cart** beside a single item or
   **Add Entire Meal** for one of each. [Meal matching](docs/PHASE_13.md#meal-combinations)
+  Select a suggestion, then ask “Is this high protein?”, “What about its
+  calories?”, “Make it cheaper” or “Replace the drink”. The waiter follows
+  the selected card and checks current menu records before answering.
+  [How chat memory works](docs/PHASE_13.md#conversation-memory)
   Chat handles common greetings and comparisons locally, labels unranked
   suggestions when nutrition is missing and distinguishes restaurant limits
   from Groq cooldowns. Explicit dietary limits still require published values.

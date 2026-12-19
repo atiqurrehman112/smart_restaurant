@@ -340,6 +340,20 @@ void main() {
 
       await tap('meal-add-drink-mint');
       expect(state.cart.subtotalMinor, 30000);
+      repo.answer = {'state': 'unavailable'};
+      await tester.enterText(
+        find.byKey(const ValueKey('waiter-input')),
+        'how much is it',
+      );
+      await tester.pump();
+      expect(
+        find.byKey(const ValueKey('waiter-send')).hitTestable(),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('waiter-send')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Mint Lemonade · PKR 300'), findsOneWidget);
+      expect(state.cart.subtotalMinor, 30000);
       await tap('meal-all');
       expect(state.cart.quantity, 3);
       expect(state.cart.subtotalMinor, 155000);

@@ -125,6 +125,18 @@ class MealCard extends StatelessWidget {
           throw const CartValidationException('Review the latest menu first.');
         }
         state.cart.addMeal(menu, parts, budget: turn.preferences.budget);
+        if (parts.length == 1) {
+          final i = choice.parts.indexOf(parts.single);
+          turn.selectCard(
+            part: i == 0
+                ? 'main'
+                : i == 1 && request.drink != null
+                ? 'drink'
+                : 'side',
+          );
+        } else {
+          turn.selectCard();
+        }
         feedback = t(
           'Added to your cart',
           'کارٹ میں شامل ہو گیا',

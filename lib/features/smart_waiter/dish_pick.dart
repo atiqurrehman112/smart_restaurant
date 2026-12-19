@@ -15,17 +15,21 @@ class DishPick extends StatefulWidget {
     required this.item,
     required this.filters,
     required this.language,
+    this.initialSize,
+    this.onFocus,
   });
   final MenuItem item;
   final Preferences filters;
   final Language language;
+  final String? initialSize;
+  final ValueChanged<String?>? onFocus;
   @override
   State<DishPick> createState() => _DishPickState();
 }
 
 class _DishPickState extends State<DishPick> {
   int quantity = 1;
-  String? sizeId;
+  late String? sizeId = widget.initialSize;
   @override
   Widget build(BuildContext context) {
     final state = CustomerScope.of(context);
@@ -76,6 +80,7 @@ class _DishPickState extends State<DishPick> {
                           selected: size?.id == option.id,
                           onSelected: (_) => setState(() {
                             sizeId = option.id;
+                            widget.onFocus?.call(sizeId);
                             quantity = 1;
                           }),
                         ),
@@ -136,6 +141,7 @@ class _DishPickState extends State<DishPick> {
                                 quantity: quantity,
                                 sizeId: size?.id,
                               );
+                              widget.onFocus?.call(size?.id);
                               ScaffoldMessenger.of(context)
                                 ..hideCurrentSnackBar()
                                 ..showSnackBar(
